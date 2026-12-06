@@ -684,7 +684,7 @@ function tick(){
   if(S.ph==='end'&&S.pf===110)endMatch();
 }
 let errN=0;function loop(now){requestAnimationFrame(loop);acc+=Math.min(200,now-last);last=now;let n=0;try{while(acc>=STEP&&n<5){tick();acc-=STEP;n++}if(n>=5)acc=0;render()}catch(e){ctx.restore&&ctx.setTransform(1,0,0,1,0,0);if(errN++<3)console.error(e)}}
-try{if(window.makeR3)R3=window.makeR3({CH,CM,FP,raging,poseOf,quality:()=>opt.gfx,asset:'assets/fighter.glb',onAutoLow:()=>{opt.gfx='low';store.set('gfx','low')}})}catch(e){console.warn(e);R3=null}
+try{if(window.makeR3)R3=window.makeR3({CH,CM,FP,raging,poseOf,quality:()=>opt.gfx,loadAsset:()=>new Promise((res,rej)=>{const sc=document.createElement('script');sc.src='assets/fighter-glb.js';sc.onload=()=>{try{const b=atob(window.TC_FIGHTER_GLB);delete window.TC_FIGHTER_GLB;const u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);res(u.buffer)}catch(e){rej(e)}};sc.onerror=()=>rej(new Error('model failed to load'));document.head.appendChild(sc)}),onAutoLow:()=>{opt.gfx='low';store.set('gfx','low')}})}catch(e){console.warn(e);R3=null}
 const loadNote=$('#loadNote');
 if(R3){loadNote.textContent='Loading 3D fighters…';R3.resize(W,H);
   R3.ready.then(()=>{$('#gl').style.display='block';try{portraits3=R3.portraits(ROSTER)}catch(e){console.warn(e)}loadNote.textContent='';if(scr==='select')renderGrid()})

@@ -1,6 +1,6 @@
 /* Titan Clash 3D renderer. Draws the deterministic fight state with three.js.
    Body and animations: Quaternius Universal Animation Library (CC0) plus KayKit Character Animations (CC0),
-   retargeted and baked into assets/fighter.glb. Everything else here is built in code. */
+   retargeted and baked into assets/fighter-glb.js. Everything else here is built in code. */
 window.makeR3 = function (api) {
   'use strict';
   const T = window.T3; if (!T) return null;
@@ -554,7 +554,7 @@ window.makeR3 = function (api) {
   }
 
   /* ---------- load ---------- */
-  const readyP = new T.GLTFLoader().loadAsync(api.asset).then(g => {
+  const readyP = Promise.resolve().then(() => api.loadAsset()).then(buf => new T.GLTFLoader().parseAsync(buf, '')).then(g => {
     base = g.scene; for (const c of g.animations) {
       // keep the body over its position: drop sideways hip drift, keep height
       for (const t of c.tracks) if (t.name === 'DEF-hips.position') { const v = t.values; for (let i = 0; i < v.length; i += 3) { v[i] = 0; v[i + 1] = 0.05; } }
