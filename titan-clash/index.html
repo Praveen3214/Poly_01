@@ -18,7 +18,9 @@ html,body{margin:0;height:100%;background:var(--ink);overflow:hidden;overscroll-
 body{font:17px/1.4 "Barlow Condensed",system-ui,sans-serif;color:#f6ecdc;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
-#cv{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block}
+#gl,#cv{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block}
+#gl{display:none}
+.load{font-size:15px;color:var(--gold);margin:10px 0 0;min-height:1.4em}
 .scr{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:max(10px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));background:linear-gradient(90deg,#120a0af0,#120a0ab8 50%,#120a0af0);overflow:auto;touch-action:pan-y}
 .box{width:min(940px,100%);text-align:center;margin:auto}
 .logo{font:400 clamp(40px,9vw,96px)/.92 Bungee,Impact,sans-serif;color:var(--gold);text-shadow:0 4px 0 #8a1c14,0 9px 0 #000;margin:0}
@@ -62,6 +64,7 @@ h2{font:400 clamp(24px,4.5vw,40px)/1 Bungee,Impact,sans-serif;margin:0 0 8px;col
 </style>
 </head>
 <body>
+<canvas id="gl" aria-hidden="true"></canvas>
 <canvas id="cv" aria-label="Fight arena"></canvas>
 
 <div class="scr" id="title">
@@ -76,6 +79,7 @@ h2{font:400 clamp(24px,4.5vw,40px)/1 Bungee,Impact,sans-serif;margin:0 0 8px;col
       <button class="b alt" disabled>Online with a friend<small>Coming next: play on separate phones</small></button>
       <button class="b alt" id="optBtn">Settings and controls</button>
     </div>
+    <p class="load" id="loadNote" aria-live="polite"></p>
     <p class="note">Best in landscape and full screen. On a phone: joystick on the left, punch and kick buttons on the right.</p>
   </div>
 </div>
@@ -114,6 +118,7 @@ h2{font:400 clamp(24px,4.5vw,40px)/1 Bungee,Impact,sans-serif;margin:0 0 8px;col
       <span>Sound</span><div class="seg" id="optSnd"></div>
       <span>Vibration</span><div class="seg" id="optVib"></div>
       <span>Touch controls</span><div class="seg" id="optTouch"></div>
+      <span>Graphics</span><div class="seg" id="optGfx"></div>
     </div>
     <dl class="ml">
       <dt>Phone</dt><dd>Left thumb: joystick. Right thumb: LP RP (punches) and LK RK (kicks). SP: special. TH: throw.</dd>
@@ -132,9 +137,12 @@ h2{font:400 clamp(24px,4.5vw,40px)/1 Bungee,Impact,sans-serif;margin:0 0 8px;col
   <div class="row"><button class="b alt" id="rotSkip">Play anyway</button></div>
 </div>
 
+<script src="vendor/three-bundle.js"></script>
+<script src="render3d.js"></script>
 <script>
 {
 const $=s=>document.querySelector(s),cv=$('#cv');let ctx=cv.getContext('2d');
+let R3=null,portraits3=null;
 const store={get(k,d){try{const v=localStorage.getItem('tclash-'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('tclash-'+k,JSON.stringify(v))}catch(e){}}};
 
 /* ================= SIMULATION (integer maths only, so every device computes the same fight) ================= */
@@ -489,7 +497,7 @@ function drawStage(key,fr){const s=STAGES[key],D=deco[key];
   ctx.fillStyle=s.acc;ctx.globalAlpha=.6;ctx.fillRect(wx(150)-4,GY-180*zoom,8,180*zoom);ctx.fillRect(wx(1850)-4,GY-180*zoom,8,180*zoom);ctx.globalAlpha=1}
 
 /* ================= AUDIO + HAPTICS ================= */
-let ac=null,opt={diff:store.get('diff',1),snd:store.get('snd',1),vib:store.get('vib',1),touch:store.get('touch','auto')};
+let ac=null,opt={diff:store.get('diff',1),snd:store.get('snd',1),vib:store.get('vib',1),touch:store.get('touch','auto'),gfx:store.get('gfx','high')};
 function A(){if(!opt.snd)return null;if(!ac){try{ac=new(window.AudioContext||window.webkitAudioContext)()}catch(e){return null}}if(ac.state==='suspended')ac.resume().catch(()=>{});return ac}
 function env(n,T,v,d){const g=ac.createGain();g.gain.setValueAtTime(v,T);g.gain.exponentialRampToValueAtTime(.001,T+d);n.connect(g);g.connect(ac.destination)}
 function tone(t,f0,f1,d,v,dl=0){const T=ac.currentTime+dl,o=ac.createOscillator();o.type=t;o.frequency.setValueAtTime(f0,T);o.frequency.exponentialRampToValueAtTime(f1,T+d);env(o,T,v,d);o.start(T);o.stop(T+d+.02)}
@@ -539,20 +547,20 @@ let fx=[],ann=null,shake=0,flash=0,trail=[0,0],lastEnd=0;
 const unlocked=()=>store.get('ruin',0)===1;
 function show(id){for(const n of['title','select','vs','pause','moves','result','opts'])$('#'+n).hidden=n!==id;scr=id||'fight';checkRot()}
 function newDemo(){const a=ROSTER[Math.floor(Math.random()*5)];let b=ROSTER[Math.floor(Math.random()*6)];if(b===a)b='ruin';S=mkState(a,b,['temple','harbor','magma'][Math.floor(Math.random()*3)]);S.demo=1;AI[0]={};AI[1]={};fx=[];trail=[S.p[0].hp,S.p[1].hp]}
-function startFight(c0,c1,stage){S=mkState(c0,c1,stage);AI[0]={};AI[1]={};fx=[];ann=null;trail=[S.p[0].hp,S.p[1].hp];ptrs.clear();stick=null;show(null);A();wake()}
+function startFight(c0,c1,stage){if(R3&&R3.ok)R3.reset();S=mkState(c0,c1,stage);AI[0]={};AI[1]={};fx=[];ann=null;trail=[S.p[0].hp,S.p[1].hp];ptrs.clear();stick=null;show(null);A();wake()}
 function fs(){const d=document.documentElement;if(document.fullscreenElement||!showTouch())return;try{const r=d.requestFullscreen&&d.requestFullscreen({navigationUI:'hide'});if(r&&r.then)r.then(()=>{try{screen.orientation.lock('landscape').catch(()=>{})}catch(e){}}).catch(()=>{})}catch(e){}}
 let wl=null;async function wake(){try{if(navigator.wakeLock&&!wl)wl=await navigator.wakeLock.request('screen');wl&&wl.addEventListener('release',()=>wl=null)}catch(e){}}
 document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{play('ui');fs();mode=b.dataset.go;pick2=false;openSelect()});
 function openSelect(){const two=mode!=='arcade';$('#selTitle').textContent=pick2?(mode==='versus'?'Player 2: choose your fighter':mode==='training'?'Choose the training dummy':'Choose your opponent'):'Choose your fighter';
   $('#selGo').textContent=two&&!pick2?'Next':'Fight';renderGrid();show('select')}
 const portraits={};
-function portrait(id){if(portraits[id])return portraits[id];const c=document.createElement('canvas');c.width=c.height=200;const o=ctx,ow=W,oh=H;const x=c.getContext('2d');
+function portrait(id){if(portraits3&&portraits3[id])return portraits3[id];if(portraits[id])return portraits[id];const c=document.createElement('canvas');c.width=c.height=200;const o=ctx,ow=W,oh=H;const x=c.getContext('2d');
   const g=x.createRadialGradient(100,90,10,100,110,110);g.addColorStop(0,shade(CH[id].col.trim,-.2));g.addColorStop(1,'#120a0a');x.fillStyle=g;x.fillRect(0,0,200,200);
   ctxSwap(x,()=>drawFighter(id,id==='ruin'?112:100,222,1,.78,P0.stance,0,0));portraits[id]=c;return c}
 function ctxSwap(x,fn){const o=ctx;ctx=x;try{fn()}finally{ctx=o}}
 function renderGrid(){const key=pick2?'p2':'p1',g=$('#grid');g.innerHTML='';
   ROSTER.forEach(id=>{const c=CH[id],lock=c.boss&&!unlocked()&&!(mode==='training'&&pick2)&&!(pick2&&mode==='quick');const b=document.createElement('button');b.className='card'+(lock?' lock':'');b.setAttribute('aria-pressed',pick[key]===id);
-    const pc=document.createElement('canvas');pc.width=200;pc.height=200;pc.getContext('2d').drawImage(portrait(id),0,0);b.appendChild(pc);
+    const pc=document.createElement('canvas');pc.width=200;pc.height=200;pc.getContext('2d').drawImage(portrait(id),0,0,200,200);b.appendChild(pc);
     const nm=document.createElement('b');nm.textContent=lock?'Locked':c.name;const sb=document.createElement('span');sb.textContent=lock?'Beat Arcade':c.title;b.append(nm,sb);
     if(c.boss&&!lock){const t=document.createElement('i');t.className='tagp';t.textContent='BOSS';b.appendChild(t)}
     b.disabled=lock;b.onclick=()=>{pick[key]=id;play('ui');renderGrid()};g.appendChild(b)});
@@ -580,8 +588,8 @@ function endMatch(){const w=S.win,ws=S.p[0].wins>=2?0:S.p[1].wins>=2?1:w;const b
   show('result')}
 // settings
 function segs(id,key,vals){const el=$(id);el.innerHTML='';vals.forEach(([v,l])=>{const b=document.createElement('button');b.textContent=l;b.setAttribute('aria-pressed',opt[key]===v);b.onclick=()=>{opt[key]=v;store.set(key,v);play('ui');segs(id,key,vals)};el.appendChild(b)})}
-$('#optBtn').onclick=()=>{segs('#optDiff','diff',[[0,'Easy'],[1,'Normal'],[2,'Hard'],[3,'Brutal']]);segs('#optSnd','snd',[[1,'On'],[0,'Off']]);segs('#optVib','vib',[[1,'On'],[0,'Off']]);segs('#optTouch','touch',[['auto','Auto'],['on','Always'],['off','Off']]);show('opts')};
-$('#optBack').onclick=()=>{newDemo();show('title')};
+$('#optBtn').onclick=()=>{segs('#optDiff','diff',[[0,'Easy'],[1,'Normal'],[2,'Hard'],[3,'Brutal']]);segs('#optSnd','snd',[[1,'On'],[0,'Off']]);segs('#optVib','vib',[[1,'On'],[0,'Off']]);segs('#optTouch','touch',[['auto','Auto'],['on','Always'],['off','Off']]);segs('#optGfx','gfx',[['high','High'],['low','Low (faster)']]);show('opts')};
+$('#optBack').onclick=()=>{if(R3&&R3.ok)R3.setQuality(opt.gfx);newDemo();show('title')};
 let rotSkip=false;function checkRot(){const portrait=H>W&&touchSeen&&!rotSkip;$('#rot').hidden=!portrait}
 $('#rotSkip').onclick=()=>{rotSkip=true;checkRot()};
 
@@ -601,9 +609,10 @@ function handle(evs){for(const e of evs){const t=e.t;
   else if(t==='time'){ann={txt:'TIME UP',t:0,col:'#ffc83d'};play('bell')}}}
 
 /* ================= RENDER ================= */
-function resize(){W=innerWidth;H=innerHeight;DPR=Math.min(2,window.devicePixelRatio||1);cv.width=Math.round(W*DPR);cv.height=Math.round(H*DPR);checkRot()}
+function resize(){W=innerWidth;H=innerHeight;DPR=Math.min(2,window.devicePixelRatio||1);cv.width=Math.round(W*DPR);cv.height=Math.round(H*DPR);if(R3)R3.resize(W,H);checkRot()}
 addEventListener('resize',resize);resize();
 function render(){
+  if(R3&&R3.ok){render3();return}
   ctx.setTransform(DPR,0,0,DPR,0,0);const[a,b]=S.p,fr=S.fr;
   const dist=Math.abs(a.x-b.x)/FP,mid=(a.x+b.x)/2/FP,aspect=W/H;
   zoom=Math.min(W/Math.min(Math.max(dist+760,960),1500),H/(aspect<1.3?700:540));const vw=W/zoom;GY=H*(aspect<1.3?.7:.88);const half=Math.min(850,vw/2);camX+=(Math.max(150+half,Math.min(1850-half,mid))-camX)*.15;if(!isFinite(camX))camX=1000;
@@ -623,6 +632,16 @@ function render(){
     else if(e.k==='text'){ctx.globalAlpha=Math.max(0,1-k/40);ctx.font=`${Math.round(22*zoom+6)}px Bungee,Impact,sans-serif`;ctx.textAlign='center';ctx.lineWidth=5;ctx.strokeStyle='#120a0a';ctx.strokeText(e.txt,x,y-k);ctx.fillStyle=e.col;ctx.fillText(e.txt,x,y-k);e.dead=k>40}
     ctx.globalAlpha=1}
   fx=fx.filter(e=>!e.dead);ctx.restore();
+  if(flash>0){ctx.fillStyle=`rgba(255,255,255,${flash})`;ctx.fillRect(0,0,W,H);flash=Math.max(0,flash-.05)}
+  shake*=.85;
+  if(!S.demo)hud();
+  if(scr==='fight'&&!S.demo&&showTouch())drawTouch();
+}
+function render3(){
+  ctx.setTransform(DPR,0,0,DPR,0,0);ctx.clearRect(0,0,W,H);
+  R3.frame(S,fx,shake);
+  for(const e of fx){if(e.k!=='text'){e.dead=true;continue}e.t++;const[x,y]=R3.project(e.x,e.y),k=e.t;ctx.globalAlpha=Math.max(0,1-k/40);ctx.font=`${Math.round(Math.min(W,H)*.045)}px Bungee,Impact,sans-serif`;ctx.textAlign='center';ctx.lineWidth=5;ctx.strokeStyle='#120a0a';ctx.strokeText(e.txt,x,y-k);ctx.fillStyle=e.col;ctx.fillText(e.txt,x,y-k);e.dead=k>40;ctx.globalAlpha=1}
+  fx=fx.filter(e=>!e.dead);
   if(flash>0){ctx.fillStyle=`rgba(255,255,255,${flash})`;ctx.fillRect(0,0,W,H);flash=Math.max(0,flash-.05)}
   shake*=.85;
   if(!S.demo)hud();
@@ -665,6 +684,11 @@ function tick(){
   if(S.ph==='end'&&S.pf===110)endMatch();
 }
 let errN=0;function loop(now){requestAnimationFrame(loop);acc+=Math.min(200,now-last);last=now;let n=0;try{while(acc>=STEP&&n<5){tick();acc-=STEP;n++}if(n>=5)acc=0;render()}catch(e){ctx.restore&&ctx.setTransform(1,0,0,1,0,0);if(errN++<3)console.error(e)}}
+try{if(window.makeR3)R3=window.makeR3({CH,CM,FP,raging,poseOf,quality:()=>opt.gfx,asset:'assets/fighter.glb',onAutoLow:()=>{opt.gfx='low';store.set('gfx','low')}})}catch(e){console.warn(e);R3=null}
+const loadNote=$('#loadNote');
+if(R3){loadNote.textContent='Loading 3D fighters…';R3.resize(W,H);
+  R3.ready.then(()=>{$('#gl').style.display='block';try{portraits3=R3.portraits(ROSTER)}catch(e){console.warn(e)}loadNote.textContent='';if(scr==='select')renderGrid()})
+    .catch(()=>{R3=null;loadNote.textContent='3D graphics could not load, so the game is using simple graphics.'})}
 newDemo();show('title');requestAnimationFrame(loop);
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&scr==='fight')pause();if(!document.hidden&&scr==='fight')wake()});
 window.__tc={get S(){return S},step,mkState,cpu};
