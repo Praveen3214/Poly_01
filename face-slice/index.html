@@ -35,7 +35,16 @@ h1,h2{font:400 clamp(44px,8vw,66px)/1 "Luckiest Guy",Impact,sans-serif;margin:0 
 .card p{margin:0 auto;max-width:44ch;font-size:17px}
 .thumbs{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;margin:18px 0 10px}
 .thumb{position:relative;width:76px;height:76px;border-radius:50%;border:3px solid var(--ink);background:#ddd center/cover}
-.thumb button{position:absolute;top:-8px;right:-8px;width:30px;height:30px;border-radius:50%;border:2px solid var(--ink);background:#fff;font:800 16px/1 Nunito;cursor:pointer;color:var(--ink)}
+.thumb .rm{position:absolute;top:-8px;right:-8px;width:30px;height:30px;border-radius:50%;border:2px solid var(--ink);background:#fff;font:800 16px/1 Nunito;cursor:pointer;color:var(--ink)}
+.thumb .edit{position:absolute;inset:0;border-radius:50%;background:transparent;border:0;cursor:pointer;display:flex;align-items:flex-end;padding:0}
+.thumb .edit svg{width:28px;height:28px;background:var(--sun);border:2px solid var(--ink);border-radius:50%;padding:4px;margin:0 0 -6px -6px}
+.cwrap{width:min(300px,72vw);aspect-ratio:1;margin:14px auto 12px;position:relative}
+#ccv{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;border-radius:14px;background:#0f1423}
+#ccv:active{cursor:grabbing}
+.zoom{display:flex;align-items:center;gap:10px;max-width:340px;margin:0 auto 16px}
+.zoom input{flex:1;accent-color:var(--red);height:32px}
+.zb{width:44px;height:44px;border-radius:50%;border:2px solid var(--ink);background:#fff;font:800 24px/1 Nunito,sans-serif;cursor:pointer;color:var(--ink);flex:none}
+#crop h2{font-size:clamp(34px,6vw,48px)}
 .add{position:relative;width:76px;height:76px;border-radius:50%;border:3px dashed var(--ink);display:grid;place-items:center;font:400 40px/1 "Luckiest Guy",sans-serif;cursor:pointer;background:#fff;color:var(--ink)}
 .add input{position:absolute;opacity:0;width:1px;height:1px}
 .add:focus-within{outline:3px solid var(--red);outline-offset:3px}
@@ -103,7 +112,7 @@ h1,h2{font:400 clamp(44px,8vw,66px)/1 "Luckiest Guy",Impact,sans-serif;margin:0 
         <button class="btn" id="go" disabled>Start game</button>
         <button class="btn alt" id="fruit">Play with fruit</button>
       </div>
-      <p class="small" id="note">Photos stay on this device and are never uploaded. You can also drop images onto this card.</p>
+      <p class="small" id="note">Photos stay on this device and are never uploaded. Tap a photo to adjust its crop, or drop images onto this card.</p>
     </div>
   </div>
 
@@ -116,6 +125,17 @@ h1,h2{font:400 clamp(44px,8vw,66px)/1 "Luckiest Guy",Impact,sans-serif;margin:0 
         <button class="btn" id="again">Play again</button>
         <button class="btn alt" id="change">Change photos</button>
       </div>
+    </div>
+  </div>
+
+  <div class="panel" id="crop" hidden role="dialog" aria-modal="true" aria-labelledby="cropTitle">
+    <div class="card">
+      <h2 id="cropTitle">Fit the face</h2>
+      <p>Drag to move it. Pinch, scroll or use the slider to zoom. Line the eyes and mouth up with the dotted guides so the cartoon reactions land in the right spot.</p>
+      <div class="cwrap"><canvas id="ccv" tabindex="0" aria-label="Crop preview. Drag or use arrow keys to move, plus and minus to zoom."></canvas></div>
+      <div class="zoom"><button class="zb" id="zout" aria-label="Zoom out">−</button><input type="range" id="zr" min="1" max="5" step="0.01" value="1" aria-label="Zoom"><button class="zb" id="zin" aria-label="Zoom in">+</button></div>
+      <div class="row"><button class="btn" id="csave">Save</button><button class="btn alt" id="cskip">Cancel</button><button class="btn alt" id="creset">Reset</button></div>
+      <p class="small" id="cprog"></p>
     </div>
   </div>
 
@@ -173,15 +193,57 @@ function setWeapon(i){weapon=i;store.set('weapon',i);renderWeps()}
 
 /* ---------- photos ---------- */
 let photos=[];
-function addPhotoFromURL(url,save){return new Promise(res=>{const img=new Image();img.onload=()=>{photos.push({url,sprite:photoSprite(img)});renderThumbs();if(save)savePhotos();res()};img.onerror=res;img.src=url})}
-function fileToSquare(file){return new Promise(res=>{const u=URL.createObjectURL(file),img=new Image();img.onload=()=>{const s=Math.min(img.naturalWidth,img.naturalHeight),c=document.createElement('canvas');c.width=c.height=320;
-  c.getContext('2d').drawImage(img,(img.naturalWidth-s)/2,(img.naturalHeight-s)*.35,s,s,0,0,320,320);URL.revokeObjectURL(u);res(c.toDataURL('image/jpeg',.85))};img.onerror=()=>{URL.revokeObjectURL(u);res(null)};img.src=u})}
-async function addFiles(list){for(const f of[...list]){if(photos.length>=10)break;if(!f.type.startsWith('image/'))continue;const url=await fileToSquare(f);if(url)await addPhotoFromURL(url,false)}savePhotos()}
-function savePhotos(){if(!store.set('photos',photos.map(p=>p.url)))$('#note').textContent='Photos stay on this device and are never uploaded. (Too many to remember for next time, but they work for now.)'}
+const loadImg=src=>new Promise(res=>{const i=new Image();i.onload=()=>res(i);i.onerror=()=>res(null);i.src=src});
+function defCrop(img){const w=img.naturalWidth,h=img.naturalHeight,side=Math.min(w,h);return{x:w/2,y:side/2+(h-side)*.35,z:1}}
+function clampCrop(p){const w=p.img.naturalWidth,h=p.img.naturalHeight,c=p.crop;c.z=Math.max(1,Math.min(5,c.z));const side=Math.min(w,h)/c.z;
+  c.x=Math.max(side/2,Math.min(w-side/2,c.x));c.y=Math.max(side/2,Math.min(h-side/2,c.y));return side}
+function renderCrop(p){const side=clampCrop(p),c=document.createElement('canvas');c.width=c.height=320;c.getContext('2d').drawImage(p.img,p.crop.x-side/2,p.crop.y-side/2,side,side,0,0,320,320);p.url=c.toDataURL('image/jpeg',.85);p.sprite=photoSprite(c)}
+async function addPhoto(src,crop){const img=await loadImg(src);if(!img)return null;const p={src,img,crop:crop&&isFinite(crop.z)?{...crop}:defCrop(img)};renderCrop(p);photos.push(p);return p}
+function fileToSource(file){return new Promise(res=>{const u=URL.createObjectURL(file),img=new Image();img.onload=()=>{const k=Math.min(1,1100/Math.max(img.naturalWidth,img.naturalHeight)),c=document.createElement('canvas');
+  c.width=Math.round(img.naturalWidth*k);c.height=Math.round(img.naturalHeight*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(u);res(c.toDataURL('image/jpeg',.88))};img.onerror=()=>{URL.revokeObjectURL(u);res(null)};img.src=u})}
+async function addFiles(list){const added=[];for(const f of[...list]){if(photos.length>=10)break;if(!f.type.startsWith('image/'))continue;const src=await fileToSource(f);if(!src)continue;const p=await addPhoto(src);if(p)added.push(p)}
+  renderThumbs();savePhotos();if(added.length)openCrop(added)}
+function savePhotos(){const ok=store.set('photos',photos.map(p=>({src:p.src,crop:p.crop})))||store.set('photos',photos.map(p=>({src:p.url})));
+  $('#note').textContent='Photos stay on this device and are never uploaded. '+(ok?'Tap a photo to adjust its crop, or drop images onto this card.':'(Too many to remember for next time, but they work for now.)')}
 function renderThumbs(){const box=$('#thumbs'),add=box.querySelector('.add');box.querySelectorAll('.thumb').forEach(n=>n.remove());
-  photos.forEach((p,i)=>{const d=document.createElement('div');d.className='thumb';d.style.backgroundImage=`url("${p.url}")`;const b=document.createElement('button');b.textContent='×';b.setAttribute('aria-label','Remove photo '+(i+1));
-    b.onclick=()=>{photos.splice(i,1);savePhotos();renderThumbs()};d.appendChild(b);box.insertBefore(d,add)});
+  photos.forEach((p,i)=>{const d=document.createElement('div');d.className='thumb';d.style.backgroundImage=`url("${p.url}")`;
+    const e=document.createElement('button');e.className='edit';e.title='Adjust crop';e.setAttribute('aria-label','Adjust crop of photo '+(i+1));
+    e.innerHTML='<svg viewBox="0 0 20 20"><path d="M3 17l1-4 9-9 3 3-9 9z" fill="#fff" stroke="#1b1b24" stroke-width="1.6" stroke-linejoin="round"/></svg>';e.onclick=()=>openCrop([p]);
+    const b=document.createElement('button');b.className='rm';b.textContent='×';b.setAttribute('aria-label','Remove photo '+(i+1));
+    b.onclick=()=>{photos.splice(photos.indexOf(p),1);savePhotos();renderThumbs()};d.append(e,b);box.insertBefore(d,add)});
   $('#go').disabled=!photos.length;$('#go').textContent=photos.length?`Start with ${photos.length} photo${photos.length>1?'s':''}`:'Add a photo to start'}
+
+/* ---------- crop editor ---------- */
+const ccv=$('#ccv'),cctx=ccv.getContext('2d'),cptrs=new Map();let cq=[],cp=null,cbak=null,cD=300,cTotal=0,pinch=0;
+function openCrop(list){cq=list.slice();cTotal=list.length;nextCrop()}
+function nextCrop(){cp=cq.shift()||null;if(!cp){$('#crop').hidden=true;cptrs.clear();return}cbak={...cp.crop};$('#crop').hidden=false;
+  $('#cprog').textContent=cTotal>1?`Photo ${cTotal-cq.length} of ${cTotal}`:'';$('#cskip').textContent=cq.length?'Skip':'Cancel';$('#csave').textContent=cq.length?'Save, next':'Save';
+  requestAnimationFrame(()=>{sizeCrop();drawCrop();ccv.focus({preventScroll:true})})}
+function sizeCrop(){cD=ccv.clientWidth||300;const d=Math.min(2,window.devicePixelRatio||1);ccv.width=ccv.height=Math.round(cD*d);cctx.setTransform(d,0,0,d,0,0)}
+function drawCrop(){if(!cp)return;const side=clampCrop(cp),D=cD,r=D/2,ri=r*.953;$('#zr').value=cp.crop.z;
+  cctx.clearRect(0,0,D,D);cctx.drawImage(cp.img,cp.crop.x-side/2,cp.crop.y-side/2,side,side,0,0,D,D);
+  cctx.fillStyle='rgba(15,20,35,.62)';cctx.beginPath();cctx.rect(0,0,D,D);cctx.arc(r,r,ri,0,Math.PI*2,true);cctx.fill();
+  cctx.lineWidth=4;cctx.strokeStyle='#fff';cctx.beginPath();cctx.arc(r,r,ri,0,Math.PI*2);cctx.stroke();
+  cctx.setLineDash([5,5]);cctx.lineWidth=2;cctx.strokeStyle='rgba(255,255,255,.9)';for(const k of[-1,1]){cctx.beginPath();cctx.arc(r+k*r*.34,r-r*.18,r*.13,0,Math.PI*2);cctx.stroke()}
+  cctx.beginPath();cctx.ellipse(r,r+r*.4,r*.2,r*.15,0,0,Math.PI*2);cctx.stroke();cctx.setLineDash([])}
+const zoomBy=f=>{if(cp){cp.crop.z*=f;drawCrop()}};
+const panBy=(dx,dy)=>{if(!cp)return;const side=Math.min(cp.img.naturalWidth,cp.img.naturalHeight)/cp.crop.z;cp.crop.x-=dx*side/cD;cp.crop.y-=dy*side/cD;drawCrop()};
+ccv.addEventListener('pointerdown',e=>{e.preventDefault();try{ccv.setPointerCapture(e.pointerId)}catch(_){}cptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});if(cptrs.size===2){const[a,b]=[...cptrs.values()];pinch=Math.hypot(a.x-b.x,a.y-b.y)}});
+ccv.addEventListener('pointermove',e=>{const q=cptrs.get(e.pointerId);if(!q)return;
+  if(cptrs.size===1)panBy(e.clientX-q.x,e.clientY-q.y);
+  q.x=e.clientX;q.y=e.clientY;if(cptrs.size===2){const[a,b]=[...cptrs.values()],d=Math.hypot(a.x-b.x,a.y-b.y);if(pinch>0)zoomBy(d/pinch);pinch=d}});
+const cEnd=e=>{cptrs.delete(e.pointerId);pinch=0};ccv.addEventListener('pointerup',cEnd);ccv.addEventListener('pointercancel',cEnd);
+ccv.addEventListener('wheel',e=>{e.preventDefault();zoomBy(Math.exp(-e.deltaY*.0015))},{passive:false});
+ccv.addEventListener('keydown',e=>{const k=e.key,st=8;
+  if(k==='ArrowLeft')panBy(st,0);else if(k==='ArrowRight')panBy(-st,0);else if(k==='ArrowUp')panBy(0,st);else if(k==='ArrowDown')panBy(0,-st);
+  else if(k==='+'||k==='=')zoomBy(1.1);else if(k==='-'||k==='_')zoomBy(1/1.1);else return;e.preventDefault()});
+$('#zr').addEventListener('input',e=>{if(cp){cp.crop.z=+e.target.value;drawCrop()}});
+$('#zin').onclick=()=>zoomBy(1.15);$('#zout').onclick=()=>zoomBy(1/1.15);
+$('#creset').onclick=()=>{if(cp){cp.crop=defCrop(cp.img);drawCrop()}};
+$('#csave').onclick=()=>{if(cp){renderCrop(cp);savePhotos();renderThumbs()}nextCrop()};
+$('#cskip').onclick=()=>{if(cp)cp.crop=cbak;nextCrop()};
+$('#crop').addEventListener('keydown',e=>{if(e.key==='Escape'){e.stopPropagation();$('#cskip').click()}else if(e.key==='Enter'&&e.target===ccv){e.preventDefault();$('#csave').click()}});
+addEventListener('resize',()=>{if(cp){sizeCrop();drawCrop()}});
 $('#file').onchange=e=>{addFiles(e.target.files);e.target.value=''};
 const startPanel=$('#start');
 ['dragenter','dragover'].forEach(t=>startPanel.addEventListener(t,e=>{e.preventDefault();startPanel.classList.add('drop')}));
@@ -231,7 +293,7 @@ $('#again').onclick=()=>startGame(pool);
 $('#change').onclick=()=>{mode='start';show('start')};
 const pause=()=>{if(mode==='play'){mode='paused';trail=[];show('paused')}};
 $('#pause').onclick=pause;$('#resume').onclick=()=>{mode='play';show(null)};$('#quit').onclick=()=>{mode='start';show('start')};
-addEventListener('keydown',e=>{const n=+e.key;if(n>=1&&n<=WEAPONS.length){setWeapon(n-1);return}if(e.key==='Escape'||e.key==='p'){if(mode==='play')pause();else if(mode==='paused'){mode='play';show(null)}}});
+addEventListener('keydown',e=>{if(!$('#crop').hidden)return;const n=+e.key;if(n>=1&&n<=WEAPONS.length){setWeapon(n-1);return}if(e.key==='Escape'||e.key==='p'){if(mode==='play')pause();else if(mode==='paused'){mode='play';show(null)}}});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
 
 function launch(kind,o={}){const r=kind==='b'?R*.85:kind==='t'?R*rnd(.95,1.12):R*.9;let x=rnd(W*.12,W*.88),y=H+r,vy=-Math.sqrt(2*G*rnd(H*.5,H*.88)),vx=(W/2-x)/(2*-vy/G)*rnd(.3,1.3);
@@ -387,7 +449,7 @@ function frame(now){const rdt=Math.min(.033,(now-prev)/1000);prev=now;
   flash=Math.max(0,flash-rdt*1.6);shake*=Math.pow(.01,rdt);
   draw();requestAnimationFrame(frame)}
 
-(async()=>{for(const u of store.get('photos',[]))await addPhotoFromURL(u,false);renderThumbs()})();
+(async()=>{for(const e of store.get('photos',[])){const src=typeof e==='string'?e:e&&e.src;if(src)await addPhoto(src,typeof e==='object'?e.crop:null)}renderThumbs()})();
 renderThumbs();renderWeps();livesUI();requestAnimationFrame(frame);
 }
 </script>
