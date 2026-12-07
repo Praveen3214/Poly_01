@@ -44,6 +44,7 @@
   // each kind of model is built once per side, finished (merged, shadowed, outlined) and then cloned
   const TPL = new Map();
   function model(k, s) {
+    const real = window.SRModels && window.SRModels.make(k, s, SR); if (real) return real;
     const key = k + ':' + s; let t = TPL.get(key); if (!t) { t = MAKE[k](s); L.finish(t.g, { w: SR.isB({ k }) ? 0.0024 : 0.0034 }); TPL.set(key, t); }
     const g = t.g.clone(), b = g.children[0]; return { g, b, arm: b.getObjectByName('arm'), wings: b.children.filter(c => c.name === 'wing') };
   }
@@ -77,6 +78,8 @@
     for (let k = 0; k < 90; k++) { const side = k % 4, t = (k * 37 % 100) / 100; let x, z; if (side < 2) { x = -FW / 2 + t * FW; z = (side ? 1 : -1) * (FH / 2 + 1 + (k % 3) * 1.2); } else { z = -FH / 2 + t * FH; x = (side === 2 ? 1 : -1) * (FW / 2 + 1 + (k % 3) * 1.2); } mesh(G.cyl, trunk, x, 0.5, z, 0.3, 1, 0.3, deco); mesh(G.cone, leaf[k % 3], x, 1.7, z, 1.6, 2.2, 1.6, deco); }
     for (const [x, z, s] of [[0, 0, 1], [-1.5, 1.5, 0.6], [1.6, -1.2, 0.7]]) mesh(G.sph, mat(0x9a9a9a), x, 0.2 * s, z, 1.2 * s, 0.7 * s, 1 * s, deco);
     L.finish(deco, { w: 0.0022 });
+    if (window.SRModels) { SRModels.on(ok => { if (!ok) return; const sc = SRModels.scenery(FW, FH); if (sc) { scene.remove(deco); scene.add(sc); } for (const [, R] of V.ents) scene.remove(R.g); V.ents.clear(); }); }
+    V.dying = [];
     // where I may deploy: a glowing overlay redrawn when it changes
     const zc = document.createElement('canvas'); zc.width = FW; zc.height = FH; const zt = new THREE.CanvasTexture(zc); zt.magFilter = THREE.NearestFilter;
     const zone = new THREE.Mesh(new THREE.PlaneGeometry(FW, FH), new THREE.MeshBasicMaterial({ map: zt, transparent: true, depthWrite: false })); zone.rotation.x = -Math.PI / 2; zone.position.y = 0.02; zone.visible = false; scene.add(zone);
@@ -98,6 +101,7 @@
       const d = V.dist, s = V.side, sx = (Math.random() - 0.5) * V.shake, sz = (Math.random() - 0.5) * V.shake; V.shake = Math.max(0, V.shake - dt * 1.5);
       if (V.portrait) { const k = s === 0 ? -1 : 1; camGP.set(k * d * 0.45 + sx, d * 0.9, sz); camGL.set(k * 2.6, 0, 0); }
       else { const k = s === 0 ? 1 : -1; camGP.set(sx, d * 0.9, k * d * 0.45 + sz); camGL.set(0, 0, k * 2.4); }
+      if (V.peek) { camGP.copy(V.peek.p); camGL.copy(V.peek.l); }
       const a = performance.now() / 1000 * 0.05, R = FW * 0.62 * Math.max(1, Math.min(1.6, 1.1 / camera.aspect)); camOP.set(Math.sin(a) * R, FW * 0.34, Math.cos(a) * R * 0.85); camOL.set(0, 0, 0);
       V.rig.on = V.attract; V.rig.apply(dt, camGP, camGL, camOP, camOL); V.perf(dt);
     }
@@ -126,7 +130,7 @@
       const t = now / 1000, live = new Set();
       for (const e of S.e) {
         live.add(e.id); let R = V.ents.get(e.id);
-        if (!R) { R = model(e.k, e.s); R.k = e.k; R.px = e.x; R.py = e.y; R.yaw = e.s === 0 ? Math.PI / 2 : -Math.PI / 2; R.hp = bar(SR.isB(e) ? (e.k === SR.KEEP ? 2.6 : 1.8) : e.k === 2 || e.k === 3 ? 1.0 : 0.6, e.s); R.g.add(R.hp); R.hp.position.y = SR.isB(e) ? (e.k === SR.KEEP ? 6.2 : 4.9) : e.fly ? 2.7 : e.k === 2 ? 1.9 : 1.2; R.born = now; scene.add(R.g); V.ents.set(e.id, R); }
+        if (!R) { R = model(e.k, e.s); R.k = e.k; R.px = e.x; R.py = e.y; R.yaw = e.s === 0 ? Math.PI / 2 : -Math.PI / 2; R.hp = bar(SR.isB(e) ? (e.k === SR.KEEP ? 2.6 : 1.8) : e.k === 2 || e.k === 3 ? 1.0 : 0.6, e.s); R.g.add(R.hp); R.hp.position.y = R.barY != null ? R.barY : SR.isB(e) ? (e.k === SR.KEEP ? 6.2 : 4.9) : e.fly ? 2.7 : e.k === 2 ? 1.9 : 1.2; R.born = now; scene.add(R.g); V.ents.set(e.id, R); }
         const x = wx(e.x), z = wz(e.y); R.g.position.set(x, 0, z);
         const mx = e.x - R.px, my = e.y - R.py; if (mx * mx + my * my > 4) R.want = Math.atan2(mx, my); R.px = e.x; R.py = e.y;
         if (e.tg && e.at && S.t - e.at < 30) { const tg = S.e.find(o => o.id === e.tg); if (tg) R.want = Math.atan2(tg.x - e.x, tg.y - e.y); }
@@ -135,6 +139,13 @@
         const age = (now - R.born) / 1000; const US = 1.35; if (age < 0.35 && !SR.isB(e)) R.g.scale.setScalar(US * Math.min(1, age / 0.25)); else if (!SR.isB(e)) R.g.scale.setScalar(US);
         const walking = e.mv && S.t - e.mv < 3, b = R.b;
         if (e.k === 5) { b.position.y = 2.1 + Math.sin(t * 3 + e.id) * 0.15; for (const [k, w] of R.wings.entries()) w.rotation.z = (k ? -1 : 1) * Math.sin(t * 14 + e.id) * 0.6; }
+        else if (R.mixer) {
+          // the model's own moves: walk, stand, strike when the game says it struck
+          if (e.at && e.at !== R.lastAt && S.t - e.at < 6) { R.lastAt = e.at; const a = R.act.atk; a.reset(); a.timeScale = Math.max(1, a.getClip().duration / Math.max(0.3, (SR.U[e.k].rate || 60) / 60)); a.fadeIn(0.08).play(); R.atkT = a.getClip().duration / a.timeScale; R.cur = 'atk'; }
+          R.atkT = (R.atkT || 0) - dt; const want = R.atkT > 0 ? 'atk' : walking ? 'walk' : 'idle';
+          if (want !== R.cur) { const from = R.act[R.cur], to = R.act[want]; to.reset().play(); if (want === 'walk') to.timeScale = (SR.U[e.k].spd || 18) / 18 * 1.1; if (from && from !== to) to.crossFadeFrom(from, 0.18, false); R.cur = want; }
+          R.mixer.update(dt);
+        }
         else if (!SR.isB(e)) { b.position.y = walking ? Math.abs(Math.sin(t * 12 + e.id)) * 0.06 : 0; b.position.z = e.sw && S.t - e.sw < 10 ? 0.18 * (1 - (S.t - e.sw) / 10) : 0; }
         if (e.k === 4 && R.arm) R.arm.rotation.x = e.at && S.t - e.at < 20 ? -1.2 * (1 - (S.t - e.at) / 20) : 0.5;
         const hitNow = e.hit && S.t - e.hit < 6; if (hitNow !== R.flash) { R.flash = hitNow; R.g.traverse(o => { if (o.isMesh && o.material.emissive && !o.userData.ol && !o.parent.userData.fg) { if (hitNow) { o.userData.m = o.userData.m || o.material; o.material = mat(0xffffff, { emissive: 0x777777 }); } else if (o.userData.m) o.material = o.userData.m; } }); }
@@ -144,8 +155,11 @@
         if (SR.isB(e) && f < 0.45 && Math.random() < dt * 6) burst(x + (Math.random() - 0.5), z + (Math.random() - 0.5), 0x555555, 1, 0.3, 1.2, 0.3, 1.5);
       }
       for (const [id, R] of V.ents) if (!live.has(id)) {
-        scene.remove(R.g); V.ents.delete(id);
-        if (R.k === SR.KEEP || R.k === SR.TOWER) { const g = new THREE.Group(); for (let k = 0; k < 9; k++) mesh(G.box, mat(0x9a958c), (Math.random() - 0.5) * 2, 0.2 + Math.random() * 0.3, (Math.random() - 0.5) * 2, 0.6, 0.5, 0.6, g).rotation.y = Math.random() * 3; g.position.copy(R.g.position); L.shade(g); L.outline(g, 0.0024); scene.add(g); V.rubble = V.rubble || []; V.rubble.push(g); }
+        V.ents.delete(id);
+        // characters fall over before they go
+        if (R.mixer) { R.hp.visible = false; const d = R.act.die, from = R.act[R.cur]; d.reset().play(); if (from && from !== d) d.crossFadeFrom(from, 0.1, false); V.dying.push({ R, t: 0 }); } else scene.remove(R.g);
+        const rub = (R.k === SR.KEEP || R.k === SR.TOWER) && window.SRModels && SRModels.rubble(); if (rub) { rub.position.copy(R.g.position); rub.rotation.y = Math.random() * 6; scene.add(rub); V.rubble = V.rubble || []; V.rubble.push(rub); }
+        else if (R.k === SR.KEEP || R.k === SR.TOWER) { const g = new THREE.Group(); for (let k = 0; k < 9; k++) mesh(G.box, mat(0x9a958c), (Math.random() - 0.5) * 2, 0.2 + Math.random() * 0.3, (Math.random() - 0.5) * 2, 0.6, 0.5, 0.6, g).rotation.y = Math.random() * 3; g.position.copy(R.g.position); L.shade(g); L.outline(g, 0.0024); scene.add(g); V.rubble = V.rubble || []; V.rubble.push(g); }
       }
       // shots
       while (proj.length < S.p.length) { const m = new THREE.Mesh(arrowGeo, mat(0x3b2f2f)); scene.add(m); proj.push(m); }
@@ -157,9 +171,10 @@
         const k = f.t / SR.U[6].delay; m.material.opacity = 0.5 + 0.5 * Math.sin(t * 20); m.userData.ball.position.set(wx(f.x), 0.3 + k * 9, wz(f.y)); }
       for (const [id, m] of pending) if (!seen.has(id)) { scene.remove(m); scene.remove(m.userData.ball); pending.delete(id); }
       for (let k = V.fx.length - 1; k >= 0; k--) { const f = V.fx[k]; f.t += dt; if (f.decal) { f.m.material.opacity = 0.5 * (1 - f.t / f.life); } else { f.v.y -= 9 * dt; f.m.position.addScaledVector(f.v, dt); if (f.m.position.y < 0.05) { f.m.position.y = 0.05; f.v.multiplyScalar(0.4); } f.m.material.opacity = 1 - f.t / f.life; } if (f.t > f.life) { scene.remove(f.m); V.fx.splice(k, 1); } }
+      for (let k = V.dying.length - 1; k >= 0; k--) { const D = V.dying[k]; D.t += dt; D.R.mixer.update(dt); if (D.t > 1.3) D.R.g.position.y = -(D.t - 1.3) * 0.9; if (D.t > 2.2) { scene.remove(D.R.g); V.dying.splice(k, 1); } }
       placeCamera(dt); renderer.render(scene, camera);
     };
-    V.reset = () => { for (const [, R] of V.ents) scene.remove(R.g); V.ents.clear(); for (const g of V.rubble || []) scene.remove(g); V.rubble = []; for (const [, m] of pending) { scene.remove(m); scene.remove(m.userData.ball); } pending.clear(); V.zoneKey = ''; };
+    V.reset = () => { for (const [, R] of V.ents) scene.remove(R.g); V.ents.clear(); for (const D of V.dying) scene.remove(D.R.g); V.dying.length = 0; for (const g of V.rubble || []) scene.remove(g); V.rubble = []; for (const [, m] of pending) { scene.remove(m); scene.remove(m.userData.ball); } pending.clear(); V.zoneKey = ''; };
     V.resize();
     return V;
   }

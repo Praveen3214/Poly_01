@@ -63,7 +63,7 @@
   const _v = THREE && new V3(), _n = THREE && new V3(), _m3 = THREE && new THREE.Matrix3();
   function mergeable(o) {
     const m = o.material;
-    return o.isMesh && !o.isInstancedMesh && !o.userData.keep && !o.children.length && m && m.isMeshToonMaterial && !m.map && !m.transparent && !m.vertexColors && m.side === THREE.FrontSide && !(m.emissive && m.emissive.getHex());
+    return o.isMesh && !o.isInstancedMesh && !o.isSkinnedMesh && !o.userData.keep && !o.children.length && m && m.isMeshToonMaterial && !m.map && !m.transparent && !m.vertexColors && m.side === THREE.FrontSide && !(m.emissive && m.emissive.getHex());
   }
   function merge(group) {
     const take = group.children.filter(mergeable); if (take.length < 2) return null;
@@ -77,6 +77,70 @@
     }
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); geo.computeBoundingSphere();
     const m = new THREE.Mesh(geo, VC); m.userData.merged = true; group.add(m); return m;
+  }
+
+  /* ---------- models from files: toon materials, and fewer draw calls ---------- */
+  const toonCache = new Map();
+  function toonify(root) {
+    root.traverse(o => {
+      if (!o.isMesh || !o.material || o.material.isMeshToonMaterial || o.material.isMeshBasicMaterial) return;
+      const m = o.material; let t = toonCache.get(m.uuid);
+      if (!t) { t = Toon({ color: m.color, map: m.map || null, side: m.side, transparent: m.transparent, opacity: m.opacity, alphaTest: m.alphaTest }); if (t.map) t.map.anisotropy = 4; toonCache.set(m.uuid, t); }
+      o.material = t;
+    });
+    return root;
+  }
+  // every still mesh under root that shares a material becomes one mesh (textured ones keep their UVs)
+  const _rel = THREE && new THREE.Matrix4(), _inv = THREE && new THREE.Matrix4();
+  function mergeDeep(root) {
+    root.updateMatrixWorld(true); _inv.copy(root.matrixWorld).invert();
+    const groups = new Map();
+    root.traverse(o => { if (o.isMesh && !o.isInstancedMesh && !o.isSkinnedMesh && !o.userData.keep && !o.userData.ol && o.material && !o.material.transparent && o.geometry.attributes.normal) { const k = o.material.uuid; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(o); } });
+    for (const list of groups.values()) {
+      if (list.length < 2) continue; const mat = list[0].material, uv = !!mat.map;
+      let n = 0; for (const o of list) n += o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count;
+      const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), tex = uv ? new Float32Array(n * 2) : null; let k = 0, q = 0;
+      for (const o of list) {
+        _rel.multiplyMatrices(_inv, o.matrixWorld); _m3.getNormalMatrix(_rel); const g = o.geometry, P = g.attributes.position, N = g.attributes.normal, U = g.attributes.uv, I = g.index, cnt = I ? I.count : P.count;
+        for (let i = 0; i < cnt; i++) { const j = I ? I.getX(i) : i; _v.fromBufferAttribute(P, j).applyMatrix4(_rel); _n.fromBufferAttribute(N, j).applyMatrix3(_m3).normalize(); pos[k] = _v.x; pos[k + 1] = _v.y; pos[k + 2] = _v.z; nor[k] = _n.x; nor[k + 1] = _n.y; nor[k + 2] = _n.z; k += 3; if (uv) { tex[q] = U ? U.getX(j) : 0; tex[q + 1] = U ? U.getY(j) : 0; q += 2; } }
+        o.parent.remove(o);
+      }
+      const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); if (uv) geo.setAttribute('uv', new THREE.BufferAttribute(tex, 2)); geo.computeBoundingSphere();
+      const m = new THREE.Mesh(geo, mat); m.userData.merged = true; root.add(m);
+    }
+    return root;
+  }
+  // the skinned parts of a character (arms, legs, body, head) drawn as one mesh
+  function mergeSkinned(root) {
+    const by = new Map();
+    root.traverse(o => { if (o.isSkinnedMesh && o.geometry.index) { const k = o.skeleton.uuid + o.material.uuid; if (!by.has(k)) by.set(k, []); by.get(k).push(o); } });
+    for (const list of by.values()) {
+      if (list.length < 2 || !list.every(o => o.bindMatrix.equals(list[0].bindMatrix) && o.geometry.attributes.uv)) continue;
+      let nv = 0, ni = 0; for (const o of list) { nv += o.geometry.attributes.position.count; ni += o.geometry.index.count; }
+      const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), uv = new Float32Array(nv * 2), si = new Uint16Array(nv * 4), sw = new Float32Array(nv * 4), idx = new Uint32Array(ni); let v = 0, ii = 0;
+      for (const o of list) {
+        const g = o.geometry, A = g.attributes;
+        for (let i = 0; i < A.position.count; i++) { const t = v + i; pos[t * 3] = A.position.getX(i); pos[t * 3 + 1] = A.position.getY(i); pos[t * 3 + 2] = A.position.getZ(i); nor[t * 3] = A.normal.getX(i); nor[t * 3 + 1] = A.normal.getY(i); nor[t * 3 + 2] = A.normal.getZ(i); uv[t * 2] = A.uv.getX(i); uv[t * 2 + 1] = A.uv.getY(i); for (let c = 0; c < 4; c++) { si[t * 4 + c] = A.skinIndex.getComponent(i, c); sw[t * 4 + c] = A.skinWeight.getComponent(i, c); } }
+        for (let i = 0; i < g.index.count; i++) idx[ii++] = g.index.getX(i) + v;
+        v += A.position.count;
+      }
+      const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); geo.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4)); geo.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4)); geo.setIndex(new THREE.BufferAttribute(idx, 1)); geo.computeBoundingSphere();
+      const first = list[0], m = new THREE.SkinnedMesh(geo, first.material); m.name = 'body'; first.parent.add(m); m.bind(first.skeleton, first.bindMatrix);
+      for (const o of list) o.parent.remove(o);
+    }
+    return root;
+  }
+  // recolour a texture: fn(h, s, l) returns a new [h, s, l] or nothing to keep the pixel
+  function recolor(tex, fn, size = 256) {
+    const img = tex.image, c = document.createElement('canvas'); c.width = c.height = size; const g = c.getContext('2d'); g.drawImage(img, 0, 0, size, size);
+    const d = g.getImageData(0, 0, size, size), a = d.data;
+    for (let i = 0; i < a.length; i += 4) {
+      const r = a[i] / 255, gg = a[i + 1] / 255, b = a[i + 2] / 255, mx = Math.max(r, gg, b), mn = Math.min(r, gg, b), l = (mx + mn) / 2, dd = mx - mn;
+      if (dd < 0.02) continue; const s = dd / (1 - Math.abs(2 * l - 1)); let h = mx === r ? ((gg - b) / dd) % 6 : mx === gg ? (b - r) / dd + 2 : (r - gg) / dd + 4; h = (h / 6 + 1) % 1;
+      const o = fn(h, s, l); if (!o) continue; const C = (1 - Math.abs(2 * o[2] - 1)) * o[1], X = C * (1 - Math.abs((o[0] * 6) % 2 - 1)), m = o[2] - C / 2, H = (o[0] * 6) | 0;
+      const rgb = [[C, X, 0], [X, C, 0], [0, C, X], [0, X, C], [X, 0, C], [C, 0, X]][H % 6]; a[i] = (rgb[0] + m) * 255; a[i + 1] = (rgb[1] + m) * 255; a[i + 2] = (rgb[2] + m) * 255;
+    }
+    g.putImageData(d, 0, 0); const t = new THREE.CanvasTexture(c); t.flipY = tex.flipY; t.colorSpace = THREE.SRGBColorSpace; t.magFilter = THREE.NearestFilter; t.minFilter = THREE.LinearFilter; t.generateMipmaps = false; return t;
   }
 
   /* ---------- ink outlines: a back-facing shell pushed out along smoothed normals, a steady width on screen ---------- */
@@ -108,11 +172,12 @@
   }
   // w is roughly the line width as a fraction of the distance to the camera (0.0025 is about 2 px on a phone)
   function outline(root, w = 0.0028, color = 0x1a1428) {
-    const list = []; root.traverse(o => { if (o.isMesh && !o.userData.ol && !o.userData.noOl && o.material && !o.material.isMeshBasicMaterial && !o.material.transparent && !o.isSkinnedMesh) list.push(o); });
+    const list = []; root.traverse(o => { if (o.isMesh && !o.userData.ol && !o.userData.noOl && o.material && !o.material.isMeshBasicMaterial && !o.material.transparent) list.push(o); });
     for (const o of list) {
       if (o.userData.hasOl) continue; o.userData.hasOl = true; smoothNormals(o.geometry);
       let s;
       if (o.isInstancedMesh) { s = new THREE.InstancedMesh(o.geometry, olMat(w, color), o.instanceMatrix.count); s.instanceMatrix = o.instanceMatrix; s.frustumCulled = false; o.frustumCulled = false; s.onBeforeRender = () => { s.count = o.count; }; s.count = o.count; }
+      else if (o.isSkinnedMesh) { s = new THREE.SkinnedMesh(o.geometry, olMat(w, color)); s.bind(o.skeleton, o.bindMatrix); s.frustumCulled = false; }
       else s = new THREE.Mesh(o.geometry, olMat(w, color));
       s.userData.ol = true; s.castShadow = false; s.receiveShadow = false; s.raycast = () => {}; o.add(s);
     }
@@ -239,5 +304,5 @@
   // swap every <i data-ico="name"></i> in the page for its drawing
   function icons(root = document) { root.querySelectorAll('[data-ico]').forEach(el => { if (!el.firstElementChild) el.innerHTML = icon(el.dataset.ico); }); }
 
-  window.Look = { THREE, gfx: () => gfx, setGfx: v => { gfx = v; try { localStorage.setItem('look-gfx', v); } catch (e) {} }, Toon, mat, VC, renderer, sky, lights, shade, merge, outline, finish, points, rig, watch, ICONS, paint, iconTex, icon, icons };
+  window.Look = { THREE, gfx: () => gfx, setGfx: v => { gfx = v; try { localStorage.setItem('look-gfx', v); } catch (e) {} }, Toon, mat, VC, toonify, mergeDeep, mergeSkinned, recolor, renderer, sky, lights, shade, merge, outline, finish, points, rig, watch, ICONS, paint, iconTex, icon, icons };
 })();

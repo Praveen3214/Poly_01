@@ -170,3 +170,4 @@
   const code = N.fromLink(); if (code) { show('online'); N.join(code, false); } else show('title');
 })();
 Look.icons();
+if (window.SRModels) SRModels.load();
