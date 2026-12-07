@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#10162b">
+<title>Blast Maze</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Luckiest+Guy&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: cheeky, noisy, festival-night fun
+   IDEA: two little firework bots in a lantern-lit garden maze
+   COLOUR and TYPE: night #10162b, amber #ffb703 (player 1), teal #22d3ee (player 2), flame #ff5d2a; Luckiest Guy + Nunito */
+:root{color-scheme:dark;--ink:#10162b;--amb:#ffb703;--teal:#22d3ee;--fire:#ff5d2a;--panel:#1c2445;--line:#34407a;--dim:#b9c3e8}
+html,body{margin:0;height:100%;background:var(--ink);overflow:hidden;overscroll-behavior:none}
+body{font:700 17px/1.4 Nunito,system-ui,sans-serif;color:#f4f6ff;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+#gl{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block}
+.scr{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;overflow:auto;padding:max(12px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));background:radial-gradient(circle at 50% 40%,#10162b99,#10162bf0 75%)}
+.box{width:min(760px,100%);text-align:center;margin:auto}
+.logo{font:400 clamp(48px,12vw,110px)/.9 "Luckiest Guy",Impact,sans-serif;color:var(--amb);margin:0;letter-spacing:2px;text-shadow:0 5px 0 #9a3412,0 12px 28px #000a}
+.logo span{color:var(--teal);text-shadow:0 5px 0 #155e75,0 12px 28px #000a}
+.tag{color:var(--dim);margin:10px auto 18px;max-width:540px;font-size:18px}
+.menu{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;max-width:620px;margin:0 auto}
+.b{font:400 21px/1.1 "Luckiest Guy",Impact,sans-serif;letter-spacing:.5px;color:var(--ink);background:var(--amb);border:0;border-radius:14px;min-height:52px;padding:13px 16px 10px;cursor:pointer;box-shadow:0 5px 0 #9a5b00;touch-action:manipulation}
+.b small{display:block;font:800 14px/1.25 Nunito,sans-serif;letter-spacing:0;margin-top:4px;opacity:.85}
+.b:active{transform:translateY(3px);box-shadow:0 2px 0 #9a5b00}
+.b.alt{background:#2c3766;color:#f4f6ff;box-shadow:0 5px 0 #161d3d}
+.b.teal{background:var(--teal);box-shadow:0 5px 0 #0e7490}
+.b.fire{background:var(--fire);color:#fff;box-shadow:0 5px 0 #8f2a0c}
+.b:disabled{opacity:.45}
+.b:focus-visible,input:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.card{background:linear-gradient(160deg,#233063,#18203f);border:2px solid var(--line);border-radius:20px;padding:22px 20px;box-shadow:0 18px 40px #0009}
+h2{font:400 32px/1.05 "Luckiest Guy",Impact,sans-serif;letter-spacing:1px;margin:0 0 8px;color:var(--amb)}
+p{margin:6px 0} .dim{color:var(--dim)}
+.row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:14px}
+label.nm{display:inline-flex;gap:8px;align-items:center;margin-top:16px;color:var(--dim)}
+input{font:800 19px Nunito,sans-serif;background:#0b1022;color:#fff;border:2px solid var(--line);border-radius:12px;padding:10px 12px;width:200px}
+input.code{text-transform:uppercase;letter-spacing:5px;text-align:center;width:180px}
+.big{font:400 46px/1 "Luckiest Guy",Impact,sans-serif;letter-spacing:8px;color:var(--teal);margin:8px 0}
+ol.how{text-align:left;max-width:560px;margin:10px auto;padding-left:22px} ol.how li{margin:7px 0}
+/* HUD */
+#hud{position:fixed;inset:0;pointer-events:none}
+#top{position:absolute;left:0;right:0;top:0;display:flex;align-items:flex-start;justify-content:space-between;gap:8px;padding:max(8px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) 0 max(10px,env(safe-area-inset-left))}
+.pill{background:#0b1022cc;border:1px solid #ffffff22;border-radius:999px;padding:6px 12px;font:800 16px Nunito,sans-serif;white-space:nowrap}
+#score{display:flex;gap:10px;align-items:center;font-size:17px}
+.dots{letter-spacing:2px}
+.p0{color:var(--amb)} .p1{color:var(--teal)}
+#walls{font-size:15px} #walls.hot{color:var(--fire)}
+#mine{font-size:14px;color:var(--dim)}
+#menuBtn{pointer-events:auto;min-height:40px;font-size:17px;padding:8px 12px 6px}
+#banner{position:absolute;left:0;right:0;top:34%;text-align:center;font:400 clamp(40px,9vw,76px)/1 "Luckiest Guy",Impact,sans-serif;letter-spacing:2px;color:#fff;text-shadow:0 5px 0 #000,0 0 30px #000;transition:opacity .25s;opacity:0}
+#banner.on{opacity:1}
+#drop{position:absolute;right:max(18px,env(safe-area-inset-right));bottom:max(22px,env(safe-area-inset-bottom));width:min(24vmin,118px);height:min(24vmin,118px);border-radius:50%;border:4px solid #fff9;background:radial-gradient(circle at 40% 35%,#ff8a5c,#d9480f);color:#fff;font:400 22px "Luckiest Guy",Impact,sans-serif;pointer-events:auto;touch-action:none;box-shadow:0 6px 0 #7c2d12}
+#drop.on{transform:translateY(4px);box-shadow:0 2px 0 #7c2d12}
+#stick{position:absolute;width:120px;height:120px;margin:-60px 0 0 -60px;border-radius:50%;border:3px solid #ffffff55;background:#ffffff10;display:none}
+#stick i{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px 0 0 -27px;border-radius:50%;background:#ffffff66}
+#padHint{position:absolute;left:max(16px,env(safe-area-inset-left));bottom:max(18px,env(safe-area-inset-bottom));color:#ffffff66;font-size:14px;max-width:40vw}
+#net{position:absolute;left:50%;transform:translateX(-50%);bottom:max(6px,env(safe-area-inset-bottom));font-size:12px;color:#ffffff88}
+#wait{position:absolute;left:0;right:0;top:46%;text-align:center;font-size:20px;color:#fff;text-shadow:0 2px 8px #000}
+@media (max-height:480px){.tag{margin:6px auto 10px;font-size:16px}.logo{font-size:56px}.card{padding:14px}h2{font-size:26px}}
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+
+<div id="hud" hidden>
+  <div id="top">
+    <button class="b alt" id="menuBtn" aria-label="Pause and menu">II</button>
+    <div class="pill" id="score"><span class="p0" id="n0"></span><span class="dots p0" id="d0"></span><span class="dim">vs</span><span class="dots p1" id="d1"></span><span class="p1" id="n1"></span></div>
+    <div style="display:flex;flex-direction:column;gap:4px;align-items:flex-end"><div class="pill" id="walls"></div><div class="pill" id="mine"></div></div>
+  </div>
+  <div id="banner"></div>
+  <div id="wait" hidden>Waiting for your friend…</div>
+  <div id="stick"><i></i></div>
+  <div id="padHint">Drag anywhere on this side to move</div>
+  <button id="drop" aria-label="Drop a charge">DROP</button>
+  <div id="net"></div>
+</div>
+
+<section class="scr" id="title">
+  <div class="box">
+    <h1 class="logo">BLAST <span>MAZE</span></h1>
+    <p class="tag">Two firework bots, one garden maze. Drop charges, blast the crates, grab power-ups and trap your friend before the walls close in.</p>
+    <div class="menu">
+      <button class="b" id="goOnline">Play with a friend<small>Two phones, online</small></button>
+      <button class="b teal" id="goCpu">Practise<small>Against the computer</small></button>
+      <button class="b alt" id="goHow">How to play</button>
+    </div>
+    <label class="nm">Your name <input id="name" maxlength="14" autocomplete="nickname" placeholder="Your name"></label>
+    <p class="dim" style="font-size:14px;margin-top:14px"><a href="../" style="color:var(--dim)">← Back to Titan Clash</a></p>
+  </div>
+</section>
+
+<section class="scr" id="how" hidden>
+  <div class="box card">
+    <h2>How to play</h2>
+    <ol class="how">
+      <li><b>Move:</b> drag on the left side of the screen, or use the arrow keys or WASD.</li>
+      <li><b>Drop a charge:</b> the big button, or Space. It bursts after 2½ seconds in a cross shape. Walk away, but not into a dead end.</li>
+      <li>Flames break crates and set off other charges. Crates can hide power-ups: 💣 one more charge at a time, 🔥 longer blast, ⚡ faster feet, 👟 kick charges along.</li>
+      <li>Touch a flame and you lose the round, even if it was your own charge.</li>
+      <li>After 60 seconds the walls start closing in from the edges.</li>
+      <li>First to win 3 rounds wins the match.</li>
+    </ol>
+    <div class="row"><button class="b" id="howBack">Got it</button></div>
+  </div>
+</section>
+
+<section class="scr" id="level" hidden>
+  <div class="box card">
+    <h2>Practise</h2>
+    <p class="dim">You are the amber bot. Pick how sharp the computer is.</p>
+    <div class="menu" style="margin-top:12px">
+      <button class="b alt" data-lv="0">Relaxed<small>Slow to react</small></button>
+      <button class="b" data-lv="1">Normal<small>A fair fight</small></button>
+      <button class="b fire" data-lv="2">Sharp<small>Hunts you down</small></button>
+    </div>
+    <div class="row"><button class="b alt" id="lvBack">Back</button></div>
+  </div>
+</section>
+
+<section class="scr" id="online" hidden>
+  <div class="box card">
+    <h2>Play with a friend</h2>
+    <div id="onStart">
+      <p class="dim">One of you makes a room and shares the code. The other types it in.</p>
+      <div class="row"><button class="b" id="mkRoom">Make a room</button></div>
+      <div class="row"><input class="code" id="codeIn" maxlength="6" placeholder="CODE" autocomplete="off" aria-label="Room code"><button class="b teal" id="joinRoom">Join</button></div>
+    </div>
+    <div id="onWait" hidden>
+      <p class="dim">Room code</p>
+      <div class="big" id="codeOut"></div>
+      <div class="row" style="margin-top:4px"><button class="b alt" id="shareCode">Share code</button><button class="b teal" id="onReady" hidden>I'm ready</button></div>
+    </div>
+    <p id="onStatus" style="min-height:1.4em;margin-top:12px"></p>
+    <p class="dim" id="onRec"></p>
+    <div class="row"><button class="b alt" id="onBack">Back</button></div>
+  </div>
+</section>
+
+<section class="scr" id="pause" hidden>
+  <div class="box card">
+    <h2>Paused</h2>
+    <p class="dim" id="pauseNote"></p>
+    <div class="row"><button class="b" id="resume">Keep playing</button><button class="b alt" id="sound">Sound: on</button><button class="b fire" id="quit">Leave</button></div>
+  </div>
+</section>
+
+<section class="scr" id="over" hidden>
+  <div class="box card">
+    <h2 id="ovHead"></h2>
+    <p class="big" id="ovScore" style="letter-spacing:2px;font-size:40px"></p>
+    <p class="dim" id="ovRec"></p>
+    <div class="row"><button class="b" id="ovAgain">Rematch</button><button class="b alt" id="ovMenu">Menu</button></div>
+    <p class="dim" id="ovWait" hidden>Waiting for your friend…</p>
+  </div>
+</section>
+
+<script src="../vendor/three-bundle.js"></script>
+<script src="../vendor/trystero.js"></script>
+<script src="../net.js"></script>
+<script src="../common/duel.js"></script>
+<script src="sim.js"></script>
+<script src="view.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
