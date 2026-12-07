@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:">
+  <title>Agent Canvas</title>
+  <link rel="stylesheet" href="../node_modules/@xterm/xterm/css/xterm.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header id="toolbar">
+    <div class="brand">Agent Canvas</div>
+
+    <button id="folderBtn" class="folder" title="Project folder for new panes">
+      <span class="folder-icon">▸</span><span id="folderName">Choose folder…</span>
+    </button>
+
+    <div class="divider"></div>
+    <div id="agentButtons" class="agent-buttons"></div>
+
+    <div class="divider"></div>
+    <form id="broadcast" class="broadcast" autocomplete="off">
+      <input id="broadcastInput" type="text" placeholder="Send one prompt to every pane marked “to all”…" spellcheck="false">
+      <button type="submit" id="broadcastBtn" disabled>Send</button>
+    </form>
+
+    <div class="spacer"></div>
+    <button id="tileBtn" class="ghost" title="Arrange all panes to fit the window">Tile</button>
+    <button id="agentsBtn" class="ghost" title="Edit the agent list (agents.json)">Agents…</button>
+  </header>
+
+  <main id="viewport">
+    <div id="world"></div>
+    <div id="empty" class="empty">
+      <h1>One canvas, all your agents.</h1>
+      <p>1. Pick a project folder in the toolbar.<br>
+         2. Add Claude, Codex, Gemini or a shell. Each opens in its own pane.<br>
+         3. Drag panes by their title bar, resize from the corner, drag the background to pan.</p>
+      <p class="muted">Your layout is saved. Next time, panes reopen where you left them.</p>
+    </div>
+  </main>
+
+  <script src="../node_modules/@xterm/xterm/lib/xterm.js"></script>
+  <script src="../node_modules/@xterm/addon-fit/lib/addon-fit.js"></script>
+  <script src="../node_modules/@xterm/addon-web-links/lib/addon-web-links.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,28 @@
+[
+  {
+    "id": "claude",
+    "name": "Claude",
+    "color": "#d97757",
+    "command": "claude --session-id {sessionId}",
+    "resumeCommand": "claude --resume {sessionId} || claude --session-id {sessionId}"
+  },
+  {
+    "id": "codex",
+    "name": "Codex",
+    "color": "#10a37f",
+    "command": "codex",
+    "resumeCommand": "codex resume --last"
+  },
+  {
+    "id": "gemini",
+    "name": "Gemini",
+    "color": "#4f8df5",
+    "command": "gemini"
+  },
+  {
+    "id": "shell",
+    "name": "Shell",
+    "color": "#8a8f98",
+    "command": ""
+  }
+]
