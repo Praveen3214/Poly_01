@@ -506,6 +506,11 @@ window.makeR3 = function (api) {
   function sync(f, F, S, dt) {
     const sc = 1.12 * CH[F.c].sc / 100;
     f.root.position.set((F.x / FP - 1000) / 100, F.y / FP / 100, F.z / FP / 100); f.root.scale.setScalar(sc);
+    // hit-stop: the fighter who was hit shakes side to side and flashes white for the first frames
+    const hv = S.hs > 0 && S.hsv === S.p.indexOf(F), hk = hv ? S.hs / (S.hsN || 1) : 0;
+    if (hv && S.hs > (f.phs || 0)) f.fl = 1; // a new freeze just started: flash for ~80 ms of real time, even on slow phones
+    f.phs = S.hs; const flash = f.fl || 0; f.fl = Math.max(0, flash - dt * 12);
+    if (hv) { const a = (S.hs % 2 ? 1 : -1) * 0.045 * hk * (S.hsN >= 13 ? 1.6 : 1); f.root.position.x += camR.x * a; f.root.position.z += camR.z * a; }
     const ch = choose(F, S);
     // new animation segment?
     const L = f.last, newSeg = F.st !== L.st || F.mv !== L.mv || (F.mv && F.mf < L.mf) || (!F.mv && F.sf < L.sf);
@@ -532,7 +537,7 @@ window.makeR3 = function (api) {
     f.lift += (lift - f.lift) * Math.min(1, dt * 20); f.yaw.position.y = f.lift;
     // glow while raging, rage art flash
     const rg = raging(F) && S.ph === 'fight', pulse = rg ? 0.35 + 0.25 * Math.sin(S.fr * 0.2) : 0;
-    const m0 = f.mats[0]; m0.emissive.setRGB(pulse, pulse * 0.12, pulse * 0.05); m0.emissiveIntensity = 1;
+    const m0 = f.mats[0]; if (flash > 0) { const v = Math.max(pulse, flash); m0.emissive.setRGB(v, v, v); m0.emissiveIntensity = 0.9; } else { m0.emissive.setRGB(pulse, pulse * 0.12, pulse * 0.05); m0.emissiveIntensity = 1; }
     if (rg && Math.random() < 0.5) { f.bones['DEF-spine003'].getWorldPosition(_a); glows.add(_a.x + (Math.random() - 0.5) * 0.5, _a.y - 0.6 + Math.random() * 1.2, _a.z + 0.2, 0, 1.2, 0, 0.6, { r: 1, g: 0.15, b: 0.05 }, -1, 0.98); }
     const tt = performance.now() / 1000;
     f.wings.forEach(w => { w.rotation.y = w.userData.wing * (0.35 + Math.sin(tt * 3.2) * 0.25); w.rotation.z = Math.sin(tt * 3.2) * 0.08 * w.userData.wing; });
