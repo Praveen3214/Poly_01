@@ -15,5 +15,6 @@ contextBridge.exposeInMainWorld('canvasApi', {
   editAgents: () => ipcRenderer.invoke('agents:edit'),
   pickFolder: (current) => ipcRenderer.invoke('dialog:folder', current),
   homeDir: () => ipcRenderer.invoke('app:home'),
+  vscodeUrl: (folder) => ipcRenderer.invoke('vscode:url', folder),
   platform: process.platform,
 });

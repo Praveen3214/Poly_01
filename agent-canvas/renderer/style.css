@@ -123,8 +123,36 @@ button { font: inherit; color: inherit; cursor: pointer; }
   background: linear-gradient(135deg, transparent 50%, #4a515c 50%, #4a515c 60%, transparent 60%, transparent 72%, #4a515c 72%, #4a515c 82%, transparent 82%);
 }
 
-/* While dragging or resizing, stop terminals from grabbing the mouse. */
-body.dragging .pane-term { pointer-events: none; }
+/* ---------- web panes (VS Code, Browser) ---------- */
+.web-body { display: flex; flex-direction: column; padding: 0; background: #fff; }
+.pane[data-kind="vscode"] .web-body { background: #1f1f1f; }
+.web-bar {
+  flex: none; display: flex; gap: 6px; padding: 6px; background: var(--panel); border-bottom: 1px solid var(--line);
+}
+.web-bar button {
+  height: 26px; min-width: 28px; border-radius: 6px; background: var(--panel-2); border: 1px solid var(--line); color: var(--muted);
+}
+.web-bar button:hover { color: var(--text); }
+.web-url {
+  flex: 1; min-width: 0; height: 26px; padding: 0 8px; border-radius: 6px; font: inherit; font-size: 12.5px;
+  background: var(--bg); border: 1px solid var(--line); color: var(--text);
+}
+.web-url:focus { outline: none; border-color: var(--focus); }
+.web-frame { position: relative; flex: 1; min-height: 0; }
+.web-frame webview { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.web-overlay {
+  position: absolute; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
+  padding: 24px; text-align: center; background: #0f1114; color: var(--muted); font-size: 13px; line-height: 1.6;
+}
+.web-overlay.show { display: flex; }
+.web-overlay .web-msg { max-width: 460px; white-space: pre-line; }
+.web-overlay button {
+  height: 28px; padding: 0 12px; border-radius: 6px; background: var(--focus); color: #0b0d10; border: 0; font-weight: 600;
+}
+.web-body { position: relative; }
+
+/* While dragging or resizing, stop terminals and web pages from grabbing the mouse. */
+body.dragging .pane-term, body.dragging webview { pointer-events: none; }
 body.dragging { user-select: none; }
 
 .toast {

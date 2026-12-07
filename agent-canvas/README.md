@@ -1,12 +1,12 @@
 # Agent Canvas
 
-A desktop app that runs Claude Code, Codex, Gemini and plain shells side by side on one canvas. Each pane is a real terminal in your project folder, using your own logins and your own command-line tools.
+A desktop app that runs Claude Code, Codex, Gemini, plain shells, VS Code and web pages side by side on one canvas. Each agent pane is a real terminal in your project folder, using your own logins and your own command-line tools.
 
 ![Agent Canvas with Claude, Shell and Codex panes](screenshot.png)
 
 ## Run it
 
-You need [Node.js](https://nodejs.org) 18 or newer, plus the agent tools you want to use (`claude`, `codex`, `gemini`), already installed and signed in.
+You need [Node.js](https://nodejs.org) 18 or newer, plus the agent tools you want to use (`claude`, `codex`, `gemini`), already installed and signed in. For the VS Code pane you need [VS Code](https://code.visualstudio.com) with its `code` command working in a terminal.
 
 ```bash
 cd agent-canvas
@@ -31,10 +31,26 @@ On Linux, `npm install` builds one native part (the terminal driver), so you nee
 
 When an agent quits, the pane drops back to a normal shell prompt in the same folder.
 
+## VS Code and Browser panes
+
+**+ VS Code** opens VS Code on the project folder, inside the canvas. It works by running VS Code's own local web server (`code serve-web`) on your computer.
+
+- The first time, the app asks you to accept Microsoft's license terms for that server. It remembers your answer.
+- The first start can take a minute while VS Code sets up the server. After that it's quick.
+- All VS Code panes share one server, which stops when you quit the app.
+- The server only listens on your own computer and needs a secret token, so other programs and websites can't use it.
+- If the `code` command isn't found: on a Mac, open VS Code, press Cmd+Shift+P and run "Shell Command: Install 'code' command in PATH". On Windows and Linux, the installer normally sets it up. To use a different install, start the app with `AGENT_CANVAS_CODE=/path/to/code npm start`.
+- VS Code's web version runs most extensions, but not all of them.
+
+**+ Browser** opens a web page, such as your dev server. Type an address like `localhost:3000` and press Enter. If nothing is running there yet, start your dev server and click **Try again**.
+
+Pages in these panes run sandboxed: they can't reach the app or your files, and links that open new windows go to your normal browser. ↻ reloads the page.
+
 ## Your layout is saved
 
 Panes, positions, sizes and the project folder are saved as you go. Next time you open the app:
 
+- **VS Code** panes reopen on their folder, and **Browser** panes on the page they last showed.
 - **Claude** panes reopen their own conversation. Each Claude pane gets its own session ID. If that pane never started a conversation, it starts a new one.
 - **Codex** panes run `codex resume --last`, which opens your most recent Codex conversation. Two Codex panes will both open that same one.
 - **Gemini** and **Shell** panes start fresh.
@@ -66,11 +82,12 @@ The settings live in your user data folder:
 - Windows: `%APPDATA%\agent-canvas\`
 - Linux: `~/.config/agent-canvas/`
 
-They are `layout.json` and `agents.json`.
+They are `layout.json`, `agents.json` and `settings.json` (your answer to the VS Code license question).
 
 ## How it works
 
 - `main.js` opens the window and starts each pane's shell with `node-pty`. It types the agent command once the shell prompt is up, and saves the layout.
+- `vscode-server.js` finds the `code` command, starts and stops VS Code's local web server.
 - `preload.js` is the only bridge between the page and your machine.
 - `renderer/` holds the canvas UI. The terminals use `xterm.js`.
 

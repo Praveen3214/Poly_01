@@ -5,12 +5,14 @@ const path = require('path');
 const fs = require('fs');
 const os = require('os');
 const pty = require('node-pty');
+const vscode = require('./vscode-server');
 
 const isWin = process.platform === 'win32';
 const userDir = () => app.getPath('userData');
 const layoutFile = () => path.join(userDir(), 'layout.json');
 const agentsFile = () => path.join(userDir(), 'agents.json');
 const defaultAgentsFile = path.join(__dirname, 'agents.default.json');
+const settingsFile = () => path.join(userDir(), 'settings.json');
 
 let win = null;
 const terms = new Map(); // pane id -> pty process
@@ -142,7 +144,69 @@ function registerIpc() {
   });
 
   ipcMain.handle('app:home', () => os.homedir());
+
+  ipcMain.handle('vscode:url', async (e, folder) => {
+    if (!fromUs(e)) return null;
+    if (!(await vscodeLicenseOk())) {
+      return { error: 'VS Code’s server license wasn’t accepted, so VS Code can’t open here.' };
+    }
+    try {
+      return { url: await vscode.urlFor(safeCwd(folder)) };
+    } catch (err) {
+      return { error: err.message };
+    }
+  });
 }
+
+// VS Code's web server has its own license. Ask once, remember the answer.
+let licenseQuestion = null;
+function vscodeLicenseOk() {
+  const settings = readJson(settingsFile(), {});
+  if (settings.vscodeServerLicenseAccepted) return Promise.resolve(true);
+  if (!licenseQuestion) {
+    licenseQuestion = (async () => {
+      for (;;) {
+        const { response } = await dialog.showMessageBox(win, {
+          type: 'question',
+          title: 'VS Code server license',
+          message: 'Open VS Code inside the canvas?',
+          detail: 'This runs VS Code’s own local web server (“code serve-web”), only on this computer. '
+            + 'Microsoft’s license terms for the VS Code server apply.',
+          buttons: ['Accept and open', 'Read the terms', 'Cancel'],
+          defaultId: 0,
+          cancelId: 2,
+        });
+        if (response === 1) { shell.openExternal('https://aka.ms/vscode-server-license'); continue; }
+        if (response === 0) writeJson(settingsFile(), { ...readJson(settingsFile(), {}), vscodeServerLicenseAccepted: true });
+        return response === 0;
+      }
+    })().finally(() => { licenseQuestion = null; });
+  }
+  return licenseQuestion;
+}
+
+// Pages shown in VS Code and Browser panes get no access to this app or the
+// computer: no preload, no Node, sandboxed, and only http(s) addresses.
+app.on('web-contents-created', (_e, contents) => {
+  contents.on('will-attach-webview', (event, prefs, params) => {
+    delete prefs.preload;
+    prefs.nodeIntegration = false;
+    prefs.nodeIntegrationInSubFrames = false;
+    prefs.contextIsolation = true;
+    prefs.sandbox = true;
+    prefs.webSecurity = true;
+    if (!/^https?:\/\//i.test(params.src || '')) event.preventDefault();
+  });
+  if (contents.getType() === 'webview') {
+    contents.setWindowOpenHandler(({ url }) => {
+      if (/^https?:\/\//i.test(url)) shell.openExternal(url);
+      return { action: 'deny' };
+    });
+    contents.on('will-navigate', (event, url) => {
+      if (!/^https?:\/\//i.test(url)) event.preventDefault();
+    });
+  }
+});
 
 function createWindow() {
   win = new BrowserWindow({
@@ -157,6 +221,7 @@ function createWindow() {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
+      webviewTag: true,
     },
   });
   win.removeMenu?.();
@@ -173,7 +238,7 @@ function createWindow() {
     if (input.type === 'keyDown' && input.key === 'F12') win.webContents.toggleDevTools();
   });
 
-  win.on('closed', () => { killAll(); win = null; });
+  win.on('closed', () => { killAll(); vscode.stopServer(); win = null; });
 }
 
 app.whenReady().then(() => {
@@ -184,6 +249,7 @@ app.whenReady().then(() => {
 
 app.on('window-all-closed', () => {
   killAll();
+  vscode.stopServer();
   if (process.platform !== 'darwin') app.quit();
 });
-app.on('before-quit', killAll);
+app.on('before-quit', () => { killAll(); vscode.stopServer(); });
