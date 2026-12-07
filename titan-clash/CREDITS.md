@@ -26,6 +26,16 @@ Checks done before use: both packs carry CC0 license text. Every model file pars
 
 Checks done before use: both packs carry CC0 license text. Every file used is glTF 2.0 model data or a PNG texture, with no external links. Model files cannot contain runnable code. No scripts from those repositories were run.
 
+## Blast Maze models
+
+- **The two firework bots** (Robot One and Robot Two; their trim, eyes and plating repainted amber and teal in the game): Kay Lousberg, *KayKit Mystery Monthly Series 4*, from *The Complete KayKit Collection v6*, CC0 1.0. https://kaylousberg.com
+  Taken from the GitHub copy at `GeorgeQLe/assets-kaykit-3d-characters`, which carries Kay Lousberg's CC0 license text for the collection.
+- **Bot moves** (idle, run, walk, pick up, death, hit, cheer, spawn): Kay Lousberg, *KayKit Character Animations 1.1*, CC0 1.0, from the same copy.
+- **Barrels and the wall blocks:** Kay Lousberg, *KayKit Dungeon Remastered 1.0*, CC0 1.0. **Wooden crates and the carrot crates:** *KayKit Restaurant Bits 1.0*, CC0 1.0.
+- **Stone lanterns, the fence and arch, lantern posts, autumn pines, benches, pumpkins and the stone path:** Kay Lousberg, *KayKit Halloween Bits 1.0*, CC0 1.0. **Leafy trees:** *KayKit Medieval Hexagon Pack 1.0*, CC0 1.0.
+  Taken from the official GitHub copies under `KayKit-Game-Assets`.
+- Built by `tools/blast-models.mjs`; decompressed with the meshoptimizer decoder listed under Party Spy models.
+
 ## Party Spy models
 
 - **Party guests and the host** (31 costumed characters plus the Driver, recoloured gold, as the host): Kay Lousberg, *KayKit Mystery Monthly Series 4, 5 and 6* and *KayKit Adventurers 2.0*, from *The Complete KayKit Collection v6*, CC0 1.0. https://kaylousberg.com
