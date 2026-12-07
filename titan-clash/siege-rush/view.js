@@ -138,7 +138,7 @@
         // a pop on arrival, a bob when walking, a lunge when striking, a flash when hit
         const age = (now - R.born) / 1000; const US = 1.35; if (age < 0.35 && !SR.isB(e)) R.g.scale.setScalar(US * Math.min(1, age / 0.25)); else if (!SR.isB(e)) R.g.scale.setScalar(US);
         const walking = e.mv && S.t - e.mv < 3, b = R.b;
-        if (e.k === 5) { b.position.y = 2.1 + Math.sin(t * 3 + e.id) * 0.15; for (const [k, w] of R.wings.entries()) w.rotation.z = (k ? -1 : 1) * Math.sin(t * 14 + e.id) * 0.6; }
+        if (e.k === 5) { b.position.y = 2.1 + Math.sin(t * 3 + e.id) * 0.15; for (const [k, w] of R.wings.entries()) w.rotation.z = (k ? -1 : 1) * Math.sin(t * 14 + e.id) * 0.6; if (R.fly) R.fly.update(dt); }
         else if (R.mixer) {
           // the model's own moves: walk, stand, strike when the game says it struck
           if (e.at && e.at !== R.lastAt && S.t - e.at < 6) { R.lastAt = e.at; const a = R.act.atk; a.reset(); a.timeScale = Math.max(1, a.getClip().duration / Math.max(0.3, (SR.U[e.k].rate || 60) / 60)); a.fadeIn(0.08).play(); R.atkT = a.getClip().duration / a.timeScale; R.cur = 'atk'; }
@@ -167,8 +167,11 @@
         const dx = p.tx - p.x, dy = p.ty - p.y, rem = Math.hypot(dx, dy) / 1000; m.position.set(wx(p.x), rock ? 0.8 + Math.min(3, rem * 0.5) * Math.min(1, rem / 2) : 1.1, wz(p.y)); m.rotation.set(0, Math.atan2(dx, dy), 0); });
       // fire rain on its way: a marked circle
       const seen = new Set();
-      for (const f of S.sp) { seen.add(f.id); let m = pending.get(f.id); if (!m) { m = new THREE.Mesh(new THREE.RingGeometry(2.4, 2.6, 40), new THREE.MeshBasicMaterial({ color: 0xff5500, transparent: true, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.set(wx(f.x), 0.05, wz(f.y)); scene.add(m); pending.set(f.id, m); const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); s.scale.setScalar(1.6); m.userData.ball = s; scene.add(s); }
-        const k = f.t / SR.U[6].delay; m.material.opacity = 0.5 + 0.5 * Math.sin(t * 20); m.userData.ball.position.set(wx(f.x), 0.3 + k * 9, wz(f.y)); }
+      for (const f of S.sp) { seen.add(f.id); let m = pending.get(f.id); if (!m) { m = new THREE.Mesh(new THREE.RingGeometry(2.4, 2.6, 40), new THREE.MeshBasicMaterial({ color: 0xff5500, transparent: true, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.set(wx(f.x), 0.05, wz(f.y)); scene.add(m); pending.set(f.id, m); const s = new THREE.Group(), sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow, color: 0xffa040, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); sp.scale.setScalar(1.6); s.add(sp);
+          // with the models: a burning stone inside the glow
+          const rock = window.SRModels && SRModels.shot(); if (rock) { rock.scale.multiplyScalar(1.3); s.add(rock); s.userData.rock = rock; }
+          m.userData.ball = s; scene.add(s); }
+        const k = f.t / SR.U[6].delay; m.material.opacity = 0.5 + 0.5 * Math.sin(t * 20); m.userData.ball.position.set(wx(f.x), 0.3 + k * 9, wz(f.y)); if (m.userData.ball.userData.rock) m.userData.ball.userData.rock.rotation.set(t * 5, t * 3, 0); }
       for (const [id, m] of pending) if (!seen.has(id)) { scene.remove(m); scene.remove(m.userData.ball); pending.delete(id); }
       for (let k = V.fx.length - 1; k >= 0; k--) { const f = V.fx[k]; f.t += dt; if (f.decal) { f.m.material.opacity = 0.5 * (1 - f.t / f.life); } else { f.v.y -= 9 * dt; f.m.position.addScaledVector(f.v, dt); if (f.m.position.y < 0.05) { f.m.position.y = 0.05; f.v.multiplyScalar(0.4); } f.m.material.opacity = 1 - f.t / f.life; } if (f.t > f.life) { scene.remove(f.m); V.fx.splice(k, 1); } }
       for (let k = V.dying.length - 1; k >= 0; k--) { const D = V.dying[k]; D.t += dt; D.R.mixer.update(dt); if (D.t > 1.3) D.R.g.position.y = -(D.t - 1.3) * 0.9; if (D.t > 2.2) { scene.remove(D.R.g); V.dying.splice(k, 1); } }

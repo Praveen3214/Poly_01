@@ -22,7 +22,11 @@ Checks done before use: both packs carry CC0 license text. Every model file pars
 - **Knight, hooded rogue and barbarian, with their moves:** Kay Lousberg, *KayKit Adventurers Character Pack 1.0*, CC0 1.0.
   Taken from the official GitHub copy at `KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0`.
 
-`siege-rush/models/*.glb` are made by `tools/siege-models.mjs` with glTF-Transform 4.5.1 (MIT, Don McCurdy, from npm). It keeps only the pieces, props and moves the game uses and packs them smaller. The game recolours each character's texture for the blue and red sides when it loads. The ram, the hawks and the fire rain are still drawn by the game's own code.
+- **The ram's log and its barn-door roof:** Kay Lousberg, *KayKit Mystery Monthly Series 4* (Werewolf) and *Series 6* (Monstrosity), from *The Complete KayKit Collection v6*, CC0 1.0, taken from the GitHub copy at `GeorgeQLe/assets-kaykit-3d-characters`. The game adds the wheels and the side's flag.
+- **The hawks:** the Eagle from Quaternius's *Animal Pack Vol.2* (July 2017), CC0 1.0. https://quaternius.com
+  Taken from the GitHub copy at `beep2bleep/FreeAssetsByKenneyNLandQuaternius`, which carries Quaternius's CC0 license text. It came as FBX and was turned into glTF with three.js 0.170's FBXLoader and GLTFExporter (MIT, from npm, used only for that step), then simplified; the game paints its wings in the side's colour.
+
+`siege-rush/models/*.glb` are made by `tools/siege-models.mjs` with glTF-Transform 4.5.1 (MIT, Don McCurdy, from npm), meshoptimizer and sharp. It keeps only the pieces, props and moves the game uses, and compresses them (decoded with the meshoptimizer decoder listed under Party Spy models). The game recolours each character's texture for the blue and red sides when it loads. The fire rain is a burning catapult stone; arrows and the catapult's wheeled frame are still drawn by the game's own code.
 
 Checks done before use: both packs carry CC0 license text. Every file used is glTF 2.0 model data or a PNG texture, with no external links. Model files cannot contain runnable code. No scripts from those repositories were run.
 
