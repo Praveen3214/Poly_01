@@ -293,8 +293,11 @@ window.makeR3 = function (api) {
       col(r, p) { if (r === 'torso' || r === 'pelvis') return 0x4a525c; if (r === 'hand' || r === 'foot') return 0x5b636d; if (r === 'head') return 0x9aa3ad; return 0xa7b0ba; } }
   };
   const kits = {};
-  function getKit(cid, alt) {
-    const kk = cid + (alt ? 'A' : ''); if (kits[kk]) return kits[kk];
+  // colour schemes: api.palHex(hex, pal, glow) recolours one colour (0 = original). Natural skin is kept.
+  const SKIN = { toro: [0xc98b5e], tao: [0xd9a273] };
+  const pc = (h, pal, glow) => pal ? api.palHex(h, pal, glow) : h;
+  function getKit(cid, pal) {
+    const kk = cid + '_' + pal; if (kits[kk]) return kits[kk];
     const O = OUTFIT[cid], out = {};
     base.traverse(o => {
       if (!o.isSkinnedMesh) return;
@@ -303,8 +306,8 @@ window.makeR3 = function (api) {
       if (isMain) {
         const col = new Float32Array(n * 3), c = new THREE.Color(), p = V();
         for (let i = 0; i < n; i++) {
-          const r = info.reg[i]; p.set(info.wp[i * 3], info.wp[i * 3 + 1], info.wp[i * 3 + 2]); c.set(O.col(r, p));
-          if (alt) c.offsetHSL(0.5, -0.05, -0.04);
+          const r = info.reg[i]; p.set(info.wp[i * 3], info.wp[i * 3 + 1], info.wp[i * 3 + 2]); const h0 = O.col(r, p);
+          c.set(pal && !(SKIN[cid] || []).includes(h0) ? pc(h0, pal) : h0);
           col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
         }
         g.setAttribute('color', new THREE.BufferAttribute(col, 3));
@@ -312,16 +315,16 @@ window.makeR3 = function (api) {
       for (let i = 0; i < n; i++) { const d = (O.inflate[info.reg[i]] || 0) * (isMain ? 1 : 1.05); if (d) pos.setXYZ(i, pos.getX(i) + nor.getX(i) * d, pos.getY(i) + nor.getY(i) * d, pos.getZ(i) + nor.getZ(i) * d); }
       g.computeBoundingSphere();
       const m = isMain ? new THREE.MeshStandardMaterial({ vertexColors: true, roughness: O.main.r, metalness: O.main.m || 0 })
-        : new THREE.MeshStandardMaterial({ color: alt ? C(O.joint.c).offsetHSL(0.5, 0, 0) : O.joint.c, roughness: O.joint.r ?? 0.5, metalness: 0.2, ...(O.joint.e ? { emissive: alt ? C(O.joint.e).offsetHSL(0.5, 0, 0) : O.joint.e, emissiveIntensity: O.joint.ei } : {}) });
+        : new THREE.MeshStandardMaterial({ color: pc(O.joint.c, pal), roughness: O.joint.r ?? 0.5, metalness: 0.2, ...(O.joint.e ? { emissive: pc(O.joint.e, pal, 1), emissiveIntensity: O.joint.ei } : {}) });
       m.userData.baseEmissive = m.emissive.clone(); m.userData.baseEI = m.emissiveIntensity;
       out[isMain ? 'main' : 'joint'] = { g, m };
     });
     return (kits[kk] = out);
   }
   function headInfo() { const b = boxes.head, c = b.getCenter(V()), s = b.getSize(V()); return { c, s, front: b.max.z, top: b.max.y, bot: b.min.y }; }
-  function accessories(cid, alt, add) {
+  function accessories(cid, pal, add) {
     const h = headInfo(), hc = h.c, fz = h.front, tb = boxes.torso, chestZ = tb.max.z, chestY = tb.max.y - 0.2;
-    const tint = c => alt ? C(c).offsetHSL(0.5, 0, 0) : c;
+    const tint = c => pc(c, pal, 1);
     const eyesGlow = (col, r = 0.013) => { for (const s of [-1, 1]) { const e = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 8), glowMat(col)); e.position.set(s * 0.036, hc.y + 0.012, fz - 0.014); add('DEF-head', e); } };
     const horns = (pts, r, mat) => { for (const s of [-1, 1]) { const m = new THREE.Mesh(taper(pts.map(p => [p[0] * s, hc.y + p[1], hc.z + p[2]]), r), mat); m.castShadow = true; add('DEF-head', m); } };
     const belt = (col, y, met) => { const t = new THREE.Mesh(new THREE.TorusGeometry(0.155, 0.028, 10, 40), std(col, { r: 0.35, m: met ? 0.9 : 0 })); t.rotation.x = Math.PI / 2; t.scale.set(1.05, 0.78, 1); t.position.set(0, y, 0.01); add('DEF-hips', t); return t; };
@@ -376,20 +379,20 @@ window.makeR3 = function (api) {
       bracer('farm', 0x3d4550, true);
     }
   }
-  function makeFighter(cid, alt) {
-    const kit = getKit(cid, alt);
+  function makeFighter(cid, pal) {
+    const kit = getKit(cid, pal);
     const model = T.SkeletonUtils.clone(base);
     const bones = {}; model.traverse(o => { if (o.isBone) bones[o.name] = o; if (o.isSkinnedMesh) { const k = o.material.name === 'M_Main' ? kit.main : kit.joint; o.geometry = k.g; o.material = k.m; o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; } });
     model.updateMatrixWorld(true);
     const extras = [];
-    accessories(cid, alt, (bn, obj) => { model.add(obj); obj.updateMatrixWorld(true); bones[bn].attach(obj); obj.traverse(o => { if (o.isMesh) o.castShadow = true; }); extras.push(obj); });
+    accessories(cid, pal, (bn, obj) => { model.add(obj); obj.updateMatrixWorld(true); bones[bn].attach(obj); obj.traverse(o => { if (o.isMesh) o.castShadow = true; }); extras.push(obj); });
     const root = new THREE.Group(), yaw = new THREE.Group(), tilt = new THREE.Group();
     root.add(yaw); yaw.add(tilt); tilt.add(model); tilt.position.y = 1.0; model.position.y = -1.0;
     scene.add(root);
     const mixer = new THREE.AnimationMixer(model), acts = {};
     const act = n => { if (acts[n]) return acts[n]; const a = mixer.clipAction(clips[n]); a.play(); a.setEffectiveWeight(0); return (acts[n] = a); };
     const wings = [], scarves = []; extras.forEach(e => e.traverse(o => { if (o.userData.wing) wings.push(o); if (o.userData.scarf) scarves.push(o); }));
-    return { cid, alt, root, yaw, tilt, model, bones, mixer, act, acts, layers: [], serial: 0, last: {}, face: 1, lift: 0, mats: [kit.main.m, kit.joint.m], wings, scarves, spinA: 0 };
+    return { cid, pal, root, yaw, tilt, model, bones, mixer, act, acts, layers: [], serial: 0, last: {}, face: 1, lift: 0, mats: [kit.main.m, kit.joint.m], wings, scarves, spinA: 0 };
   }
   function dispose(f) { if (!f) return; scene.remove(f.root); f.mixer.stopAllAction(); }
 
@@ -623,8 +626,8 @@ window.makeR3 = function (api) {
     if (quality !== 'low' && raw < 0.5) { slowN++; slow += raw; if (slowN >= 180) { if (slow / slowN > 0.04) { quality = 'low'; applyQuality(); api.onAutoLow && api.onAutoLow(); } slow = 0; slowN = 0; } }
     useStage(S.stage);
     for (let i = 0; i < 2; i++) {
-      const F = S.p[i], alt = i === 1 && S.p[0].c === S.p[1].c;
-      if (!F2[i] || F2[i].cid !== F.c || F2[i].alt !== alt) { dispose(F2[i]); F2[i] = makeFighter(F.c, alt); }
+      const F = S.p[i], pal = api.sidePal(S, i);
+      if (!F2[i] || F2[i].cid !== F.c || F2[i].pal !== pal) { dispose(F2[i]); F2[i] = makeFighter(F.c, pal); }
       sync(F2[i], F, S, dt);
     }
     for (const e of fx) if (!e.r3) { e.r3 = 1; if (e.k !== 'text') { effect(e); e.dead = true; } }
@@ -639,14 +642,14 @@ window.makeR3 = function (api) {
   function project(xpx, ypx, zpx) { _p.set(wx(xpx), ypx / 100, (zpx || 0) / 100).project(cam); return [(_p.x + 1) / 2 * W, (1 - _p.y) / 2 * H]; }
 
   /* ---------- portraits for the select screen ---------- */
-  function portraits(ids) {
+  function portraits(ids, pal = 0) {
     const out = {}, ps = new THREE.Scene(), pc = new THREE.PerspectiveCamera(26, 1, 0.1, 20);
     ps.environment = envTex; ps.environmentIntensity = 0.5;
     ps.add(new THREE.HemisphereLight(0xffffff, 0x332222, 0.9)); const kl = new THREE.DirectionalLight(0xffffff, 2.6); kl.position.set(2, 3, 3); ps.add(kl); const rl = new THREE.DirectionalLight(0xffc83d, 3); rl.position.set(-3, 2, -3); ps.add(rl);
     const rt = new THREE.WebGLRenderTarget(256, 256, { samples: 4 }); rt.texture.colorSpace = THREE.SRGBColorSpace;
     const buf = new Uint8Array(256 * 256 * 4);
     for (const id of ids) {
-      const f = makeFighter(id, false); scene.remove(f.root); ps.add(f.root);
+      const f = makeFighter(id, pal); scene.remove(f.root); ps.add(f.root);
       const a = f.act('K_Stance'); a.setEffectiveWeight(1); a.time = 0.3; f.mixer.update(0); f.yaw.rotation.y = 0.45; f.root.scale.setScalar(1);
       const hy = boxes.head.getCenter(V()).y; pc.position.set(0.55, hy - 0.05, 2.0); pc.lookAt(0.05, hy - 0.28, 0);
       ps.background = new THREE.Color(CH[id].col.trim).multiplyScalar(0.25);
