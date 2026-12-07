@@ -181,11 +181,11 @@
   /* ---------- connection ---------- */
   const STUN = [{ urls: 'stun:stun.cloudflare.com:3478' }, { urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }];
 
-  async function iceServers() {
+  async function iceServers(url) {
     let extra = [];
     try {
       const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 3500);
-      const r = await fetch('api/turn', { signal: ctl.signal, cache: 'no-store' });
+      const r = await fetch(url || 'api/turn', { signal: ctl.signal, cache: 'no-store' });
       clearTimeout(t);
       if (r.ok) { const j = await r.json(); if (Array.isArray(j.iceServers)) extra = j.iceServers; }
     } catch (e) { /* no TURN relay available: direct connections only */ }
@@ -202,19 +202,20 @@
     return null;
   }
 
-  /* h: {onStatus(text), onPeer(side), onLeave(), onMsg(msg), onInput(packet), onError(text)} */
-  async function connect(code, h) {
+  /* h: {onStatus(text), onPeer(side), onLeave(), onMsg(msg), onInput(packet), onError(text)}
+     o (optional, for other games on the same site): {app: room namespace, turn: TURN endpoint URL, proto: version sent in hello} */
+  async function connect(code, h, o = {}) {
     if (!window.Trystero) throw new Error('Online library missing');
-    const ice = await iceServers();
+    const ice = await iceServers(o.turn);
     const relays = relayOverride();
-    const room = window.Trystero.joinRoom({ appId: APP, maxUsers: 2, rtcConfig: { iceServers: ice.list }, ...(relays ? { relayConfig: { urls: relays } } : {}) }, 'room-' + code);
+    const room = window.Trystero.joinRoom({ appId: o.app || APP, maxUsers: 2, rtcConfig: { iceServers: ice.list }, ...(relays ? { relayConfig: { urls: relays } } : {}) }, 'room-' + code);
     const act = room.makeAction('tc');
     const self = await room.getSelf();
     const C = { room, code, peer: null, side: -1, fast: null, fastOpen: false, kind: '', rtt: 0, turn: ice.turn, closed: false, timers: [] };
 
     const handle = (msg, from) => {
       if (!msg || typeof msg !== 'object' || from !== C.peer) return;
-      if (msg.t === 'i') { h.onInput(msg); return; }
+      if (msg.t === 'i' && h.onInput) { h.onInput(msg); return; }
       if (msg.t === 'p') { C.sendFast({ t: 'q', ts: msg.ts }); return; }
       if (msg.t === 'q') { const r = performance.now() - msg.ts; if (r >= 0 && r < 10000) C.rtt = C.rtt ? C.rtt * 0.7 + r * 0.3 : r; return; }
       h.onMsg(msg);
@@ -259,7 +260,7 @@
       C.peer = peerId;
       C.side = self.peerId < peerId ? 0 : 1;
       openFast();
-      C.send({ t: 'hello', v: PROTO });
+      C.send({ t: 'hello', v: o.proto != null ? o.proto : PROTO });
       updKind();
       h.onPeer(C.side);
     });

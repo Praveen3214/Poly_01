@@ -12,3 +12,6 @@ Two phones play over the internet with rollback netcode (`net.js`).
 2. Optional, for mobile data: in Cloudflare, open Realtime, then TURN, and create a TURN key. In Vercel, under Project Settings, then Environment Variables, add `CF_TURN_KEY_ID` and `CF_TURN_KEY_API_TOKEN` with the key's values, then redeploy. Without them, play still works when a direct connection is possible (usually on Wi-Fi).
 
 Online play does not work inside the Claude artifact viewer, which blocks WebRTC. Use the hosted site.
+
+## Party Spy
+Party Spy (`party-spy/`) uses the same `/api/turn` relay and the same two Vercel environment variables. Nothing extra to set up. It keeps its own rooms (`party-spy-v1`), so Titan Clash and Party Spy codes never meet.
