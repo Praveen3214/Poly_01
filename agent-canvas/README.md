@@ -2,6 +2,8 @@
 
 A desktop app that runs Claude Code, Codex, Gemini and plain shells side by side on one canvas. Each pane is a real terminal in your project folder, using your own logins and your own command-line tools.
 
+![Agent Canvas with Claude, Shell and Codex panes](screenshot.png)
+
 ## Run it
 
 You need [Node.js](https://nodejs.org) 18 or newer, plus the agent tools you want to use (`claude`, `codex`, `gemini`), already installed and signed in.
