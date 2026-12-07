@@ -25,3 +25,16 @@ Checks done before use: both packs carry CC0 license text. Every model file pars
 `siege-rush/models/*.glb` are made by `tools/siege-models.mjs` with glTF-Transform 4.5.1 (MIT, Don McCurdy, from npm). It keeps only the pieces, props and moves the game uses and packs them smaller. The game recolours each character's texture for the blue and red sides when it loads. The ram, the hawks and the fire rain are still drawn by the game's own code.
 
 Checks done before use: both packs carry CC0 license text. Every file used is glTF 2.0 model data or a PNG texture, with no external links. Model files cannot contain runnable code. No scripts from those repositories were run.
+
+## Party Spy models
+
+- **Party guests and the host** (31 costumed characters plus the Driver, recoloured gold, as the host): Kay Lousberg, *KayKit Mystery Monthly Series 4, 5 and 6* and *KayKit Adventurers 2.0*, from *The Complete KayKit Collection v6*, CC0 1.0. https://kaylousberg.com
+  Taken from the GitHub copy at `GeorgeQLe/assets-kaykit-3d-characters`, which carries Kay Lousberg's CC0 license text for the collection. The collection is sold on itch.io and Patreon; buying it there supports the artist.
+- **Guest moves** (idle, walk, cheer, wave, use, interact, pick up, lockpick, hold): Kay Lousberg, *KayKit Character Animations 1.1*, CC0 1.0, from the same copy.
+- **Tables, food, jars, cacti, rugs, shelves, the gift tables and the desk things:** Kay Lousberg, *KayKit Restaurant Bits 1.0* and *KayKit Furniture Bits 1.0*, CC0 1.0.
+  Taken from the official GitHub copies at `KayKit-Game-Assets/KayKit-Restaurant-Bits-1.0` and `KayKit-Game-Assets/KayKit-Furniture-Bits-1.0`.
+- **Model decompression:** meshoptimizer 1.2.0 decoder, MIT License, Copyright 2016-2026 Arseny Kapoulkine. `vendor/meshopt_decoder.js` is `meshopt_decoder.cjs` from the npm package, unchanged; the package's sha512 matched the npm registry.
+
+`party-spy/models/` is made by `tools/party-models.mjs` with glTF-Transform 4.5.1, meshoptimizer 1.2.0 and sharp 0.35 (Apache-2.0), all from npm. It simplifies each guest to about 5,000 triangles, turns the textures into 512 px WebP, keeps only the moves and pieces the game uses, and compresses everything with meshopt. The cigar on the action figure is left out. The stage, DJ booth, cake, flower arch, gift boxes, dance floor, walls and lights are still drawn by the game's own code.
+
+Checks done before use: every pack carries CC0 license text. All 261 model files were parsed and checked: valid glTF 2.0, no external links or URLs, only PNG textures, no unexpected extensions. Model files cannot contain runnable code. No scripts from those repositories were run.

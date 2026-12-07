@@ -440,3 +440,4 @@
   show('title');
 })();
 Look.icons();
+if (window.PSModels) PSModels.load();

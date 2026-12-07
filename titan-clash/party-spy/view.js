@@ -1,7 +1,7 @@
 /* Party Spy: the 3D party, drawn with three.js. Knows nothing about the rules; it draws what it is given. */
 (function () {
   'use strict';
-  const { THREE } = window.T3, PS = window.PS, LK = window.Look;
+  const { THREE } = window.T3, PS = window.PS, LK = window.Look, PM = window.PSModels;
   const MICO = { gift: 'gift', mic: 'mic', cake: 'cake', list: 'book', dj: 'phones', host: 'key' };
   const V3 = THREE.Vector3;
 
@@ -103,9 +103,12 @@
   }
 
   /* ---------- the venue ---------- */
-  function buildVenue(world) {
+  // PR: the KayKit venue pieces once they have loaded (tables, food, plants...), or nothing for the simple shapes
+  function buildVenue(world, PR) {
     const scene = new THREE.Group(); world.add(scene);
-    const HX = PS.HX, HZ = PS.HZ, V = { lights: [], tiles: null, spin: [] };
+    const HX = PS.HX, HZ = PS.HZ, V = { group: scene, lights: [], tiles: null, spin: [] };
+    const deco = new THREE.Group(); scene.add(deco);
+    const put = (k, x, y, z, s, ry = 0) => { const o = PR[k].clone(); o.position.set(x, y, z); if (Array.isArray(s)) o.scale.set(...s); else o.scale.setScalar(s); o.rotation.y = ry; deco.add(o); return o; };
     // floor: warm wood boards
     const floorTex = canvasTex(512, 512, (g, w) => { for (let i = 0; i < 16; i++) { const l = 52 + ((i * 37) % 9) * 2; g.fillStyle = `hsl(28,38%,${l - 14}%)`; g.fillRect(0, i * 32, w, 32); g.fillStyle = 'rgba(0,0,0,.18)'; g.fillRect(0, i * 32, w, 2); for (let k = 0; k < 3; k++) { g.fillRect(((i * 131 + k * 197) % 512), i * 32, 2, 32); } } });
     floorTex.wrapS = floorTex.wrapT = THREE.RepeatWrapping; floorTex.repeat.set(6, 4);
@@ -129,9 +132,13 @@
     // everything people walk around
     const OB = PS.OBST;
     const addTable = (x, z) => { mesh(G.cyl, mat(0xfdf6ec), x, 0.38, z, 1.8, 0.76, 1.8, scene); mesh(G.cyl, mat(0xc9184a), x, 0.77, z, 0.5, 0.02, 0.5, scene); const v = mesh(G.cyl, mat(0x2a9d8f), x, 0.9, z, 0.12, 0.25, 0.12, scene); mesh(G.sph, mat(0xff006e), x, 1.08, z, 0.22, 0.18, 0.22, scene); return v; };
+    let ti = 0;
     for (const o of OB) {
-      if (o.k === 'table') addTable(o.c[0], o.c[1]);
-      if (o.k === 'plant') { mesh(G.cyl, mat(0x7f5539), o.c[0], 0.25, o.c[1], 0.6, 0.5, 0.6, scene); mesh(G.sph, mat(0x2d6a4f), o.c[0], 0.95, o.c[1], 1.1, 1.3, 1.1, scene); }
+      if (o.k === 'table') { if (PR) { put('table', o.c[0], 0, o.c[1], 0.62, ti * 1.3); if (ti < 2) put('rug', o.c[0], 0.004, o.c[1], [1.25, 1, 1.25], ti * 0.4); ti++; } else addTable(o.c[0], o.c[1]); }
+      if (o.k === 'plant') {
+        if (!PR) { mesh(G.cyl, mat(0x7f5539), o.c[0], 0.25, o.c[1], 0.6, 0.5, 0.6, scene); mesh(G.sph, mat(0x2d6a4f), o.c[0], 0.95, o.c[1], 1.1, 1.3, 1.1, scene); }
+        else put((o.c[0] < 0) === (o.c[1] < 0) ? 'cactusA' : 'cactusB', o.c[0], 0, o.c[1], 1.4, o.c[0] + o.c[1]);
+      }
     }
     // stage with a mic stand
     mesh(G.box, mat(0x3c1642), 0, 0.25, -8.9, 9.2, 0.5, 2.2, scene); mesh(G.box, trim, 0, 0.5, -7.8, 9.2, 0.04, 0.05, scene);
@@ -146,21 +153,35 @@
     for (let k = 0; k <= 12; k++) { const a = k / 12 * Math.PI, x = -10 + Math.cos(a) * 1.6, y = Math.sin(a) * 2.2; mesh(G.sph, mat([0xff70a6, 0xffd670, 0xffffff, 0xe9ff70][k % 4]), x, y + 0.1, -9.4, 0.45, 0.45, 0.45, scene); }
     mesh(G.box, mat(0xfde2e4), -10, 1.1, -9.6, 3.6, 2.2, 0.1, scene);
     // buffet
-    mesh(G.box, mat(0xffffff), -14, 0.45, -2, 1.9, 0.9, 8.4, scene); mesh(G.box, mat(0xb8860b), -13.04, 0.62, -2, 0.03, 0.18, 8.4, scene);
-    for (let z = -5.5; z <= 1.5; z += 1) { mesh(G.cyl, mat(0xc0c0c0), -14, 0.98, z, 0.6, 0.16, 0.6, scene); mesh(G.sph, mat([0xe76f51, 0xf4a261, 0x9c6644, 0x2a9d8f][(z + 6) % 4 | 0]), -14, 1.05, z, 0.45, 0.16, 0.45, scene); }
+    if (PR) {
+      for (const z of [-4.6, -2, 0.6]) put('counter', -14, 0, z, [0.86, 0.9, 0.86], Math.PI / 2);
+      const food = ['dinner', 'burger', 'stew', 'plate', 'dinner', 'burger', 'pot', 'stew'];
+      food.forEach((k, i) => put(k, -13.85, 0.9, -5.6 + i * 1.03, k === 'pot' ? 0.6 : 0.45, i * 0.9));
+    } else {
+      mesh(G.box, mat(0xffffff), -14, 0.45, -2, 1.9, 0.9, 8.4, scene); mesh(G.box, mat(0xb8860b), -13.04, 0.62, -2, 0.03, 0.18, 8.4, scene);
+      for (let z = -5.5; z <= 1.5; z += 1) { mesh(G.cyl, mat(0xc0c0c0), -14, 0.98, z, 0.6, 0.16, 0.6, scene); mesh(G.sph, mat([0xe76f51, 0xf4a261, 0x9c6644, 0x2a9d8f][(z + 6) % 4 | 0]), -14, 1.05, z, 0.45, 0.16, 0.45, scene); }
+    }
     // gift table with boxes
-    mesh(G.box, mat(0xfff1e6), 14, 0.42, 0, 1.9, 0.84, 6.2, scene);
-    for (let k = 0; k < 11; k++) { const z = -2.6 + k * 0.52, s = 0.28 + ((k * 7) % 5) * 0.05; mesh(G.box, mat(BRIGHT[(k * 5) % BRIGHT.length]), 14 + ((k % 3) - 1) * 0.35, 0.84 + s / 2, z, s, s, s, scene); mesh(G.box, mat(0xffd700), 14 + ((k % 3) - 1) * 0.35, 0.84 + s / 2, z, s + 0.01, s + 0.01, 0.04, scene); }
+    const gh = PR ? 0.95 : 0.84;
+    if (PR) for (const z of [-1.5, 1.5]) put('desk', 14, 0, z, 0.95, Math.PI / 2);
+    else mesh(G.box, mat(0xfff1e6), 14, 0.42, 0, 1.9, 0.84, 6.2, scene);
+    for (let k = 0; k < 11; k++) { const z = -2.6 + k * 0.52, s = 0.28 + ((k * 7) % 5) * 0.05; mesh(G.box, mat(BRIGHT[(k * 5) % BRIGHT.length]), 14 + ((k % 3) - 1) * 0.35, gh + s / 2, z, s, s, s, scene); mesh(G.box, mat(0xffd700), 14 + ((k % 3) - 1) * 0.35, gh + s / 2, z, s + 0.01, s + 0.01, 0.04, scene); }
     // bar
     mesh(G.box, mat(0x5e3023), 9.6, 0.55, 6.2, 4, 1.1, 1.2, scene); mesh(G.box, mat(0x2b2d42), 9.6, 1.12, 6.2, 4.1, 0.06, 1.3, scene);
-    mesh(G.box, mat(0x3d2b1f), 9.6, 1.1, 9.6, 4, 2.2, 0.6, scene);
-    for (let k = 0; k < 9; k++) mesh(G.cyl, mat([0x2a9d8f, 0xe9c46a, 0x6a040f][k % 3], { transparent: true, opacity: 0.85 }), 8 + k * 0.4, 1.45 + (k % 2) * 0.2, 9.4, 0.12, 0.4, 0.12, scene);
+    if (PR) {
+      ['jarA', 'jarB', 'ketchup', 'jarC', 'jarD', 'mustard', 'jarA'].forEach((k, i) => put(k, 8 + i * 0.52, 1.15, 6.35 - (i % 2) * 0.25, 0.4));
+      for (const x of [8.6, 10.6]) put('shelf', x, 0, 9.7, 0.9, Math.PI);
+    } else {
+      mesh(G.box, mat(0x3d2b1f), 9.6, 1.1, 9.6, 4, 2.2, 0.6, scene);
+      for (let k = 0; k < 9; k++) mesh(G.cyl, mat([0x2a9d8f, 0xe9c46a, 0x6a040f][k % 3], { transparent: true, opacity: 0.85 }), 8 + k * 0.4, 1.45 + (k % 2) * 0.2, 9.4, 0.12, 0.4, 0.12, scene);
+    }
     // cake on a round table
     mesh(G.cyl, mat(0xffffff), -8, 0.4, 6, 1.5, 0.8, 1.5, scene);
     [[0.95, 0.3], [0.7, 0.28], [0.45, 0.26]].reduce((y, [r, h]) => { mesh(G.cyl, mat(0xfff0f3), -8, y + h / 2, 6, r, h, r, scene); mesh(G.cyl, mat(0xff8fab), -8, y + h - 0.02, 6, r + 0.02, 0.04, r + 0.02, scene); return y + h; }, 0.8);
     V.topper = mesh(G.sph, mat(0xffd700, { emissive: 0x6b4f00 }), -8, 1.75, 6, 0.16, 0.16, 0.16, scene);
     // entrance desk with the guest book
     mesh(G.box, mat(0x6f4518), 0, 0.5, 8.2, 3.6, 1, 0.8, scene); mesh(G.box, mat(0xffffff), 0.2, 1.02, 8.1, 0.5, 0.04, 0.36, scene);
+    if (PR) { put('books', -1.2, 1, 8.3, 0.5, 0.2); put('lampTable', 1.35, 1, 8.35, 0.55); put('frameStand', -0.55, 1, 8.4, 0.45, 0.15); }
     // entrance arch
     for (const x of [-1.9, 1.9]) mesh(G.cyl, mat(0xffd166), x, 1.4, 9.6, 0.18, 2.8, 0.18, scene);
     mesh(G.box, mat(0xffd166), 0, 2.85, 9.6, 4, 0.2, 0.2, scene);
@@ -169,6 +190,7 @@
     V.bulbs = LK.points(bulbs, { map: glowTex, color: 0xffe2a0, size: 0.5 }); scene.add(V.bulbs);
     // coloured party lights over the dance floor
     for (let k = 0; k < 4; k++) { const L = new THREE.PointLight([0xff006e, 0x3a86ff, 0xffbe0b, 0x8338ec][k], 6, 7, 1.6); L.position.set(PS.DANCE.x + (k % 2 ? 2 : -2), 3.2, PS.DANCE.z + (k < 2 ? 2 : -2)); scene.add(L); V.lights.push(L); }
+    if (PR) { LK.mergeDeep(deco); }
     LK.finish(scene, { w: 0.0018 });
     return V;
   }
@@ -179,7 +201,7 @@
     const scene = new THREE.Scene(); LK.sky(scene, [['#140a24'], ['#2b1240', 0.6], ['#5a2350']], { fog: 0x24112f, near: 40, far: 75 });
     LK.lights(scene, { sky: 0xffeedd, ground: 0x4a3050, hemi: 1.3, sun: 0xffe4c4, power: 2.0, pos: [-7, 16, 9], box: 17, shadow: 0.5 });
     const camera = new THREE.PerspectiveCamera(40, 1, 0.5, 140);
-    const venue = buildVenue(scene);
+    let venue = buildVenue(scene);
     const V = { renderer, scene, camera, venue, people: [], cam: { x: 0, z: 1, h: 17, tx: 0, tz: 1, th: 17 }, hMin: 7, hMax: 26, marks: new Map(), fx: [], attract: true, rig: LK.rig(camera), perf: LK.watch(renderer, scene) };
     const camGP = new V3(), camGL = new V3(), camOP = new V3(), camOL = new V3();
 
@@ -197,11 +219,25 @@
     });
     V.progress = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const t = new THREE.CanvasTexture(c); const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, transparent: true })); s.scale.set(0.8, 0.8, 1); s.renderOrder = 11; s.visible = false; scene.add(s); return { c, t, s, v: -1 }; })();
 
+    // the guests: KayKit costumes when this round's have loaded, simple people until then
+    const blobM = new THREE.MeshBasicMaterial({ map: blobTex, transparent: true, depthWrite: false, opacity: LK.gfx() === 'low' ? 1 : 0.5 }), blobG = new THREE.PlaneGeometry(0.9, 0.9).rotateX(-Math.PI / 2);
+    function people(seed) {
+      for (const p of V.people) { scene.remove(p.root); p.root.traverse(o => { if (o.userData.merged) o.geometry.dispose(); }); if (p.mixer) p.mixer.stopAllAction(); }
+      const L = looks(seed, PS.GUESTS + 1), dressed = !!(PM && PM.has(seed)), cast = dressed ? PM.cast(seed) : null;
+      V.people = L.map((l, i) => {
+        let P; if (dressed) { P = PM.person(cast[i], i, l); const b = new THREE.Mesh(blobG, blobM); b.position.y = 0.012; P.root.add(b); } else P = makePerson(l);
+        P.ph = (i * 2.399) % 6.28; scene.add(P.root); return P;
+      });
+      V.dressed = dressed;
+      for (const [i, s] of V.marks) if (V.people[i]) V.people[i].root.add(s); // keep the watcher's marks on the new bodies
+    }
     V.setup = (seed) => {
-      for (const p of V.people) { scene.remove(p.root); p.root.traverse(o => { if (o.userData.merged) o.geometry.dispose(); }); }
       for (const [, s] of V.marks) s.parent && s.parent.remove(s); V.marks.clear();
-      const L = looks(seed, PS.GUESTS + 1); V.people = L.map((l, i) => { const P = makePerson(l); P.ph = (i * 2.399) % 6.28; scene.add(P.root); return P; });
+      V.seed = seed; people(seed);
+      if (PM && !V.dressed) PM.want(seed).then(ok => { if (ok && V.seed === seed && !V.dressed) people(seed); });
     };
+    // the venue gets its KayKit pieces once they arrive
+    if (PM) PM.on(ok => { if (!ok) return; scene.remove(venue.group); venue.group.traverse(o => { if (o.isMesh && o.userData.merged) o.geometry.dispose(); }); venue = V.venue = buildVenue(scene, PM.props); });
     V.resize = () => { const w = canvas.clientWidth, h = canvas.clientHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); V.hMax = camera.aspect < 1 ? 30 : 24; };
     V.place = () => { const c = V.cam; c.x += (c.tx - c.x) * 0.18; c.z += (c.tz - c.z) * 0.18; c.h += (c.th - c.h) * 0.18; camGP.set(c.x, c.h, c.z + c.h * 0.62); camGL.set(c.x, 0, c.z);
       const a = performance.now() / 1000 * 0.045, f = Math.max(1, Math.min(1.6, 1.1 / camera.aspect)); camOP.set(Math.sin(a) * 15 * f, 9.5 * f, Math.cos(a) * 12.5 * f); camOL.set(0, 0.6, -0.5);
@@ -233,7 +269,7 @@
     /* opts: {mine: spy id on the spy's phone or -1, eye: gaze to show or null, done: {k: true}, prog: {k: secs}, role, alerts: [{k}], hideIcons, highlight} */
     V.draw = (agents, now, dt, opts = {}) => {
       const t = now / 1000; V.dt = dt; V.perf(dt);
-      agents.forEach((a, i) => { const P = V.people[i]; if (!P) return; P.root.position.set(a.x, 0, a.z); P.root.rotation.y = a.yaw; pose(P, a.anim, t, P.ph, P.L.h > 1 ? 0.95 : 1.05); });
+      agents.forEach((a, i) => { const P = V.people[i]; if (!P) return; P.root.position.set(a.x, 0, a.z); P.root.rotation.y = a.yaw; if (P.model) PM.animate(P, a, t, dt); else pose(P, a.anim, t, P.ph, P.L.h > 1 ? 0.95 : 1.05); });
       const me = opts.mine >= 0 ? agents[opts.mine] : null;
       V.spyRing.visible = !!me; if (me) { V.spyRing.position.set(me.x, 0.02, me.z); V.spyRing.scale.setScalar(1 + Math.sin(t * 4) * 0.06); }
       if (V.target.visible) { V.target.userData.t += dt; V.target.material.opacity = Math.max(0, 0.9 - V.target.userData.t * 0.6); if (V.target.userData.t > 1.5) V.target.visible = false; }
