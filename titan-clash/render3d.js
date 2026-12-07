@@ -186,11 +186,72 @@ window.makeR3 = function (api) {
     };
   }
   const SB = { temple: stageTemple, harbor: stageHarbor, magma: stageMagma };
+  /* Turn a one-sided stage into a walled square arena that works from any camera angle:
+     floors are enlarged, nearby scenery is copied to all four sides, the far backdrop turns with the camera. */
+  const AW = 6.0; // wall line (m) from the centre
+  const WALLS = { temple: { col: 0x6b5646, cap: 0xc9a227, h: 1.05, post: 0x9a1c14 }, harbor: { col: 0x2a3140, cap: 0xffc83d, h: 1.0, post: 0x1f5fa8, rail: 1 }, magma: { col: 0x2a1a16, cap: 0xff6a10, h: 1.15, post: 0x1a0f0d, rock: 1 } };
+  function arenaize(k, st) {
+    const g = st.g, far = new THREE.Group(), near = [], Y = V(0, 1, 0);
+    for (const o of [...g.children]) {
+      if (o.isLight) continue;
+      const isFloor = o.isMesh && o.geometry.type === 'PlaneGeometry' && Math.abs(o.rotation.x + Math.PI / 2) < 0.01;
+      if (isFloor) {
+        const pr = o.geometry.parameters, big = pr.width >= 100, size = big ? 520 : 32;
+        o.geometry = new THREE.PlaneGeometry(size, size); o.position.x = 0; o.position.z = 0;
+        const mp = o.material.map, em = o.material.emissiveMap;
+        for (const t of [mp, em]) if (t) { const rx = t.repeat.x, ry = t.repeat.y; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx * size / pr.width, ry * size / pr.height); t.needsUpdate = true; }
+        continue;
+      }
+      const box = new THREE.Box3().setFromObject(o);
+      if (box.max.y <= 0.02) { g.remove(o); continue; }
+      const c = box.getCenter(V()), r = Math.hypot(c.x, c.z);
+      if (r > 25 || o.geometry && o.geometry.type === 'CircleGeometry') { g.remove(o); far.add(o); }
+      else near.push(o);
+    }
+    for (let q = 1; q < 4; q++) { const pv = new THREE.Group(); pv.rotation.y = q * Math.PI / 2; for (const o of near) { const cl = o.clone(); cl.traverse(x => { if (x.isLight) x.visible = false; }); pv.add(cl); } g.add(pv); }
+    g.add(far); st.far = far;
+    // walls
+    const W = WALLS[k], sides = [];
+    for (let q = 0; q < 4; q++) {
+      const sd = new THREE.Group(); sd.rotation.y = q * Math.PI / 2;
+      const m = std(W.col, { r: 0.85, flat: !!W.rock }), cm = std(W.cap, { r: 0.4, m: 0.6, e: W.rock ? W.cap : undefined, ei: W.rock ? 0.8 : 1 }), pm = std(W.post, { r: 0.6 });
+      for (const mm of [m, cm, pm]) { mm.transparent = true; }
+      if (W.rail) {
+        for (let x = -AW; x <= AW + 0.01; x += 1.5) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.12, W.h, 0.12), pm); p.position.set(x, W.h / 2, -AW - 0.1); sd.add(p); }
+        for (const y of [0.35, 0.7, W.h]) { const r = new THREE.Mesh(new THREE.BoxGeometry(AW * 2 + 0.2, 0.07, 0.07), y === W.h ? cm : m); r.position.set(0, y, -AW - 0.1); sd.add(r); }
+        const kick = new THREE.Mesh(new THREE.BoxGeometry(AW * 2 + 0.2, 0.18, 0.1), cm); kick.position.set(0, 0.09, -AW - 0.1); sd.add(kick);
+      } else if (W.rock) {
+        seed = 91 + q; for (let x = -AW; x <= AW + 0.01; x += 0.9) { const b = new THREE.Mesh(new THREE.DodecahedronGeometry(0.55 + rnd() * 0.25, 0), m); b.position.set(x, 0.35 + rnd() * 0.3, -AW - 0.35 - rnd() * 0.15); b.scale.y = 1.2 + rnd() * 0.6; b.rotation.set(rnd() * 3, rnd() * 3, rnd() * 3); b.castShadow = b.receiveShadow = true; sd.add(b); }
+        const glow = new THREE.Mesh(new THREE.BoxGeometry(AW * 2, 0.05, 0.05), cm); glow.position.set(0, 0.03, -AW + 0.05); sd.add(glow);
+      } else {
+        const w = new THREE.Mesh(new THREE.BoxGeometry(AW * 2 + 0.5, W.h, 0.4), m); w.position.set(0, W.h / 2, -AW - 0.2); w.castShadow = w.receiveShadow = true; sd.add(w);
+        const cap = new THREE.Mesh(new THREE.BoxGeometry(AW * 2 + 0.6, 0.1, 0.5), cm); cap.position.set(0, W.h + 0.05, -AW - 0.2); sd.add(cap);
+        for (let x = -AW; x <= AW + 0.01; x += 3) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.5, W.h + 0.25, 0.5), pm); p.position.set(x, (W.h + 0.25) / 2, -AW - 0.2); p.castShadow = true; sd.add(p); }
+      }
+      sd.userData.n = V(0, 0, -1).applyAxisAngle(Y, q * Math.PI / 2); sd.userData.mats = [m, cm, pm]; sides.push(sd); g.add(sd);
+    }
+    st.sides = sides;
+    // things that can come between the camera and the fighters
+    g.updateMatrixWorld(true); st.occ = [];
+    g.traverse(o => { if (!o.isMesh || o.parent === far || far.children.includes(o)) return; let p = o; while (p && p !== g) { if (p === far || sides.includes(p)) return; p = p.parent; }
+      const b = new THREE.Box3().setFromObject(o); if (b.isEmpty()) return; const c = b.getCenter(V()), sz = b.getSize(V()); const r = Math.hypot(c.x, c.z);
+      if (r < 30 && sz.x < 20 && sz.z < 20 && b.max.y > 0.3) st.occ.push({ o, c, r: Math.max(sz.x, sz.z) / 2 + 0.3, y0: b.min.y }); });
+  }
+  const _c = V(), _s = V();
+  function occlude() {
+    const st = stages[curStage]; if (!st || !st.occ) return; const cp = cam.position;
+    for (const sd of st.sides) { const outside = cp.x * sd.userData.n.x + cp.z * sd.userData.n.z > AW - 0.4; const op = outside ? 0.14 : 1; for (const m of sd.userData.mats) { m.opacity = op; m.depthWrite = !outside; } }
+    _s.set(camS.x, 0, camS.z);
+    for (const q of st.occ) { // hide anything near the line from the camera to the fighters
+      const ax = cp.x - _s.x, az = cp.z - _s.z, l2 = ax * ax + az * az || 1; let u = ((q.c.x - _s.x) * ax + (q.c.z - _s.z) * az) / l2; u = Math.max(0, Math.min(1.25, u));
+      const dx = q.c.x - (_s.x + ax * u), dz = q.c.z - (_s.z + az * u); q.o.visible = !(u > 0.15 && dx * dx + dz * dz < (q.r + 0.6) * (q.r + 0.6) && q.y0 < cp.y + 1.5);
+    }
+  }
   let curStage = null;
   function useStage(k) {
     if (curStage === k) return; curStage = k;
     for (const n in stages) stages[n].g.visible = false;
-    if (!stages[k]) { stages[k] = SB[k](); scene.add(stages[k].g); }
+    if (!stages[k]) { stages[k] = SB[k](); arenaize(k, stages[k]); scene.add(stages[k].g); }
     const s = stages[k]; s.g.visible = true; scene.background = s.bg; scene.fog = s.fog;
     key.color.set(s.key[0]); key.intensity = s.key[1]; rim.color.set(s.rim[0]); rim.intensity = s.rim[1];
     hemi.color.set(s.hemi[0]); hemi.groundColor.set(s.hemi[1]); hemi.intensity = s.hemi[2]; renderer.toneMappingExposure = s.exp; if (bloom) bloom.strength = s.bloom;
@@ -333,7 +394,7 @@ window.makeR3 = function (api) {
   function dispose(f) { if (!f) return; scene.remove(f.root); f.mixer.stopAllAction(); }
 
   /* ---------- animation choice ---------- */
-  const PUNCH = ['Punch_Jab', 'Punch_Cross', 'K_PunchA', 'Spell_Simple_Shoot', 'K_Cast', 'Push_Loop', 'K_ThrowK'], KICK = ['K_Kick'];
+  const PUNCH = ['Punch_Jab', 'Punch_Cross', 'K_PunchA', 'Spell_Simple_Shoot', 'K_Cast', 'Push_Loop', 'K_ThrowK', 'Sword_Attack'], KICK = ['K_Kick'];
   function analyseClips() {
     const m = T.SkeletonUtils.clone(base), mx = new THREE.AnimationMixer(m), b = {}; m.traverse(o => { if (o.isBone) b[o.name] = o; });
     const v = V();
@@ -357,28 +418,53 @@ window.makeR3 = function (api) {
   function choose(F, S) {
     const st = F.st, fr = S.fr, c = CH[F.c], out = { parts: null, tilt: 0, spin: 0, aims: [], lean: 0 };
     if (F.mv) {
-      const m = CM[F.c][F.mv], t = F.mf; let n;
-      switch (F.mv) {
-        case 'lp': case 'lp2': n = 'Punch_Jab'; break;
-        case 'rp': n = 'Punch_Cross'; break;
-        case 'lk': case 'rk': case 'j_k': case 'b_rk': n = 'K_Kick'; break;
-        case 'd_lp': out.parts = [['Punch_Jab_U', atkT('Punch_Jab', t, m), 1], ['Crouch_Idle_Loop_L', 0.6, 1]]; break;
-        case 'd_rk': out.parts = [['Crouch_Idle_Loop', 0.6, 1]]; { const w = t <= m.s ? t / m.s : t <= m.s + m.a ? 1 : Math.max(0, 1 - (t - m.s - m.a) / 10); out.aims.push(['DEF-thighR', 'DEF-shinR', [0.25, -0.18, 0.95], w], ['DEF-shinR', 'DEF-footR', [0.2, -0.12, 0.97], w]); out.spin = -w * 0.5; } break;
-        case 'df_rp': case 'rage': {
-          n = F.mv === 'rage' ? 'K_PunchA' : 'Punch_Cross'; const k = t <= m.s ? t / m.s : 1, side = meta[n].side;
-          const tt = atkT(n, t, m); out.parts = [[n + '_U', tt, 1], ['Crouch_Idle_Loop_L', 0.6, Math.max(0, 1 - k * 1.3)], [n, tt, Math.min(1, k * 1.3)]];
-          const w = bell(t, m.s + 1, m.s * 0.7 + 6); out.aims.push(['DEF-upper_arm' + side, 'DEF-forearm' + side, [0, 0.82, 0.57], w], ['DEF-forearm' + side, 'DEF-hand' + side, [0, 1, 0.1], w]); out.lean = -w * 10; n = null; break; }
-        case 'f_rp': n = 'K_PunchA'; break;
-        case 'throw': n = 'Push_Loop'; break;
-        case 'sp': { const ty = c.sp.type; n = ty === 'proj' ? (F.c === 'bolt' ? 'Punch_Cross' : 'Spell_Simple_Shoot') : ty === 'tele' ? 'K_Kick' : 'Push_Loop'; if (ty === 'rush') out.lean = 22; if (ty === 'tele' && t < m.s - 2) { out.parts = [['K_DodgeBack', Math.min(dur('K_DodgeBack') - 0.01, t / 10 * dur('K_DodgeBack')), 1]]; n = null; } break; }
+      const m = CM[F.c][F.mv], t = F.mf; let n = null;
+      const act = t <= m.s ? t / m.s : t <= m.s + m.a ? 1 : Math.max(0, 1 - (t - m.s - m.a) / Math.max(4, m.r * 0.6));
+      const kside = meta.K_Kick.side, leg = (dir, w) => out.aims.push(['DEF-thigh' + kside, 'DEF-shin' + kside, dir, w], ['DEF-shin' + kside, 'DEF-foot' + kside, dir, w]);
+      const knee = (th, sh, w) => out.aims.push(['DEF-thigh' + kside, 'DEF-shin' + kside, th, w], ['DEF-shin' + kside, 'DEF-foot' + kside, sh, w]);
+      const arm = (nm, ua, fa, w) => { const sd = meta[nm] ? meta[nm].side : 'R'; out.aims.push(['DEF-upper_arm' + sd, 'DEF-forearm' + sd, ua, w], ['DEF-forearm' + sd, 'DEF-hand' + sd, fa, w]); };
+      const crouchUpper = (nm) => { const tt = atkT(nm, t, m), k = t <= m.s ? t / m.s : 1; out.parts = [[nm + '_U', tt, 1], ['Crouch_Idle_Loop_L', 0.6, Math.max(0, 1 - k * 1.3)], [nm, tt, Math.min(1, k * 1.3)]]; const w = bell(t, m.s + 1, m.s * 0.7 + 6); arm(nm, [0, 0.82, 0.57], [0, 1, 0.1], w); out.lean = -w * 10; };
+      let an = m.an || 'jab';
+      if (F.mv === 'sp') { const ty = c.sp.type; an = ty === 'proj' ? (F.c === 'bolt' ? 'cross' : 'cast') : ty === 'tele' ? 'midk' : ty === 'rush' ? 'rush' : 'grab'; if (ty === 'tele' && t < m.s - 2) { out.parts = [['K_DodgeBack', Math.min(dur('K_DodgeBack') - 0.01, t / 10 * dur('K_DodgeBack')), 1]]; return out; } }
+      if (F.mv === 'j') an = 'jkick';
+      switch (an) {
+        case 'jab': n = 'Punch_Jab'; break;
+        case 'cross': n = 'Punch_Cross'; break;
+        case 'hook': n = 'K_PunchA'; break;
+        case 'lariat': n = 'K_PunchA'; arm('K_PunchA', [0.15, 0.25, 0.95], [0.1, 0.25, 0.96], act * 0.9); out.spin = -act * 0.6; break;
+        case 'backfist': n = 'Punch_Jab'; out.spin = t <= m.s ? (t / m.s) * Math.PI * 2 : 0; break;
+        case 'body': n = 'Punch_Cross'; out.lean = act * 14; arm('Punch_Cross', [0, -0.3, 0.95], [0, -0.35, 0.94], act * 0.8); break;
+        case 'elbow': n = 'Punch_Cross'; arm('Punch_Cross', [0, 0.1, 1], [-0.85, 0.25, 0.4], act); out.spin = -act * 0.45; break;
+        case 'upper': crouchUpper(F.mv === 'rage' ? 'K_PunchA' : 'Punch_Cross'); break;
+        case 'dup': crouchUpper('Punch_Cross'); break;
+        case 'hammer': n = 'Sword_Attack'; out.lean = act * 10; break;
+        case 'palm': case 'grab': n = 'Push_Loop'; out.lean = act * 8; break;
+        case 'cast': n = 'Spell_Simple_Shoot'; break;
+        case 'head': out.parts = [['K_Stance', 0.2, 1]]; out.lean = act * 34; break;
+        case 'rush': out.parts = [['K_Run', loopT('K_Run', t / 60), 1]]; out.lean = 26; arm('Punch_Cross', [0.3, -0.2, 0.93], [0.2, 0.3, 0.93], 0.8); break;
+        case 'lowk': n = 'K_Kick'; break;
+        case 'midk': n = 'K_Kick'; break;
+        case 'highk': case 'spin': n = 'K_Kick'; break;
+        case 'knee': n = 'K_Kick'; break;
+        case 'axe': n = 'K_Kick'; break;
+        case 'stomp': n = 'K_Kick'; break;
+        case 'fly': case 'jkick': n = 'K_Kick'; out.tilt = an === 'fly' ? -act * 18 : 0; break;
+        case 'sweep': out.parts = [['Crouch_Idle_Loop', 0.6, 1]]; { const w = act; out.aims.push(['DEF-thighR', 'DEF-shinR', [0.25, -0.18, 0.95], w], ['DEF-shinR', 'DEF-footR', [0.2, -0.12, 0.97], w]); out.spin = -w * 0.5; } break;
+        case 'dkick': out.parts = [['Crouch_Idle_Loop', 0.6, 1]]; out.aims.push(['DEF-thighR', 'DEF-shinR', [0.05, -0.2, 0.98], act], ['DEF-shinR', 'DEF-footR', [0.05, -0.15, 0.99], act]); break;
+        case 'djab': out.parts = [['Punch_Jab_U', atkT('Punch_Jab', t, m), 1], ['Crouch_Idle_Loop_L', 0.6, 1]]; break;
+        default: n = 'Punch_Jab';
       }
       if (n) {
-        const tt = F.mv === 'j_k' ? (t <= m.s ? atkT(n, t, m) : meta[n].ti) : atkT(n, t, m); out.parts = out.parts || [[n, tt, 1]];
+        const air = F.mv === 'j', tt = air ? (t <= m.s ? atkT(n, t, m) : meta[n].ti) : atkT(n, t, m); out.parts = out.parts || [[n, tt, 1]];
         if (n === 'K_Kick') {
-          const side = meta.K_Kick.side, w = F.mv === 'j_k' ? (t > m.s ? 1 : t / m.s) : bell(tt, meta.K_Kick.ti, 0.3);
-          const dir = F.mv === 'lk' ? [0, -0.62, 0.78] : F.mv === 'b_rk' ? [0, 0.66, 0.75] : F.mv === 'j_k' ? [0, -0.4, 0.92] : null;
-          if (dir) out.aims.push(['DEF-thigh' + side, 'DEF-shin' + side, dir, w], ['DEF-shin' + side, 'DEF-foot' + side, dir, w]);
-          if (F.mv === 'b_rk') out.spin = t <= m.s ? (t / m.s) * Math.PI * 2 : 0;
+          const w = air ? (t > m.s ? 1 : t / m.s) : bell(tt, meta.K_Kick.ti, 0.3);
+          if (an === 'lowk') leg([0, -0.62, 0.78], w);
+          else if (an === 'highk' || an === 'spin') leg([0, 0.66, 0.75], w);
+          else if (an === 'jkick' || an === 'fly') leg([0, -0.4, 0.92], Math.max(w, act));
+          else if (an === 'knee') knee([0, 0.6, 0.8], [0, -0.95, 0.3], Math.max(w, act));
+          else if (an === 'stomp') knee([0, 0.25, 0.97], [0, -1, 0.12], Math.max(w, act));
+          else if (an === 'axe') { const up = t <= m.s ? Math.min(1, t / m.s * 1.4) : 0; leg(up > 0 ? [0, 0.97, 0.25] : [0, 0.1, 0.99], up > 0 ? up : act); }
+          if (an === 'spin') out.spin = t <= m.s ? (t / m.s) * Math.PI * 2 : 0;
         }
       }
       return out;
@@ -397,6 +483,9 @@ window.makeR3 = function (api) {
       case 'block': out.parts = F.cb ? [['Crouch_Idle_Loop', 0.5, 1]] : [['K_BlockHit', Math.min(dur('K_BlockHit') * 0.9, (sf / (sf + F.stun + 1)) * dur('K_BlockHit')), 1]]; break;
       case 'air': case 'thrown': { const pr = poseOf(F, fr); out.parts = [['K_FallA', 0.28, 1]]; out.tilt = pr.rot; break; }
       case 'down': out.parts = [['K_FallA', 0.28, 1]]; out.tilt = 88; out.downLift = 1; break;
+      case 'ss': out.parts = [['Walk_Loop', loopT('Walk_Loop', sf / 40), 0.5], ['K_Stance', loopT('K_Stance', fr / 60), 0.5]]; out.roll = F.ssd * Math.min(1, sf / 5) * Math.max(0, 1 - Math.max(0, sf - 12) / 6) * 9; break;
+      case 'run': out.parts = [['K_Run', loopT('K_Run', sf / 60), 1]]; out.lean = 8; break;
+      case 'wall': out.parts = [['Hit_Chest', Math.min(dur('Hit_Chest') * 0.5, 0.15 + sf / 120), 1]]; out.tilt = -10; break;
       case 'getup': { const k = Math.min(1, sf / 16); out.parts = [['K_FallA', 0.28, 1 - k], ['Crouch_Idle_Loop', 0.3, k]]; out.tilt = 88 * (1 - k) * (1 - k); out.downLift = 1 - k; break; }
       case 'throwing': out.parts = [['K_ThrowK', Math.min(dur('K_ThrowK') - 0.01, 0.25 + sf / 40 * (dur('K_ThrowK') - 0.25)), 1]]; break;
       case 'win': out.parts = [['K_Summon', Math.min(dur('K_Summon') * 0.97, sf / 60), 1]]; break;
@@ -416,7 +505,7 @@ window.makeR3 = function (api) {
   const GROUND = ['DEF-toeL', 'DEF-toeR', 'DEF-footL', 'DEF-footR', 'DEF-handL', 'DEF-handR', 'DEF-head', 'DEF-hips', 'DEF-shinL', 'DEF-shinR', 'DEF-spine003'];
   function sync(f, F, S, dt) {
     const sc = 1.12 * CH[F.c].sc / 100;
-    f.root.position.set((F.x / FP - 1000) / 100, F.y / FP / 100, 0); f.root.scale.setScalar(sc);
+    f.root.position.set((F.x / FP - 1000) / 100, F.y / FP / 100, F.z / FP / 100); f.root.scale.setScalar(sc);
     const ch = choose(F, S);
     // new animation segment?
     const L = f.last, newSeg = F.st !== L.st || F.mv !== L.mv || (F.mv && F.mf < L.mf) || (!F.mv && F.sf < L.sf);
@@ -431,9 +520,10 @@ window.makeR3 = function (api) {
     for (const l of f.layers) for (const [n, t, w] of l.parts) { const a = f.act(n); const ww = (used[n] || 0) + l.w * w; if (!used[n] || l === top) a.time = Math.max(0, Math.min(t, dur(n) - 0.0005)); used[n] = ww; a.setEffectiveWeight(ww); }
     f.mixer.update(0);
     // facing, spin, tilt, lean
-    f.face += ((F.f > 0 ? 1 : -1) - f.face) * Math.min(1, dt * 16);
-    f.yaw.rotation.y = f.face * (Math.PI / 2 - 0.32) + ch.spin * (F.f > 0 ? 1 : -1);
-    f.tilt.rotation.x = -(ch.tilt || 0) * RAD + (ch.lean || 0) * RAD;
+    const want = Math.atan2(F.fx, F.fz) - 0.32 * F.f;
+    if (f.ya === undefined) f.ya = want; let dA = want - f.ya; dA = Math.atan2(Math.sin(dA), Math.cos(dA)); f.ya += dA * Math.min(1, dt * 16);
+    f.yaw.rotation.y = f.ya + ch.spin * F.f;
+    f.tilt.rotation.x = -(ch.tilt || 0) * RAD + (ch.lean || 0) * RAD; f.tilt.rotation.z = (ch.roll || 0) * RAD;
     f.model.updateMatrixWorld(true);
     for (const a of ch.aims) aim(f, ...a);
     // keep the body on the floor
@@ -463,10 +553,10 @@ window.makeR3 = function (api) {
     const seen = new Set();
     for (const p of S.pr) {
       seen.add(p.id); let o = projs.get(p.id); if (!o) { o = projObj(p); projs.set(p.id, o); }
-      const x = (p.x / FP - 1000) / 100, y = p.y / FP / 100, d = p.vx > 0 ? 1 : -1; o.position.set(x, y, 0.1); o.scale.x = d;
-      if (p.k === 'fire') { for (let i = 0; i < 3; i++) glows.add(x - d * 0.1, y + (Math.random() - 0.5) * 0.2, 0.1 + (Math.random() - 0.5) * 0.2, -d * 1.5 + (Math.random() - 0.5), (Math.random() - 0.2) * 0.8, 0, 0.35, Math.random() < 0.5 ? { r: 1, g: 0.5, b: 0.05 } : { r: 1, g: 0.2, b: 0.02 }, -1, 0.95); }
-      else if (p.k === 'wave') { o.children.forEach((c, i) => { if (c.isMesh) c.scale.setScalar(1 + Math.sin(performance.now() / 60 + i) * 0.08); }); sparks.add(x, y + (Math.random() - 0.5) * 0.5, 0.1, -d * 2, 0, 0, 0.3, { r: 0.4, g: 0.9, b: 1 }); }
-      else { glows.add(x - d * 0.45, y, 0.1, -d * 3, (Math.random() - 0.5) * 0.6, 0, 0.25, { r: 1, g: 0.55, b: 0.1 }, 0, 0.9); }
+      const x = (p.x / FP - 1000) / 100, y = p.y / FP / 100, pz = p.z / FP / 100, vl = Math.hypot(p.vx, p.vz) || 1, ux = p.vx / vl, uz = p.vz / vl, d = 1; o.position.set(x, y, pz); o.rotation.y = Math.atan2(-uz, ux);
+      if (p.k === 'fire') { for (let i = 0; i < 3; i++) glows.add(x - ux * 0.1, y + (Math.random() - 0.5) * 0.2, pz - uz * 0.1 + (Math.random() - 0.5) * 0.2, -ux * 1.5 + (Math.random() - 0.5), (Math.random() - 0.2) * 0.8, -uz * 1.5, 0.35, Math.random() < 0.5 ? { r: 1, g: 0.5, b: 0.05 } : { r: 1, g: 0.2, b: 0.02 }, -1, 0.95); }
+      else if (p.k === 'wave') { o.children.forEach((c, i) => { if (c.isMesh) c.scale.setScalar(1 + Math.sin(performance.now() / 60 + i) * 0.08); }); sparks.add(x, y + (Math.random() - 0.5) * 0.5, pz, -ux * 2, 0, -uz * 2, 0.3, { r: 0.4, g: 0.9, b: 1 }); }
+      else { glows.add(x - ux * 0.45, y, pz - uz * 0.45, -ux * 3, (Math.random() - 0.5) * 0.6, -uz * 3, 0.25, { r: 1, g: 0.55, b: 0.1 }, 0, 0.9); }
     }
     for (const [id, o] of projs) if (!seen.has(id)) { scene.remove(o); projs.delete(id); }
   }
@@ -474,40 +564,51 @@ window.makeR3 = function (api) {
   /* ---------- effects from game events ---------- */
   const wx = x => (x - 1000) / 100;
   function effect(e) {
-    const x = wx(e.x), y = e.y / 100, z = 0.45;
+    const x = wx(e.x) + camN.x * 0.35, y = e.y / 100, z = (e.z || 0) / 100 + camN.z * 0.35, gz = (e.z || 0) / 100;
     if (e.k === 'spark') {
       const col = new THREE.Color(e.col || '#fff2a8'); const big = e.big;
       sprite(glowTex, x, y, z, big ? 1.4 : 0.8, big ? 1.4 : 0.8, 1.2, 0.18, col);
       for (let i = 0; i < (big ? 7 : 4); i++) sprite(streakTex, x, y, z, big ? 1.5 : 0.9, 0.12, 0.6, 0.16, col, Math.random() * Math.PI);
       for (let i = 0; i < (big ? 40 : 18); i++) { const a = Math.random() * Math.PI * 2, s = 2 + Math.random() * (big ? 6 : 3.5); sparks.add(x, y, z, Math.cos(a) * s, Math.sin(a) * s + 1, (Math.random() - 0.5) * 2, 0.25 + Math.random() * 0.35, { r: col.r * 1.4, g: col.g * 1.2, b: col.b }, 9, 0.93); }
-      if (big) { shock.position.set(x, 0.02, 0); shock.visible = true; shockT = 0; }
+      if (big) { shock.position.set(x, 0.02, gz); shock.visible = true; shockT = 0; }
     } else if (e.k === 'guard') {
       sprite(ringTex, x, y, z, 0.6, 0.9, 1.0, 0.2, 0x7fd4ff);
       for (let i = 0; i < 12; i++) { const a = Math.random() * Math.PI * 2; sparks.add(x, y, z, Math.cos(a) * 2.5, Math.sin(a) * 2.5, 0, 0.2, { r: 0.4, g: 0.8, b: 1 }, 0, 0.9); }
     } else if (e.k === 'dust') {
-      for (let i = 0; i < (e.big ? 26 : 12); i++) { const s = (Math.random() - 0.5) * 4; dust.add(x + s * 0.2, 0.08, (Math.random() - 0.5) * 0.8, s, 0.4 + Math.random() * 0.8, (Math.random() - 0.5), 0.6 + Math.random() * 0.5, { r: 0.7, g: 0.62, b: 0.52 }, 0.4, 0.94); }
-      if (e.big) { shock.position.set(x, 0.02, 0); shock.visible = true; shockT = 0; }
+      for (let i = 0; i < (e.big ? 26 : 12); i++) { const s = (Math.random() - 0.5) * 4; dust.add(x + s * 0.2 * camR.x, 0.08, gz + s * 0.2 * camR.z + (Math.random() - 0.5) * 0.5, s * camR.x, 0.4 + Math.random() * 0.8, s * camR.z + (Math.random() - 0.5), 0.6 + Math.random() * 0.5, { r: 0.7, g: 0.62, b: 0.52 }, 0.4, 0.94); }
+      if (e.big) { shock.position.set(x, 0.02, gz); shock.visible = true; shockT = 0; }
+    } else if (e.k === 'wall') {
+      sprite(ringTex, x, y, z, 1.4, 1.4, 1.6, 0.3, 0xffc83d);
+      for (let i = 0; i < 36; i++) { const a = Math.random() * Math.PI * 2, sp = 2 + Math.random() * 5; dust.add(x, y, z, Math.cos(a) * sp * camR.x, Math.sin(a) * sp, Math.cos(a) * sp * camR.z, 0.5 + Math.random() * 0.5, { r: 0.75, g: 0.68, b: 0.58 }, 6, 0.92); }
+      wallHit = 0.35;
     } else if (e.k === 'puff') {
-      for (let i = 0; i < 40; i++) glows.add(x + (Math.random() - 0.5) * 0.6, 0.2 + Math.random() * 2, (Math.random() - 0.5) * 0.4, (Math.random() - 0.5) * 2, Math.random() * 1.5, 0, 0.5, { r: 0.45, g: 0.2, b: 1 }, 0, 0.92);
+      for (let i = 0; i < 40; i++) glows.add(x + (Math.random() - 0.5) * 0.6, 0.2 + Math.random() * 2, z + (Math.random() - 0.5) * 0.4, (Math.random() - 0.5) * 2, Math.random() * 1.5, 0, 0.5, { r: 0.45, g: 0.2, b: 1 }, 0, 0.92);
     }
   }
 
   /* ---------- camera ---------- */
-  const camS = { x: 0, y: 1.4, d: 7, ly: 1.1, init: false };
+  const camS = { x: 0, z: 0, y: 1.4, d: 7, ly: 1.1, ang: 0, init: false }, camN = V(0, 0, 1), camR = V(1, 0, 0); let wallHit = 0;
   function camera(S, dt, shake) {
-    const [a, b] = S.p, ax = wx(a.x / FP), bx = wx(b.x / FP), sep = Math.abs(ax - bx), mid = (ax + bx) / 2, top = Math.max(a.y, b.y) / FP / 100;
+    const [a, b] = S.p, ax = wx(a.x / FP), az = a.z / FP / 100, bx = wx(b.x / FP), bz = b.z / FP / 100;
+    let dx = bx - ax, dz = bz - az; const sep = Math.hypot(dx, dz) || 0.001; dx /= sep; dz /= sep;
+    let mx = (ax + bx) / 2, mz = (az + bz) / 2; const top = Math.max(a.y, b.y) / FP / 100;
     const asp = W / H, th = Math.tan(15 * RAD);
     let d = Math.max((sep / 2 + 2.3) / (th * asp), (3.0 + top * 1.1) / (2 * th), 5.6);
-    let tx = mid, ty = 1.2 + top * 0.6, ly = 1.15 + top * 0.6;
-    if (S.ph === 'ko' && S.pf < 110 && S.win >= 0) { const L = S.p[1 - S.win]; const lx = wx(L.x / FP); tx = (mid + lx) / 2; d *= 0.72; ty = 0.9; ly = 0.75; }
+    let ty = 1.2 + top * 0.6, ly = 1.15 + top * 0.6;
+    if (S.ph === 'ko' && S.pf < 110 && S.win >= 0) { const L = S.p[1 - S.win]; mx = (mx + wx(L.x / FP)) / 2; mz = (mz + L.z / FP / 100) / 2; d *= 0.72; ty = 0.9; ly = 0.75; }
     if (S.ph === 'intro' && S.pf < 70) { d *= 0.85 + S.pf / 70 * 0.15; }
-    const k = camS.init ? Math.min(1, dt * 5) : 1; camS.init = true;
-    camS.x += (tx - camS.x) * k; camS.d += (d - camS.d) * k; camS.y += (ty - camS.y) * k; camS.ly += (ly - camS.ly) * k;
+    const wantA = Math.atan2(-dz, dx); // camera normal (-dz, dx): player 1 stays on the left
+    const k = camS.init ? Math.min(1, dt * 5) : 1, ka = camS.init ? Math.min(1, dt * 4) : 1;
+    if (!camS.init) camS.ang = wantA; let dA = wantA - camS.ang; dA = Math.atan2(Math.sin(dA), Math.cos(dA)); camS.ang += dA * ka; camS.init = true;
+    camS.x += (mx - camS.x) * k; camS.z += (mz - camS.z) * k; camS.d += (d - camS.d) * k; camS.y += (ty - camS.y) * k; camS.ly += (ly - camS.ly) * k;
+    camN.set(Math.sin(camS.ang), 0, Math.cos(camS.ang)); camR.set(camN.z, 0, -camN.x);
     const sway = Math.sin(performance.now() / 4000) * 0.25;
-    cam.position.set(camS.x + sway, camS.y, camS.d); cam.lookAt(camS.x, camS.ly, 0);
+    cam.position.set(camS.x + camN.x * camS.d + camR.x * sway, camS.y, camS.z + camN.z * camS.d + camR.z * sway); cam.lookAt(camS.x, camS.ly, camS.z);
     if (shake > 0.3) { cam.position.x += (Math.random() - 0.5) * shake * 0.012; cam.position.y += (Math.random() - 0.5) * shake * 0.012; }
-    key.position.set(camS.x - 4, 9, 6); key.target.position.set(camS.x, 0.8, 0);
-    rim.position.set(camS.x + 3, 4, -8); rim.target.position.set(camS.x, 1, 0); fill.position.set(camS.x + 6, 2, 6); fill.target.position.set(camS.x, 1, 0);
+    const lx = (u, n2, h) => [camS.x + camR.x * u + camN.x * n2, h, camS.z + camR.z * u + camN.z * n2];
+    key.position.set(...lx(-4, 6, 9)); key.target.position.set(camS.x, 0.8, camS.z);
+    rim.position.set(...lx(3, -8, 4)); rim.target.position.set(camS.x, 1, camS.z); fill.position.set(...lx(6, 6, 2)); fill.target.position.set(camS.x, 1, camS.z);
+    occlude();
   }
 
   /* ---------- per frame ---------- */
@@ -526,11 +627,11 @@ window.makeR3 = function (api) {
     stages[S.stage].update(now / 1000);
     sparks.update(dt); glows.update(dt); dust.update(dt); updSprites(dt);
     if (shock.visible) { shockT += dt; const k = shockT / 0.4; shock.scale.setScalar(0.5 + k * 3); shock.material.opacity = Math.max(0, 1 - k); if (k >= 1) shock.visible = false; }
-    camera(S, dt, shake);
+    camera(S, dt, shake); if (stages[S.stage] && stages[S.stage].far) stages[S.stage].far.rotation.y = camS.ang;
     if (quality !== 'low' && composer) composer.render(); else renderer.render(scene, cam);
   }
   const _p = V();
-  function project(xpx, ypx) { _p.set(wx(xpx), ypx / 100, 0.4).project(cam); return [(_p.x + 1) / 2 * W, (1 - _p.y) / 2 * H]; }
+  function project(xpx, ypx, zpx) { _p.set(wx(xpx), ypx / 100, (zpx || 0) / 100).project(cam); return [(_p.x + 1) / 2 * W, (1 - _p.y) / 2 * H]; }
 
   /* ---------- portraits for the select screen ---------- */
   function portraits(ids) {
