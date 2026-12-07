@@ -15,3 +15,6 @@ Online play does not work inside the Claude artifact viewer, which blocks WebRTC
 
 ## Party Spy
 Party Spy (`party-spy/`) uses the same `/api/turn` relay and the same two Vercel environment variables. Nothing extra to set up. It keeps its own rooms (`party-spy-v1`), so Titan Clash and Party Spy codes never meet.
+
+## Blast Maze and Siege Rush
+Both use the same relay and keys, with their own rooms (`blast-maze-v1`, `siege-rush-v1`). They share `common/duel.js`, which wraps the rollback engine from `net.js`: each game supplies a deterministic `step(S, [in0, in1])` with integer maths only, so both phones compute the same thing.
