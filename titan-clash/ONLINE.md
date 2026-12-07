@@ -1,0 +1,14 @@
+# Titan Clash online play
+
+Two phones play over the internet with rollback netcode (`net.js`).
+
+- **Matchmaking:** one player creates a room and shares the 6-character code or invite link. The phones find each other through public Nostr relays (via Trystero), then connect directly with WebRTC. Fight data never goes through a game server.
+- **Lag hiding:** each phone runs the fight immediately with a 2-frame input delay (3 or 4 frames on very slow connections). It predicts the friend's input and rewinds up to 10 frames when the real input differs. Inputs use an unreliable, unordered data channel, and each packet repeats any unacknowledged inputs. The two phones also keep their frame counts in step, and compare a checksum of the fight every second.
+- **Relay (TURN):** some mobile networks block direct connections. `api/turn.js` gives out short-lived Cloudflare TURN credentials so those phones can still connect through a relay. The HUD shows "Relay" or "Direct" next to the ping.
+
+## Hosting on Vercel
+
+1. Import the GitHub repository in Vercel and set **Root Directory** to `titan-clash`. No build step is needed.
+2. Optional, for mobile data: in Cloudflare, open Realtime, then TURN, and create a TURN key. In Vercel, under Project Settings, then Environment Variables, add `CF_TURN_KEY_ID` and `CF_TURN_KEY_API_TOKEN` with the key's values, then redeploy. Without them, play still works when a direct connection is possible (usually on Wi-Fi).
+
+Online play does not work inside the Claude artifact viewer, which blocks WebRTC. Use the hosted site.

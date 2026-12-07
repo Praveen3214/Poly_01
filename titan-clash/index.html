@@ -57,6 +57,13 @@ h2{font:400 clamp(24px,4.5vw,40px)/1 Bungee,Impact,sans-serif;margin:0 0 8px;col
 .seg button{font:700 16px/1 "Barlow Condensed",sans-serif;background:#2b1a1a;color:#f6ecdc;border:1px solid var(--line);border-radius:999px;min-height:44px;padding:0 16px;cursor:pointer}
 .seg button[aria-pressed=true]{background:var(--gold);color:var(--ink);border-color:var(--gold)}
 .big{font:400 clamp(36px,8vw,72px)/1 Bungee,Impact,sans-serif;color:var(--gold);text-shadow:0 5px 0 #8a1c14;margin:0}
+.code{letter-spacing:6px;user-select:all}
+#onCode{font:400 26px/1 Bungee,Impact,sans-serif;letter-spacing:5px;text-transform:uppercase;text-align:center;width:9.5em;max-width:60vw;padding:11px 10px 9px;border-radius:12px;border:2px solid var(--line);background:var(--panel);color:#fff}
+#onCode:focus{outline:3px solid var(--gold);outline-offset:2px}
+.or{margin:16px 0 0;color:var(--dim)}
+#onStatus{min-height:2.6em;color:#fff}
+#onStatus.err{color:#ff8a7a}
+#selNote{min-height:1.3em;margin:4px 0 0;color:var(--gold)}
 .note{font-size:15px;color:var(--dim);margin:10px auto 0;max-width:60ch}
 #rot{z-index:20;background:var(--ink);flex-direction:column}
 @media(max-width:700px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
@@ -76,7 +83,7 @@ h2{font:400 clamp(24px,4.5vw,40px)/1 Bungee,Impact,sans-serif;margin:0 0 8px;col
       <button class="b" data-go="quick">Quick fight<small>You pick both fighters, vs the computer</small></button>
       <button class="b alt" data-go="training">Training<small>Practise combos on a dummy</small></button>
       <button class="b alt" data-go="versus">2 players, one device<small>Keyboard or two controllers</small></button>
-      <button class="b alt" disabled>Online with a friend<small>Coming next: play on separate phones</small></button>
+      <button class="b alt" id="onlineBtn">Online with a friend<small>Each on your own phone, over the internet</small></button>
       <button class="b alt" id="optBtn">Settings and controls</button>
     </div>
     <p class="load" id="loadNote" aria-live="polite"></p>
@@ -84,9 +91,28 @@ h2{font:400 clamp(24px,4.5vw,40px)/1 Bungee,Impact,sans-serif;margin:0 0 8px;col
   </div>
 </div>
 
+<div class="scr" id="online" hidden>
+  <div class="box">
+    <h2>Online with a friend</h2>
+    <div id="onA">
+      <p class="sub">One of you creates a room and shares it. The other joins with the code.</p>
+      <div class="row"><button class="b" id="onCreate">Create a room</button></div>
+      <p class="or">or join your friend's room</p>
+      <div class="row"><input id="onCode" maxlength="6" placeholder="CODE" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Room code"><button class="b alt" id="onJoin">Join</button></div>
+    </div>
+    <div id="onB" hidden>
+      <p class="sub">Room code</p><p class="big code" id="onShowCode"></p>
+      <div class="row"><button class="b" id="onShare">Share invite</button><button class="b alt" id="onWa">WhatsApp</button></div>
+    </div>
+    <p class="note" id="onStatus" aria-live="polite"></p>
+    <div class="row"><button class="b alt" id="onBack">Back</button></div>
+  </div>
+</div>
+
 <div class="scr" id="select" hidden>
   <div class="box">
     <h2 id="selTitle">Choose your fighter</h2>
+    <p id="selNote" aria-live="polite"></p>
     <div class="grid" id="grid"></div>
     <div class="info" id="info"></div>
     <div class="row"><button class="b" id="selGo">Fight</button><button class="b alt" id="selBack">Back</button></div>
@@ -98,7 +124,7 @@ h2{font:400 clamp(24px,4.5vw,40px)/1 Bungee,Impact,sans-serif;margin:0 0 8px;col
 </div>
 
 <div class="scr" id="pause" hidden>
-  <div class="box"><h2>Paused</h2>
+  <div class="box"><h2>Paused</h2><p class="sub" id="pauseNote" hidden>Online fights keep going while this menu is open.</p>
     <div class="row"><button class="b" id="resume">Resume</button><button class="b alt" id="showMoves">Move list</button><button class="b alt" id="restart">Restart</button><button class="b alt" id="quit">Quit</button></div>
   </div>
 </div>
@@ -138,6 +164,8 @@ h2{font:400 clamp(24px,4.5vw,40px)/1 Bungee,Impact,sans-serif;margin:0 0 8px;col
 </div>
 
 <script src="vendor/three-bundle.js"></script>
+<script src="vendor/trystero.js"></script>
+<script src="net.js"></script>
 <script src="render3d.js"></script>
 <script>
 {
@@ -545,14 +573,16 @@ const pUp=e=>{const p=ptrs.get(e.pointerId);if(p&&p.stick)stick=null;ptrs.delete
 let scr='title',S=null,mode='demo',pick={p1:'gorr',p2:'toro'},arc=null,pick2=false,lvlCPU=1,trainT=0;
 let fx=[],ann=null,shake=0,flash=0,trail=[0,0],lastEnd=0;
 const unlocked=()=>store.get('ruin',0)===1;
-function show(id){for(const n of['title','select','vs','pause','moves','result','opts'])$('#'+n).hidden=n!==id;scr=id||'fight';checkRot()}
+function show(id){for(const n of['title','select','vs','pause','moves','result','opts','online'])$('#'+n).hidden=n!==id;scr=id||'fight';checkRot()}
 function newDemo(){const a=ROSTER[Math.floor(Math.random()*5)];let b=ROSTER[Math.floor(Math.random()*6)];if(b===a)b='ruin';S=mkState(a,b,['temple','harbor','magma'][Math.floor(Math.random()*3)]);S.demo=1;AI[0]={};AI[1]={};fx=[];trail=[S.p[0].hp,S.p[1].hp]}
 function startFight(c0,c1,stage){if(R3&&R3.ok)R3.reset();S=mkState(c0,c1,stage);AI[0]={};AI[1]={};fx=[];ann=null;trail=[S.p[0].hp,S.p[1].hp];ptrs.clear();stick=null;show(null);A();wake()}
 function fs(){const d=document.documentElement;if(document.fullscreenElement||!showTouch())return;try{const r=d.requestFullscreen&&d.requestFullscreen({navigationUI:'hide'});if(r&&r.then)r.then(()=>{try{screen.orientation.lock('landscape').catch(()=>{})}catch(e){}}).catch(()=>{})}catch(e){}}
 let wl=null;async function wake(){try{if(navigator.wakeLock&&!wl)wl=await navigator.wakeLock.request('screen');wl&&wl.addEventListener('release',()=>wl=null)}catch(e){}}
 document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{play('ui');fs();mode=b.dataset.go;pick2=false;openSelect()});
 function openSelect(){const two=mode!=='arcade';$('#selTitle').textContent=pick2?(mode==='versus'?'Player 2: choose your fighter':mode==='training'?'Choose the training dummy':'Choose your opponent'):'Choose your fighter';
-  $('#selGo').textContent=two&&!pick2?'Next':'Fight';renderGrid();show('select')}
+  $('#selGo').textContent=two&&!pick2?'Next':'Fight';$('#selNote').textContent='';$('#selGo').disabled=false;
+  if(mode==='online'){$('#selGo').textContent=NET.readyMe?'Waiting…':'Ready';$('#selGo').disabled=NET.readyMe;lobbyNote()}
+  renderGrid();show('select')}
 const portraits={};
 function portrait(id){if(portraits3&&portraits3[id])return portraits3[id];if(portraits[id])return portraits[id];const c=document.createElement('canvas');c.width=c.height=200;const o=ctx,ow=W,oh=H;const x=c.getContext('2d');
   const g=x.createRadialGradient(100,90,10,100,110,110);g.addColorStop(0,shade(CH[id].col.trim,-.2));g.addColorStop(1,'#120a0a');x.fillStyle=g;x.fillRect(0,0,200,200);
@@ -563,27 +593,30 @@ function renderGrid(){const key=pick2?'p2':'p1',g=$('#grid');g.innerHTML='';
     const pc=document.createElement('canvas');pc.width=200;pc.height=200;pc.getContext('2d').drawImage(portrait(id),0,0,200,200);b.appendChild(pc);
     const nm=document.createElement('b');nm.textContent=lock?'Locked':c.name;const sb=document.createElement('span');sb.textContent=lock?'Beat Arcade':c.title;b.append(nm,sb);
     if(c.boss&&!lock){const t=document.createElement('i');t.className='tagp';t.textContent='BOSS';b.appendChild(t)}
-    b.disabled=lock;b.onclick=()=>{pick[key]=id;play('ui');renderGrid()};g.appendChild(b)});
+    b.disabled=lock;b.onclick=()=>{pick[key]=id;play('ui');if(mode==='online'&&NET.readyMe)onlineUnready();renderGrid()};g.appendChild(b)});
   const c=CH[pick[key]];const info=$('#info');info.innerHTML='';const p=document.createElement('p');p.textContent=`${c.name}, ${c.title}. ${c.blurb} Special: ${c.sp.name}.`;
   const bars=document.createElement('div');bars.className='bars';['Power','Speed','Reach'].forEach((n,i)=>{const s=document.createElement('span');s.textContent=n;const v=document.createElement('i');v.style.setProperty('--v',c.bars[i]*20+'%');bars.append(s,v)});info.append(p,bars)}
-$('#selBack').onclick=()=>{play('ui');if(pick2){pick2=false;openSelect()}else{newDemo();show('title')}};
+$('#selBack').onclick=()=>{play('ui');if(mode==='online'){leaveOnline();return}if(pick2){pick2=false;openSelect()}else{newDemo();show('title')}};
 $('#selGo').onclick=()=>{play('ui');if(CH[pick.p1].boss&&!unlocked()&&!pick2)return;
+  if(mode==='online'){onlineReady(pick.p1);return}
   if(mode!=='arcade'&&!pick2){pick2=true;if(pick.p2===pick.p1)pick.p2=ROSTER.find(r=>r!==pick.p1&&!CH[r].boss);openSelect();return}
   if(mode==='arcade'){const pool=ROSTER.filter(r=>r!==pick.p1&&!CH[r].boss).sort(()=>Math.random()-.5).slice(0,4);pool.push(pick.p1==='ruin'?'gorr':'ruin');arc={list:pool,i:0};vsCard()}
   else{lvlCPU=opt.diff;startFight(pick.p1,pick.p2,pick.p2==='ruin'?'magma':Math.random()<.5?'temple':'harbor')}};
 function vsCard(){const o=arc.list[arc.i];$('#vsStage').textContent=arc.i===4?'Final stage':`Stage ${arc.i+1} of 5`;$('#vsText').textContent=`VS ${CH[o].name}`;$('#vsSub').textContent=CH[o].title+'. '+CH[o].blurb;show('vs')}
 $('#vsGo').onclick=()=>{play('ui');fs();const o=arc.list[arc.i];lvlCPU=Math.min(3,opt.diff+(arc.i>=3?1:0));startFight(pick.p1,o,o==='ruin'?'magma':['temple','harbor'][arc.i%2])};
-function pause(){if(scr!=='fight'||S.demo)return;show('pause')}
+function pause(){if(scr!=='fight'||S.demo)return;const on=mode==='online';$('#restart').hidden=on;$('#pauseNote').hidden=!on;$('#quit').textContent=on?'Leave match':'Quit';show('pause')}
 function resume(){play('ui');show(null)}
 $('#resume').onclick=resume;$('#restart').onclick=()=>{play('ui');startFight(S.p[0].c,S.p[1].c,S.stage)};
-$('#quit').onclick=()=>{play('ui');newDemo();show('title')};
-$('#showMoves').onclick=()=>{moveList(S.p[0].c);show('moves')};$('#mvBack').onclick=()=>show('pause');
+$('#quit').onclick=()=>{play('ui');if(mode==='online'){leaveOnline();return}newDemo();show('title')};
+$('#showMoves').onclick=()=>{moveList(S.p[mode==='online'?NET.me:0].c);show('moves')};$('#mvBack').onclick=()=>show('pause');
 function moveList(id){const c=CH[id];$('#mvTitle').textContent=c.name+': moves';const L=[['LP, LP, RP, RK','Jab string combo'],['RP','Straight punch (high)'],['LK','Low kick (low)'],['RK','Mid kick'],['↓ + LP','Low jab'],['↓ + RK','Sweep, knocks down'],['↓ or ↘ + RP','Launcher, then juggle with punches'],['→ + RP','Power punch'],['← + RK','Spin kick, knocks down'],['Jump + any','Air kick'],['LP + LK or TH','Throw (cannot be blocked)'],['SP or ↓↘→ + RP',c.sp.name],['SP while glowing red','Rage Art: once per round, below 30% health'],['→ → or ← ←','Dash or backdash'],['Hold ← / ↙','Block high and mid / block low']];
   const dl=$('#mvList');dl.innerHTML='';for(const[a,b]of L){const t=document.createElement('dt');t.textContent=a;const d=document.createElement('dd');d.textContent=b;dl.append(t,d)}}
 function endMatch(){const w=S.win,ws=S.p[0].wins>=2?0:S.p[1].wins>=2?1:w;const btns=$('#resBtns');btns.innerHTML='';const mk=(t,fn,alt)=>{const b=document.createElement('button');b.className='b'+(alt?' alt':'');b.textContent=t;b.onclick=()=>{play('ui');fn()};btns.appendChild(b)};
   if(mode==='arcade'){if(ws===0){if(arc.i>=4){store.set('ruin',1);$('#resText').textContent='Champion!';$('#resSub').textContent='You beat the Winged Ruin. Gorr Unbound is now playable.';mk('Main menu',()=>{newDemo();show('title')})}
       else{$('#resText').textContent='You win';$('#resSub').textContent=`${CH[S.p[0].c].name} advances.`;mk('Next fight',()=>{arc.i++;vsCard()});mk('Quit',()=>{newDemo();show('title')},1)}}
     else{$('#resText').textContent='Defeated';$('#resSub').textContent=`${CH[S.p[1].c].name} wins this one.`;mk('Try again',()=>vsCard());mk('Quit',()=>{newDemo();show('title')},1)}}
+  else if(mode==='online'){$('#resText').textContent=ws===NET.me?'You win':'You lose';$('#resSub').textContent=`${CH[S.p[ws].c].name} takes the match.`;
+    mk('Rematch',()=>onlineReady(S.p[NET.me].c));mk('Change fighter',()=>{pick.p1=S.p[NET.me].c;pickOnline()},1);mk('Leave',()=>leaveOnline(),1);lobbyNote()}
   else{$('#resText').textContent=mode==='versus'?`Player ${ws+1} wins`:ws===0?'You win':'You lose';$('#resSub').textContent=`${CH[S.p[ws].c].name} takes the match.`;mk('Rematch',()=>startFight(S.p[0].c,S.p[1].c,S.stage));mk('Change fighters',()=>{pick2=false;openSelect()},1);mk('Main menu',()=>{newDemo();show('title')},1)}
   show('result')}
 // settings
@@ -592,6 +625,83 @@ $('#optBtn').onclick=()=>{segs('#optDiff','diff',[[0,'Easy'],[1,'Normal'],[2,'Ha
 $('#optBack').onclick=()=>{if(R3&&R3.ok)R3.setQuality(opt.gfx);newDemo();show('title')};
 let rotSkip=false;function checkRot(){const portrait=H>W&&touchSeen&&!rotSkip;$('#rot').hidden=!portrait}
 $('#rotSkip').onclick=()=>{rotSkip=true;checkRot()};
+
+/* ================= ONLINE (see net.js) ================= */
+const NET={tok:0,c:null,code:'',me:0,eng:null,mid:0,mine:null,theirs:null,readyMe:false,readyThem:false,ended:false,stallT:0,peer:false,ver:true};
+const onStatus=(t,err)=>{const el=$('#onStatus');el.textContent=t;el.classList.toggle('err',!!err)};
+const inClaude=/(^|\.)claude\.(ai|site)$|claudeusercontent|anthropic/.test(location.hostname);
+function onlineScreen(){mode='online';$('#onA').hidden=!!NET.c;$('#onB').hidden=!NET.c;if(NET.c)$('#onShowCode').textContent=NET.code;show('online')}
+$('#onlineBtn').onclick=()=>{play('ui');fs();onStatus(inClaude?'Online play works on the game\'s own website, not inside the Claude app. Open the site link to play with a friend.':'',inClaude);onlineScreen()};
+$('#onCreate').onclick=()=>{play('ui');joinOnline(TCNet.newCode(),true)};
+$('#onJoin').onclick=()=>{play('ui');const c=TCNet.cleanCode($('#onCode').value);if(c.length<6){onStatus('Type the 6-character code your friend sent you.',1);return}joinOnline(c,false)};
+$('#onCode').addEventListener('keydown',e=>{if(e.key==='Enter')$('#onJoin').click()});
+$('#onBack').onclick=()=>{play('ui');leaveOnline()};
+function setRoomParam(c){try{const u=new URL(location.href);if(c)u.searchParams.set('room',c);else u.searchParams.delete('room');history.replaceState(null,'',u.pathname+u.search)}catch(e){}}
+const inviteUrl=()=>location.origin+location.pathname+'?room='+NET.code;
+const inviteText=()=>`Fight me in Titan Clash! Tap the link, or open the game and join room ${NET.code}.`;
+$('#onShare').onclick=async()=>{play('ui');if(navigator.share){try{await navigator.share({title:'Titan Clash',text:inviteText(),url:inviteUrl()});return}catch(e){if(e&&e.name==='AbortError')return}}
+  try{await navigator.clipboard.writeText(inviteText()+' '+inviteUrl());onStatus('Invite copied. Paste it to your friend.')}catch(e){onStatus('Send your friend this code: '+NET.code)}};
+$('#onWa').onclick=()=>{play('ui');window.open('https://wa.me/?text='+encodeURIComponent(inviteText()+' '+inviteUrl()),'_blank','noopener')};
+async function joinOnline(code,created){
+  if(!window.TCNet||!window.Trystero||!window.RTCPeerConnection){onStatus('Online play is not supported in this browser. Try Chrome.',1);return}
+  if(NET.c)leaveOnline(true);
+  NET.code=code;NET.readyMe=NET.readyThem=false;NET.peer=false;NET.ver=true;NET.eng=null;mode='online';
+  $('#onShowCode').textContent=code;$('#onA').hidden=true;$('#onB').hidden=false;onStatus('Connecting…');
+  setRoomParam(code);
+  const tok=++NET.tok,ok=f=>(...a)=>{if(tok===NET.tok&&mode==='online')f(...a)};
+  let c;try{c=await TCNet.connect(code,{
+    onStatus:ok(t=>{if(!NET.peer)onStatus(t)}),
+    onError:ok(t=>{if(!NET.peer){onStatus(t,1)}}),
+    onPeer:ok(side=>{NET.me=side;NET.peer=true;NET.readyThem=false;onStatus('Connected! Pick your fighter.');play('round');vib(30);setTimeout(()=>{if(NET.peer&&scr==='online')pickOnline()},700)}),
+    onLeave:ok(()=>friendGone('Your friend left. They can rejoin with the same code.')),
+    onInput:ok(p=>{if(NET.eng)NET.eng.recv(p)}),
+    onMsg:ok(onlineMsg)})}
+  catch(e){console.warn(e);onStatus('Could not start online play. Check your internet connection and try again.',1);return}
+  if(tok!==NET.tok||mode!=='online'){c.leave();return}
+  NET.c=c;if(!NET.peer)onStatus(created?'Room ready. Share the invite, then wait here for your friend.':'Looking for your friend\'s room… (they must be on this screen too)')}
+function onlineMsg(m){
+  if(m.t==='hello'){if(m.v!==TCNet.PROTO){NET.ver=false;friendGone('You and your friend have different versions of the game. Both of you reload the page.')}}
+  else if(m.t==='ready'&&CH[m.c]){NET.theirs=m.c;NET.readyThem=true;lobbyNote();maybeStart()}
+  else if(m.t==='unready'){NET.readyThem=false;lobbyNote()}
+  else if(m.t==='start'&&NET.me===1)startOnline(m);
+  else if(m.t==='h'){if(NET.eng)NET.eng.recvHash(m)}
+  else if(m.t==='bye')friendGone('Your friend left the room. They can rejoin with the same code.')}
+function pickOnline(){mode='online';pick2=false;if(pick.p1&&CH[pick.p1].boss&&!unlocked())pick.p1='gorr';openSelect()}
+function lobbyNote(){const t=!NET.peer?'Waiting for your friend…':NET.readyThem?`Your friend picked ${CH[NET.theirs].name} and is ready.`:'Your friend is choosing…';
+  if(scr==='select'||$('#select').hidden===false)$('#selNote').textContent=t;
+  if(scr==='result'&&mode==='online')$('#resSub').textContent=(S&&S.p&&S.ph==='end'?`${CH[S.p[S.win>=0?S.win:0].c].name} takes the match. `:'')+(NET.readyMe?'Waiting for your friend…':NET.readyThem?'Your friend wants a rematch.':'')}
+function onlineReady(c){if(!NET.c||!NET.peer)return;NET.mine=c;NET.readyMe=true;NET.c.send({t:'ready',c});
+  if(scr==='select'){$('#selGo').textContent='Waiting…';$('#selGo').disabled=true}
+  if(scr==='result')$('#resBtns').querySelectorAll('button')[0].disabled=true;
+  lobbyNote();maybeStart()}
+function onlineUnready(){NET.readyMe=false;if(NET.c)NET.c.send({t:'unready'});$('#selGo').textContent='Ready';$('#selGo').disabled=false;lobbyNote()}
+function maybeStart(){if(NET.me!==0||!NET.readyMe||!NET.readyThem||!NET.c)return;
+  const rtt=NET.c.rtt||60,delay=rtt<100?2:rtt<180?3:4,c0=NET.mine,c1=NET.theirs;
+  const stage=c0==='ruin'||c1==='ruin'?'magma':['temple','harbor','magma'][Math.floor(Math.random()*3)];
+  const m={t:'start',mid:NET.mid+1,c0,c1,stage,delay};NET.c.send(m);startOnline(m)}
+function startOnline(m){NET.readyMe=NET.readyThem=false;NET.mid=m.mid;NET.ended=false;NET.stallT=0;
+  startFight(m.c0,m.c1,m.stage);mode='online';
+  NET.eng=new TCNet.Rollback({state:S,step,me:NET.me,delay:m.delay,mid:m.mid,send:p=>NET.c&&NET.c.sendFast(p),onEvents:handle});
+  NET.eng.rtt=NET.c?NET.c.rtt:0}
+function onlineTick(){const E=NET.eng;
+  const m=scr==='fight'?kmask(K1)|kmask(K2)|padMask(0)|(showTouch()?touchMask():0):0;
+  E.rtt=NET.c?NET.c.rtt:0;const r=E.tick(m);S=E.S;
+  NET.stallT=r==='stall'?NET.stallT+1:0;
+  if(!NET.ended&&S.ph==='end'&&S.pf>=110){NET.ended=true;endMatch()}
+  if(!NET.ended&&E.silence()>6000)friendGone('The connection to your friend was lost.')}
+function friendGone(msg){const wasFight=!!NET.eng&&!NET.ended;NET.eng=null;NET.peer=false;NET.readyThem=false;NET.readyMe=false;
+  if(mode!=='online')return;
+  if(wasFight||scr==='select'||scr==='result'||scr==='pause'||scr==='moves'||scr==='fight'){newDemo();onlineScreen()}
+  onStatus(msg,1)}
+function leaveOnline(quiet){NET.tok++;if(NET.c){NET.c.leave();NET.c=null}NET.eng=null;NET.peer=false;NET.readyMe=NET.readyThem=false;NET.code='';
+  setRoomParam(null);
+  if(quiet)return;mode='demo';newDemo();show('title')}
+function netHud(top,bh){const C=NET.c;if(!C)return;const ms=Math.round(C.rtt||0);
+  ctx.font=`${Math.round(Math.max(12,bh*.7))}px "Barlow Condensed",sans-serif`;ctx.textAlign='center';ctx.lineWidth=3;ctx.strokeStyle='#120a0a';
+  const t=(ms?ms+' ms':'…')+(C.kind?' · '+C.kind:'');const y=top+bh*2.6;ctx.strokeText(t,W/2,y);ctx.fillStyle=ms<90?'#8fe39a':ms<160?'#ffc83d':'#ff7a6b';ctx.fillText(t,W/2,y);
+  if(NET.stallT>20){ctx.fillStyle='rgba(18,10,10,.55)';ctx.fillRect(0,H*.36,W,H*.16);ctx.font=`${Math.round(Math.min(W,H)*.06)}px Bungee,Impact,sans-serif`;ctx.fillStyle='#fff';ctx.textBaseline='middle';ctx.fillText('Waiting for your friend…',W/2,H*.44);ctx.textBaseline='alphabetic'}
+  if(NET.eng&&NET.eng.desync>=0){ctx.font='15px "Barlow Condensed",sans-serif';ctx.fillStyle='#ff7a6b';ctx.fillText('The two phones went out of sync. Finish this match and start a rematch.',W/2,H-12)}}
+{const q=new URLSearchParams(location.search).get('room');if(q&&window.TCNet){const c=TCNet.cleanCode(q);if(c.length===6)setTimeout(()=>{if(scr==='title'){mode='online';onlineScreen();joinOnline(c,false)}},0)}}
 
 /* ================= EVENTS -> EFFECTS ================= */
 function handle(evs){for(const e of evs){const t=e.t;
@@ -657,13 +767,14 @@ function hud(){const pad=Math.max(10,W*.02),bw=Math.min(W*.37,460),bh=Math.max(1
     const x=i?W-pad-bw:pad,r=F.hp/F.max,rt=trail[i]/F.max;ctx.fillStyle='#120a0a';ctx.fillRect(x-3,top-3,bw+6,bh+6);ctx.fillStyle='#3a1515';ctx.fillRect(x,top,bw,bh);
     ctx.fillStyle='#e03a2f';i?ctx.fillRect(x,top,bw*rt,bh):ctx.fillRect(x+bw*(1-rt),top,bw*rt,bh);
     const rg=raging(F);const g=ctx.createLinearGradient(0,top,0,top+bh);g.addColorStop(0,rg?'#ff7a6b':'#fff08a');g.addColorStop(1,rg?'#c4130a':'#f0a020');ctx.fillStyle=g;i?ctx.fillRect(x,top,bw*r,bh):ctx.fillRect(x+bw*(1-r),top,bw*r,bh);
-    ctx.font=`${Math.round(Math.max(13,bh*.85))}px Bungee,Impact,sans-serif`;ctx.textAlign=i?'right':'left';ctx.fillStyle='#fff';ctx.lineWidth=4;ctx.strokeStyle='#120a0a';const nm=c.name.toUpperCase();ctx.strokeText(nm,i?x+bw:x,top+bh+bh*1.1+4);ctx.fillText(nm,i?x+bw:x,top+bh+bh*1.1+4);
+    ctx.font=`${Math.round(Math.max(13,bh*.85))}px Bungee,Impact,sans-serif`;ctx.textAlign=i?'right':'left';ctx.fillStyle='#fff';ctx.lineWidth=4;ctx.strokeStyle='#120a0a';const nm=c.name.toUpperCase()+(mode==='online'&&i===NET.me?(i?' · YOU':''):'');const nmY=mode==='online'&&i===NET.me&&!i?'YOU · ':'';ctx.strokeText(nmY+nm,i?x+bw:x,top+bh+bh*1.1+4);ctx.fillText(nmY+nm,i?x+bw:x,top+bh+bh*1.1+4);
     for(let w=0;w<2;w++){ctx.fillStyle=w<F.wins?'#ffc83d':'#3a2626';ctx.beginPath();ctx.arc(i?x-14-w*16:x+bw+14+w*16,top+bh/2,6,0,7);ctx.fill()}
     const D=S.p[1-i];if(D.combo>=2&&(D.st==='hit'||D.st==='air')){ctx.textAlign=i?'right':'left';ctx.font=`${Math.round(bh*1.5)}px Bungee,Impact,sans-serif`;const cy=top+bh*4.2;ctx.strokeText(D.combo+' HITS',i?W-pad:pad,cy);ctx.fillStyle='#ffc83d';ctx.fillText(D.combo+' HITS',i?W-pad:pad,cy);ctx.font=`${Math.round(bh*.9)}px Bungee,Impact,sans-serif`;ctx.fillStyle='#fff';ctx.strokeText(D.cd+' DMG',i?W-pad:pad,cy+bh*1.2);ctx.fillText(D.cd+' DMG',i?W-pad:pad,cy+bh*1.2)}}
   const t=Math.ceil(S.time/60);ctx.font=`${Math.round(bh*2)}px Bungee,Impact,sans-serif`;ctx.textAlign='center';ctx.lineWidth=5;ctx.strokeStyle='#120a0a';ctx.strokeText(t,W/2,top+bh*1.6);ctx.fillStyle=t<=10?'#ff3b30':'#fff';ctx.fillText(t,W/2,top+bh*1.6);
   if(ann){ann.t++;const k=ann.t,sz=Math.min(W,H)*(ann.big?.2:ann.small?.09:.12),sc=k<8?1.6-k*.075:1;ctx.save();ctx.translate(W/2,H*.42);ctx.scale(sc,sc);ctx.globalAlpha=k>70?Math.max(0,1-(k-70)/20):1;ctx.font=`${Math.round(sz)}px Bungee,Impact,sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineWidth=sz*.12;ctx.strokeStyle='#120a0a';ctx.strokeText(ann.txt,0,0);ctx.fillStyle=ann.col;ctx.fillText(ann.txt,0,0);ctx.restore();if(k>90)ann=null}
+  if(mode==='online')netHud(top,bh);
   if(mode==='training'){ctx.font='15px "Barlow Condensed",sans-serif';ctx.textAlign='center';ctx.fillStyle='#cdb8a4';ctx.fillText('Training: health refills. Pause for the move list.',W/2,H-12)}}
-function drawTouch(){const L=btnLayout(),pressed=touchMask(),rg=raging(S.p[0])&&!S.p[0].ru;
+function drawTouch(){const L=btnLayout(),pressed=touchMask(),ME=S.p[mode==='online'?NET.me:0],rg=raging(ME)&&!ME.ru;
   if(stick&&stick.on){ctx.globalAlpha=.35;ball(stick.ax,stick.ay,62,'#2b1a1a');ctx.globalAlpha=.8;ball(stick.x,stick.y,28,'#f6ecdc');ctx.globalAlpha=1}
   else{ctx.globalAlpha=.25;ball(W*.15,H-H*.27,56,'#2b1a1a');ball(W*.15,H-H*.27,24,'#f6ecdc');ctx.globalAlpha=.6;ctx.font='13px "Barlow Condensed",sans-serif';ctx.textAlign='center';ctx.fillStyle='#fff';ctx.fillText('Touch anywhere here to move',W*.15,H-H*.27+86>H?H-8:H-H*.27+86);ctx.globalAlpha=1}
   for(const b of L.list){const r=L.r*(b.s||1),on=b.m&&(pressed&b.m)===b.m;const isSP=b.k==='SP'&&rg;ctx.globalAlpha=on?.95:.6;
@@ -673,6 +784,7 @@ function drawTouch(){const L=btnLayout(),pressed=touchMask(),rg=raging(S.p[0])&&
 /* ================= LOOP ================= */
 let acc=0,last=performance.now();const STEP=1000/60;
 function tick(){
+  if(mode==='online'&&NET.eng){onlineTick();return}
   const demo=S.demo;if(!demo&&scr!=='fight')return;
   let i0=0,i1=0;
   if(demo){i0=cpu(S,0,1);i1=cpu(S,1,1)}
@@ -691,7 +803,7 @@ if(R3){loadNote.textContent='Loading 3D fighters…';R3.resize(W,H);
     .catch(()=>{R3=null;loadNote.textContent='3D graphics could not load, so the game is using simple graphics.'})}
 newDemo();show('title');requestAnimationFrame(loop);
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&scr==='fight')pause();if(!document.hidden&&scr==='fight')wake()});
-window.__tc={get S(){return S},step,mkState,cpu};
+window.__tc={get S(){return S},step,mkState,cpu,get NET(){return NET},get scr(){return scr}};
 }
 </script>
 </body>
