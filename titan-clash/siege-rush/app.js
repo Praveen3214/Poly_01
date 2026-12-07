@@ -7,7 +7,8 @@
   Snd.init('srush-sound');
   $('#name').value = D.prof.name;
   $('#name').addEventListener('change', () => { D.prof.name = D.cleanName($('#name').value); $('#name').value = D.prof.name; D.saveProf(); N.sendMe(); });
-  $('#unitList').innerHTML = U.map(u => `<div>${u.icon} <b>${u.n}</b> (${u.cost}): ${u.desc}</div>`).join('');
+  const UICO = ['shield', 'bow', 'fist', 'ram', 'catapult', 'hawk', 'meteor', 'fence'];
+  $('#unitList').innerHTML = U.map((u, k) => `<div>${Look.icon(UICO[k])} <b>${u.n}</b> (${u.cost}): ${u.desc}</div>`).join('');
 
   const SCREENS = ['title', 'how', 'level', 'online', 'pause', 'over'];
   let scr = 'title';
@@ -31,7 +32,7 @@
     win() { [60, 64, 67, 72, 76, 79].forEach((m, i) => Snd.tone(mf(m), i * 0.09, 0.5, 'triangle', 0.18)); },
     lose() { [67, 63, 60, 55].forEach((m, i) => Snd.tone(mf(m), i * 0.16, 0.5, 'sawtooth', 0.06)); }
   };
-  function setSound(on) { Snd.set(on); $('#sound').textContent = 'Sound: ' + (on ? 'on' : 'off'); }
+  function setSound(on) { Snd.set(on); $('#sound').innerHTML = Look.icon(on ? 'sound' : 'mute') + 'Sound: ' + (on ? 'on' : 'off'); }
   setSound(Snd.on);
   let bannerT = 0;
   function banner(t, ms = 1800, color) { const b = $('#banner'); b.textContent = t; b.style.color = color || ''; b.classList.add('on'); clearTimeout(bannerT); bannerT = setTimeout(() => b.classList.remove('on'), ms); }
@@ -57,7 +58,7 @@
 
   /* ---------- cards and orders ---------- */
   const cards = $('#cards');
-  U.forEach((u, k) => { const b = document.createElement('button'); b.className = 'card-u'; b.dataset.k = k; b.innerHTML = `<em>${u.cost}</em><b>${u.icon}</b>${u.n}`; b.setAttribute('aria-label', `${u.n}, costs ${u.cost}`); cards.appendChild(b); });
+  U.forEach((u, k) => { const b = document.createElement('button'); b.className = 'card-u'; b.dataset.k = k; b.innerHTML = `<em>${u.cost}</em><b>${Look.icon(UICO[k])}</b>${u.n}`; b.setAttribute('aria-label', `${u.n}, costs ${u.cost}`); cards.appendChild(b); });
   $('#ticks').innerHTML = '<i></i>'.repeat(10);
   let tipT = 0; function tip(t) { $('#tip').textContent = t; clearTimeout(tipT); tipT = setTimeout(() => { $('#tip').textContent = G.sel >= 0 ? (U[G.sel].spell ? 'Tap anywhere to drop the fire rain' : 'Tap the glowing part of the field') : 'Pick a card, then tap the field on your side'; }, 1800); }
   function select(k) { G.sel = G.sel === k ? -1 : k; for (const b of cards.children) b.classList.toggle('sel', +b.dataset.k === G.sel); tip(G.sel < 0 ? 'Pick a card, then tap the field on your side' : U[G.sel].spell ? 'Tap anywhere to drop the fire rain' : 'Tap the glowing part of the field'); }
@@ -106,7 +107,7 @@
     $('#ovHead').style.color = draw ? 'var(--dim)' : won ? 'var(--gold)' : '#fca5a5';
     const who = won ? 'You' : them();
     $('#ovWhy').textContent = draw ? 'Both sides held on to the end.' : { keep: `${who} stormed the keep.`, towers: `${who} knocked down more towers.`, sudden: `${who} took the first tower in overtime.`, health: `${who} kept their towers in better shape.` }[S.why] || '';
-    const c = ['#93c5fd', '#fca5a5']; $('#ovScore').innerHTML = `<span style="color:${c[G.me]}">${S.taken[G.me]}</span> 🏰 <span style="color:${c[1 - G.me]}">${S.taken[1 - G.me]}</span>`;
+    const c = ['#93c5fd', '#fca5a5']; $('#ovScore').innerHTML = `<span style="color:${c[G.me]}">${S.taken[G.me]}</span> ${Look.icon('castle')} <span style="color:${c[1 - G.me]}">${S.taken[1 - G.me]}</span>`;
     let line = '';
     if (G.mode === 'cpu') { const r = rec.solo('lv' + G.lv, draw ? null : won); line = `Against the ${['relaxed', 'normal', 'sharp'][G.lv]} computer: ${r.w} won, ${r.l} lost.`; }
     else if (N.them && N.them.id) { const r = rec.friend(N.them.id, N.them.name, draw ? null : won); line = `Your battles against ${N.them.name}: ${r.w} won, ${r.l} lost.`; }
@@ -154,7 +155,7 @@
     const dt = Math.min(0.1, (now - lastR) / 1000); lastR = now;
     const S = G.mode ? G.S : G.demo; if (!S) return;
     if (G.mode) V.showZone(S, G.me, G.sel); else V.showZone(S, 0, -1);
-    V.draw(S, now, dt, G.me);
+    V.attract = !G.mode || scr === 'over'; V.draw(S, now, dt, G.me);
     if (!G.mode) return;
     const en = S.en[G.me]; $('#efill').style.width = (en / SR.EMAX * 100) + '%'; $('#etxt').textContent = Math.floor(en / 1000) + (S.t > SR.DOUBLE_AT ? '  ×2' : '');
     const key = Math.floor(en / 1000) + ':' + G.sel; if (key !== cardKey) { cardKey = key; for (const b of cards.children) b.classList.toggle('poor', en < U[+b.dataset.k].cost * 1000); }
@@ -168,3 +169,4 @@
   window.addEventListener('resize', () => V.resize());
   const code = N.fromLink(); if (code) { show('online'); N.join(code, false); } else show('title');
 })();
+Look.icons();

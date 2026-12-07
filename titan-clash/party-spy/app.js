@@ -63,14 +63,15 @@
     lose() { const c = audio(); if (c) { const t = c.currentTime; [67, 63, 60, 55].forEach((m, i) => tone(mf(m), t + i * 0.16, 0.5, 'sawtooth', 0.06)); } }
   };
   const vib = p => { try { navigator.vibrate && navigator.vibrate(p); } catch (e) {} };
-  function setSound(on) { A.on = on; ls.set('pspy-sound', on); if (A.bus) A.bus.gain.value = on ? 0.9 : 0; $('#sound').textContent = 'Sound: ' + (on ? 'on' : 'off'); }
+  function setSound(on) { A.on = on; ls.set('pspy-sound', on); if (A.bus) A.bus.gain.value = on ? 0.9 : 0; $('#sound').innerHTML = Look.icon(on ? 'sound' : 'mute') + 'Sound: ' + (on ? 'on' : 'off'); }
   setSound(A.on);
 
   /* ---------- screens ---------- */
   const SCREENS = ['title', 'how', 'level', 'online', 'brief', 'pause', 'result'];
   let scr = 'title';
   function show(id) { scr = id; for (const s of SCREENS) $('#' + s).hidden = s !== id; $('#hud').hidden = !(id === null || id === 'pause'); }
-  function toast(t, cls) { const el = document.createElement('div'); el.className = 'toast' + (cls ? ' ' + cls : ''); el.textContent = t; $('#toasts').prepend(el); while ($('#toasts').children.length > 3) $('#toasts').lastChild.remove(); setTimeout(() => el.remove(), 4200); }
+  const MICO = { gift: 'gift', mic: 'mic', cake: 'cake', list: 'book', dj: 'phones', host: 'key' };
+  function toast(t, cls, ico) { const el = document.createElement('div'); el.className = 'toast' + (cls ? ' ' + cls : ''); el.textContent = t; if (ico) el.insertAdjacentHTML('afterbegin', Look.icon(ico) + ' '); $('#toasts').prepend(el); while ($('#toasts').children.length > 3) $('#toasts').lastChild.remove(); setTimeout(() => el.remove(), 4200); }
   const fmt = s => { s = Math.max(0, Math.ceil(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
 
   /* ---------- game state ---------- */
@@ -179,18 +180,18 @@
 
   function jobsHud() {
     const el = $('#jobs'); el.innerHTML = '';
-    if (G.role === 'spy') { for (const m of PS.MISSIONS) { const i = document.createElement('i'); i.textContent = m.icon; i.title = m.n; i.className = G.done[m.k] ? 'ok' : (G.prog[m.k] > 0 ? 'now' : ''); el.appendChild(i); } const s = document.createElement('span'); s.textContent = ` ${Object.keys(G.done).length}/${PS.NEED}`; el.appendChild(s); }
-    else { const s = document.createElement('span'); s.textContent = `Jobs done: ${G.nAlerts}/${PS.NEED} `; el.appendChild(s); for (const m of PS.MISSIONS) if (G.alerted[m.k]) { const i = document.createElement('i'); i.className = 'ok'; i.textContent = m.icon; el.appendChild(i); } }
+    if (G.role === 'spy') { for (const m of PS.MISSIONS) { const i = document.createElement('i'); i.innerHTML = Look.icon(MICO[m.k]); i.title = m.n; i.className = G.done[m.k] ? 'ok' : (G.prog[m.k] > 0 ? 'now' : ''); el.appendChild(i); } const s = document.createElement('span'); s.textContent = ` ${Object.keys(G.done).length}/${PS.NEED}`; el.appendChild(s); }
+    else { const s = document.createElement('span'); s.textContent = `Jobs done: ${G.nAlerts}/${PS.NEED} `; el.appendChild(s); for (const m of PS.MISSIONS) if (G.alerted[m.k]) { const i = document.createElement('i'); i.className = 'ok'; i.innerHTML = Look.icon(MICO[m.k]); el.appendChild(i); } }
     jobsHud.key = JSON.stringify([G.done, Object.keys(G.prog).filter(k => G.prog[k] > 0), G.nAlerts]);
   }
 
   /* ---------- what happens in the party ---------- */
   function onAlert(o) { // the watcher hears about a finished job
     if (G.alerted[o.k]) return; G.alerted[o.k] = true; G.nAlerts = Math.max(G.nAlerts, o.n | 0);
-    const m = PS.MISSIONS.find(m => m.k === o.k); toast(`${m.icon} Something happened at ${m.where}!`, 'red'); V.alert(o.x, o.z); SFX.alert(); jobsHud();
+    const m = PS.MISSIONS.find(m => m.k === o.k); toast(`Something happened at ${m.where}!`, 'red', MICO[m.k]); V.alert(o.x, o.z); SFX.alert(); jobsHud();
   }
-  function onJob(k, n) { const m = PS.MISSIONS.find(m => m.k === k); G.done[k] = true; toast(`${m.icon} Done: ${m.n} (${n}/${PS.NEED})`, 'teal'); SFX.job(); jobsHud(); }
-  function onEvent(n) { toast('🎉 ' + n); SFX.event(); }
+  function onJob(k, n) { const m = PS.MISSIONS.find(m => m.k === k); G.done[k] = true; toast(`Done: ${m.n} (${n}/${PS.NEED})`, 'teal', MICO[m.k]); SFX.job(); jobsHud(); }
+  function onEvent(n) { toast(n, '', 'party'); SFX.event(); }
   function hostOut() {
     const W = G.W;
     for (const o of W.out) {
@@ -414,14 +415,14 @@
       if (G.role === 'spy' && G.playing && G.mine >= 0 && now - G.userCam > 3500) { const f = G.frame[G.mine]; V.cam.tx += (f.x - V.cam.tx) * 0.02; V.cam.tz += (f.z - V.cam.tz) * 0.02; }
       const left = PS.TIME - G.t; $('#tm').textContent = fmt(left); $('#tm').classList.toggle('low', left < 30);
       const key = JSON.stringify([G.done, Object.keys(G.prog || {}).filter(k => G.prog[k] > 0), G.nAlerts]); if (key !== jobsHud.key) jobsHud();
-      V.draw(G.frame, now, dt, opts);
+      V.attract = false; V.draw(G.frame, now, dt, opts);
     } else {
       // the title screen shows a party in the background
       for (let k = 0; k < 2; k++) { demoPrev.forEach((p, i) => { const a = demoW.agents[i]; p.x = a.x; p.z = a.z; p.yaw = a.yaw; }); PS.step(demoW); demoW.out.length = 0; }
       if (demoW.over || demoW.t > PS.TIME - 5) demo();
       demoW.agents.forEach((a, i) => { const f = G.frame[i]; f.x = a.x; f.z = a.z; f.yaw = a.yaw; f.anim = a.anim; });
       V.cam.tx = Math.sin(now / 9000) * 6; V.cam.tz = 1 + Math.cos(now / 11000) * 2;
-      V.draw(G.frame, now, dt, { mine: -1 });
+      V.attract = true; V.draw(G.frame, now, dt, { mine: -1 });
     }
   }
   requestAnimationFrame(frame);
@@ -438,3 +439,4 @@
   try { const r = window.TCNet && window.TCNet.cleanCode(new URLSearchParams(location.search).get('room')); if (r && r.length === 6 && !inClaude) { $('#codeIn').value = r; onlineScreen(); joinOnline(r, false); } } catch (e) {}
   show('title');
 })();
+Look.icons();

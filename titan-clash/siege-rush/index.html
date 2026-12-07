@@ -58,6 +58,9 @@ ol.how{text-align:left;max-width:600px;margin:10px auto;padding-left:22px;font-w
 #cards{display:grid;grid-template-columns:repeat(8,1fr);gap:5px;max-width:720px;margin:0 auto;pointer-events:auto}
 .card-u{position:relative;border:2px solid #ffffff33;border-radius:10px;background:linear-gradient(#4a3a24,#2d2316);color:#fff;padding:3px 2px 4px;text-align:center;cursor:pointer;touch-action:none;font:800 11px/1.1 Nunito,sans-serif;min-height:58px}
 .card-u b{display:block;font-size:25px;line-height:1.2}
+.card-u b .ico{width:1.3em;height:1.3em;vertical-align:-.2em}
+.units .ico{width:1.5em;height:1.5em;vertical-align:-.45em}
+#energy .ico{width:20px;height:20px;position:absolute;left:4px;top:-1px}
 .card-u em{position:absolute;top:-7px;left:-5px;font-style:normal;background:#7e22ce;border:2px solid #fff;border-radius:50%;width:22px;height:22px;font:900 12px/18px Nunito,sans-serif}
 .card-u.sel{border-color:var(--gold);box-shadow:0 0 0 2px var(--gold),0 0 16px var(--gold);transform:translateY(-4px)}
 .card-u.poor{filter:grayscale(.85) brightness(.7)}
@@ -67,14 +70,15 @@ ol.how{text-align:left;max-width:600px;margin:10px auto;padding-left:22px;font-w
 @media (max-height:480px){.tag{margin:6px auto 10px;font-size:16px}.logo{font-size:48px}.card{padding:14px}h2{font-size:22px}.card-u{min-height:48px}.card-u b{font-size:20px}}
 @media (max-width:520px){.card-u{font-size:9.5px}.card-u b{font-size:21px}}
 </style>
+<link rel="stylesheet" href="../common/ui.css">
 </head>
 <body>
 <canvas id="gl"></canvas>
 
 <div id="hud" hidden>
   <div id="top">
-    <button class="b alt" id="menuBtn" aria-label="Pause and menu">☰</button>
-    <div class="pill" id="score"><span class="me" id="nMe"></span> <span class="me" id="tMe">0</span> 🏰 <span class="them" id="tThem">0</span> <span class="them" id="nThem"></span></div>
+    <button class="b alt ic" id="menuBtn" aria-label="Pause and menu"><i data-ico="menu"></i></button>
+    <div class="pill" id="score"><span class="me" id="nMe"></span> <span class="me" id="tMe">0</span> <i data-ico="castle"></i> <span class="them" id="tThem">0</span> <span class="them" id="nThem"></span></div>
     <div class="pill" id="tm">3:00</div>
   </div>
   <div id="net"></div>
@@ -82,22 +86,22 @@ ol.how{text-align:left;max-width:600px;margin:10px auto;padding-left:22px;font-w
   <div id="wait" hidden>Waiting for your friend…</div>
   <div id="bottom">
     <div id="tip">Pick a card, then tap the field on your side</div>
-    <div id="energy"><div id="efill"></div><div id="ticks"></div><span id="etxt">5</span></div>
+    <div id="energy"><div id="efill"></div><div id="ticks"></div><i data-ico="drop"></i><span id="etxt">5</span></div>
     <div id="cards"></div>
   </div>
 </div>
 
-<section class="scr" id="title">
+<section class="scr see" id="title">
   <div class="box">
     <h1 class="logo">Siege Rush</h1>
     <p class="tag">Two keeps, two roads, three minutes. Send troops down the lanes, knock down your friend's towers, and storm their keep.</p>
     <div class="menu">
-      <button class="b" id="goOnline">Play with a friend<small>Two phones, online</small></button>
-      <button class="b blue" id="goCpu">Practise<small>Against the computer</small></button>
-      <button class="b alt" id="goHow">How to play</button>
+      <button class="b" id="goOnline"><i data-ico="duo"></i>Play with a friend<small>Two phones, online</small></button>
+      <button class="b blue" id="goCpu"><i data-ico="bot"></i>Practise<small>Against the computer</small></button>
+      <button class="b alt" id="goHow"><i data-ico="help"></i>How to play</button>
     </div>
     <label class="nm">Your name <input id="name" maxlength="14" autocomplete="nickname" placeholder="Your name"></label>
-    <p class="dim" style="font-size:14px;margin-top:14px"><a href="../" style="color:var(--dim)">← Back to Titan Clash</a></p>
+    <br><a class="lk-hub" href="../games/"><i data-ico="flag"></i>More two-phone games</a>
   </div>
 </section>
 
@@ -171,6 +175,7 @@ ol.how{text-align:left;max-width:600px;margin:10px auto;padding-left:22px;font-w
 <script src="../net.js"></script>
 <script src="../common/duel.js"></script>
 <script src="sim.js"></script>
+<script src="../common/look.js"></script>
 <script src="view.js"></script>
 <script src="app.js"></script>
 </body>

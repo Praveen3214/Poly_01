@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0d0a1f">
+<title>Two-Phone Games</title>
+<meta name="description" content="Four original games for two phones: a fighting game, a hidden-spy party, a bomb maze and a castle battle.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Luckiest+Guy&family=Bungee&family=Fredoka:wght@700&family=Cinzel+Decorative:wght@900&family=Nunito:wght@700;800;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a friendly games night, one page to pick from
+   COLOUR and TYPE: night #0d0a1f with soft colour glows; each game keeps its own logo face; Nunito for text */
+:root{color-scheme:dark;--ink:#0d0a1f;--dim:#c3bddf;--panel:#1b1638}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;background:var(--ink)}
+body{font:700 17px/1.45 Nunito,system-ui,sans-serif;color:#f6f3ff;overflow-x:hidden}
+.glow{position:fixed;inset:-20%;z-index:-1;pointer-events:none;filter:blur(80px);opacity:.38}
+.glow i{position:absolute;width:42vmax;height:42vmax;border-radius:50%;animation:drift 22s ease-in-out infinite alternate}
+.glow i:nth-child(1){background:#7b2cbf;left:5%;top:0}
+.glow i:nth-child(2){background:#ff5d8f;right:0;top:20%;animation-duration:27s}
+.glow i:nth-child(3){background:#22d3ee;left:25%;bottom:-5%;animation-duration:31s;opacity:.6}
+@keyframes drift{to{transform:translate(8vmax,-6vmax) scale(1.15)}}
+main{max-width:940px;margin:0 auto;padding:max(28px,env(safe-area-inset-top)) 18px max(40px,env(safe-area-inset-bottom))}
+header{text-align:center;margin-bottom:26px}
+h1{font:400 clamp(44px,9vw,92px)/.95 "Luckiest Guy",Impact,sans-serif;margin:0;letter-spacing:2px;color:#ffd166;text-shadow:0 5px 0 #b3245a,0 14px 34px #000a;animation:lk-drop .8s cubic-bezier(.2,1.5,.4,1) both}
+h1 span{color:#7ee7ff;text-shadow:0 5px 0 #2b5ea8,0 14px 34px #000a}
+.sub{color:var(--dim);max-width:600px;margin:12px auto 0;font-size:18px}
+.steps{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin:16px 0 0;padding:0;list-style:none}
+.steps li{background:#ffffff10;border:1px solid #ffffff1f;border-radius:999px;padding:6px 14px;font-size:15px;display:flex;align-items:center;gap:7px}
+.steps b{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#ffd166;color:#1b1530;font-size:13px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:20px}
+.game{position:relative;display:flex;flex-direction:column;border-radius:22px;overflow:hidden;background:var(--panel);border:2px solid #ffffff1c;box-shadow:0 18px 44px #0009;color:inherit;text-decoration:none;transition:transform .25s cubic-bezier(.3,1.5,.5,1),box-shadow .25s,border-color .25s;animation:lk-rise .6s cubic-bezier(.2,.9,.3,1.2) both}
+.game:nth-child(2){animation-delay:.08s}.game:nth-child(3){animation-delay:.16s}.game:nth-child(4){animation-delay:.24s}
+.game:hover,.game:focus-visible{transform:translateY(-6px) rotate(-.4deg);border-color:var(--c);box-shadow:0 26px 60px #000b,0 0 0 3px color-mix(in srgb,var(--c) 40%,transparent)}
+.game:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.shot{position:relative;aspect-ratio:16/9;overflow:hidden;background:#000}
+.shot img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .5s ease}
+.game:hover .shot img{transform:scale(1.06)}
+.shot::after{content:"";position:absolute;inset:0;background:linear-gradient(to top,var(--panel) 2%,transparent 45%)}
+.name{position:absolute;left:16px;bottom:8px;z-index:1;margin:0;font-size:clamp(30px,4vw,40px);line-height:1;color:var(--c);text-shadow:0 3px 0 #000,0 0 20px #000}
+.body{padding:10px 16px 16px;display:flex;flex-direction:column;gap:10px;flex:1}
+.body p{margin:0;color:var(--dim)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips span{display:inline-flex;align-items:center;gap:5px;background:#ffffff10;border-radius:999px;padding:3px 10px 3px 6px;font-size:14px}
+.chips .ico{width:20px;height:20px}
+.play{margin-top:auto;align-self:flex-start;font:400 20px/1 "Luckiest Guy",Impact,sans-serif;letter-spacing:.5px;background:var(--c);color:#1b1530;border-radius:14px;padding:12px 22px 9px;box-shadow:0 5px 0 color-mix(in srgb,var(--c) 55%,#000)}
+.g-tc{--c:#ffb020}.g-tc .name{font-family:Bungee,Impact,sans-serif}
+.g-ps{--c:#ff5d8f}.g-ps .name{font-family:Fredoka,system-ui,sans-serif;font-weight:700}
+.g-bm{--c:#ffb703}.g-bm .name{font-family:"Luckiest Guy",Impact,sans-serif;font-weight:400}
+.g-sr{--c:#f4c542}.g-sr .name{font-family:"Cinzel Decorative",Georgia,serif;font-weight:900}
+footer{text-align:center;color:#8f88b3;font-size:14px;margin-top:30px}
+@keyframes lk-drop{from{opacity:0;transform:translateY(-40px) scale(1.15)}}
+@keyframes lk-rise{from{opacity:0;transform:translateY(26px)}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+<link rel="stylesheet" href="../common/ui.css">
+</head>
+<body>
+<div class="glow" aria-hidden="true"><i></i><i></i><i></i></div>
+<main>
+  <header>
+    <h1>Two-Phone <span>Games</span></h1>
+    <p class="sub">Original games made for two people, each on their own phone. No app and no sign-up.</p>
+    <ol class="steps">
+      <li><b>1</b>Pick a game</li>
+      <li><b>2</b>Make a room</li>
+      <li><b>3</b>Send your friend the code</li>
+    </ol>
+  </header>
+  <div class="grid">
+    <a class="game g-tc" href="../">
+      <div class="shot"><img src="img/titan-clash.jpg" alt="Two fighters facing off on a rooftop at night" width="800" height="450"><h2 class="name">Titan Clash</h2></div>
+      <div class="body">
+        <p>A 3D fighting game with combos, specials and an arcade ladder. Fight a friend online or on one screen.</p>
+        <div class="chips"><span><i data-ico="duo"></i>2 players</span><span><i data-ico="bot"></i>Arcade vs computer</span><span><i data-ico="fist"></i>Fighting</span></div>
+        <span class="play">Play</span>
+      </div>
+    </a>
+    <a class="game g-ps" href="../party-spy/">
+      <div class="shot"><img src="img/party-spy.jpg" alt="A party hall full of guests with a dance floor" width="800" height="450"><h2 class="name">Party Spy</h2></div>
+      <div class="body">
+        <p>One guest at the party is a spy doing secret jobs. One of you plays the spy, the other watches the crowd and gets one guess.</p>
+        <div class="chips"><span><i data-ico="duo"></i>2 phones</span><span><i data-ico="mask"></i>Hidden role</span><span><i data-ico="cup"></i>3 min rounds</span></div>
+        <span class="play">Play</span>
+      </div>
+    </a>
+    <a class="game g-bm" href="../blast-maze/">
+      <div class="shot"><img src="img/blast-maze.jpg" alt="A garden maze of crates and stone lanterns" width="800" height="450"><h2 class="name">Blast Maze</h2></div>
+      <div class="body">
+        <p>Two firework bots in a garden maze. Drop charges, grab power-ups and trap your friend before the walls close in.</p>
+        <div class="chips"><span><i data-ico="duo"></i>2 phones</span><span><i data-ico="bomb"></i>Arcade</span><span><i data-ico="cup"></i>First to 3 rounds</span></div>
+        <span class="play">Play</span>
+      </div>
+    </a>
+    <a class="game g-sr" href="../siege-rush/">
+      <div class="shot"><img src="img/siege-rush.jpg" alt="Two castles with towers either side of a grassy field" width="800" height="450"><h2 class="name">Siege Rush</h2></div>
+      <div class="body">
+        <p>Two keeps, two roads, three minutes. Play troop cards, knock down your friend's towers and storm their keep.</p>
+        <div class="chips"><span><i data-ico="duo"></i>2 phones</span><span><i data-ico="castle"></i>Strategy</span><span><i data-ico="cup"></i>3 min battles</span></div>
+        <span class="play">Play</span>
+      </div>
+    </a>
+  </div>
+  <footer>Every game also has a practice mode against the computer.</footer>
+</main>
+<script src="../common/look.js"></script>
+<script>Look.icons();</script>
+</body>
+</html>

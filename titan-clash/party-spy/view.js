@@ -1,12 +1,13 @@
 /* Party Spy: the 3D party, drawn with three.js. Knows nothing about the rules; it draws what it is given. */
 (function () {
   'use strict';
-  const { THREE } = window.T3, PS = window.PS;
+  const { THREE } = window.T3, PS = window.PS, LK = window.Look;
+  const MICO = { gift: 'gift', mic: 'mic', cake: 'cake', list: 'book', dj: 'phones', host: 'key' };
   const V3 = THREE.Vector3;
 
   /* ---------- small helpers ---------- */
   const mats = new Map();
-  function mat(hex, o) { const k = hex + (o ? JSON.stringify(o) : ''); let m = mats.get(k); if (!m) { m = new THREE.MeshLambertMaterial({ color: hex, ...(o || {}) }); mats.set(k, m); } return m; }
+  function mat(hex, o) { const k = hex + (o ? JSON.stringify(o) : ''); let m = mats.get(k); if (!m) { m = LK.Toon({ color: hex, ...(o || {}) }); mats.set(k, m); } return m; }
   const G = {
     box: new THREE.BoxGeometry(1, 1, 1), cyl: new THREE.CylinderGeometry(0.5, 0.5, 1, 14), sph: new THREE.SphereGeometry(0.5, 14, 10),
     limb: new THREE.CylinderGeometry(0.055, 0.045, 1, 8).translate(0, -0.5, 0), arm: new THREE.CylinderGeometry(0.05, 0.04, 1, 8).translate(0, -0.5, 0),
@@ -20,10 +21,6 @@
   function textSprite(txt, bg, fg = '#fff', size = 0.42) {
     const t = canvasTex(128, 128, (g) => { g.fillStyle = bg; g.beginPath(); g.arc(64, 64, 58, 0, 7); g.fill(); g.lineWidth = 6; g.strokeStyle = 'rgba(255,255,255,.9)'; g.stroke(); g.fillStyle = fg; g.font = 'bold 72px system-ui,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(txt, 64, 70); });
     const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, transparent: true })); s.scale.set(size, size, 1); s.renderOrder = 10; return s;
-  }
-  function emojiSprite(e, size = 0.9, ring) {
-    const t = canvasTex(128, 128, (g) => { if (ring) { g.fillStyle = ring; g.beginPath(); g.arc(64, 64, 60, 0, 7); g.fill(); } g.font = '78px system-ui,"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(e, 64, 70); });
-    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false })); s.scale.set(size, size, 1); return s;
   }
 
   /* ---------- guest looks (the same on both phones: made from the round's seed) ---------- */
@@ -78,7 +75,8 @@
     mesh(G.sph, skin, 0, 0.06, 0.12, 0.035, 0.04, 0.04, P.head);
     body.scale.setScalar(L.h);
     const blob = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.8), new THREE.MeshBasicMaterial({ map: blobTex, transparent: true, depthWrite: false }));
-    blob.rotation.x = -Math.PI / 2; blob.position.y = 0.012; root.add(blob);
+    blob.rotation.x = -Math.PI / 2; blob.position.y = 0.012; blob.material.opacity = LK.gfx() === 'low' ? 1 : 0.55; root.add(blob);
+    LK.finish(root, { w: 0.0026 });
     return P;
   }
   // procedural poses: everyone gets a phase so they don't move in step
@@ -105,12 +103,14 @@
   }
 
   /* ---------- the venue ---------- */
-  function buildVenue(scene) {
+  function buildVenue(world) {
+    const scene = new THREE.Group(); world.add(scene);
     const HX = PS.HX, HZ = PS.HZ, V = { lights: [], tiles: null, spin: [] };
     // floor: warm wood boards
     const floorTex = canvasTex(512, 512, (g, w) => { for (let i = 0; i < 16; i++) { const l = 52 + ((i * 37) % 9) * 2; g.fillStyle = `hsl(28,38%,${l - 14}%)`; g.fillRect(0, i * 32, w, 32); g.fillStyle = 'rgba(0,0,0,.18)'; g.fillRect(0, i * 32, w, 2); for (let k = 0; k < 3; k++) { g.fillRect(((i * 131 + k * 197) % 512), i * 32, 2, 32); } } });
     floorTex.wrapS = floorTex.wrapT = THREE.RepeatWrapping; floorTex.repeat.set(6, 4);
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(HX * 2, HZ * 2), new THREE.MeshLambertMaterial({ map: floorTex })); floor.rotation.x = -Math.PI / 2; scene.add(floor);
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(HX * 2, HZ * 2), LK.Toon({ map: floorTex })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
+    const out = new THREE.Mesh(new THREE.PlaneGeometry(140, 140), LK.Toon({ color: 0x2a1838 })); out.rotation.x = -Math.PI / 2; out.position.y = -0.03; out.receiveShadow = true; scene.add(out);
     // carpet runner from the entrance
     const run = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 4.5), mat(0x8e1b2c)); run.rotation.x = -Math.PI / 2; run.position.set(0, 0.006, 7.8); scene.add(run);
     // walls (back and sides), low so the camera can see in
@@ -140,7 +140,7 @@
     const bn = new THREE.Mesh(new THREE.PlaneGeometry(8, 1.25), new THREE.MeshBasicMaterial({ map: banner })); bn.position.set(0, 2.6, -HZ + 0.12); scene.add(bn);
     // DJ booth
     mesh(G.box, mat(0x111827), 8, 0.55, -9.1, 2.8, 1.1, 1.8, scene); mesh(G.box, mat(0x0ea5e9, { emissive: 0x0ea5e9, emissiveIntensity: 0.6 }), 8, 0.6, -8.19, 2.7, 0.08, 0.02, scene);
-    for (const x of [7.4, 8.6]) { const d = mesh(G.cyl, mat(0x444444), x, 1.12, -8.9, 0.5, 0.04, 0.5, scene); V.spin.push(d); }
+    for (const x of [7.4, 8.6]) { const d = mesh(G.cyl, mat(0x444444), x, 1.12, -8.9, 0.5, 0.04, 0.5, scene); d.userData.keep = true; V.spin.push(d); }
     for (const x of [6.5, 9.5]) { mesh(G.box, mat(0x0b0b0b), x, 0.9, -9.6, 0.6, 1.8, 0.5, scene); mesh(G.cyl, mat(0x333333), x, 1.1, -9.34, 0.35, 0.02, 0.35, scene).rotation.x = Math.PI / 2; }
     // photo corner: a flower arch
     for (let k = 0; k <= 12; k++) { const a = k / 12 * Math.PI, x = -10 + Math.cos(a) * 1.6, y = Math.sin(a) * 2.2; mesh(G.sph, mat([0xff70a6, 0xffd670, 0xffffff, 0xe9ff70][k % 4]), x, y + 0.1, -9.4, 0.45, 0.45, 0.45, scene); }
@@ -165,22 +165,23 @@
     for (const x of [-1.9, 1.9]) mesh(G.cyl, mat(0xffd166), x, 1.4, 9.6, 0.18, 2.8, 0.18, scene);
     mesh(G.box, mat(0xffd166), 0, 2.85, 9.6, 4, 0.2, 0.2, scene);
     // fairy lights strung across the room
-    const glowM = new THREE.SpriteMaterial({ map: glowTex, color: 0xffe9a8, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
-    for (let s = 0; s < 6; s++) { const z = -8 + s * 3.2; for (let k = 0; k <= 30; k++) { const x = -HX + k * HX * 2 / 30, y = 4.6 - Math.sin(k / 30 * Math.PI) * 0.0 - Math.abs(Math.sin(k / 30 * Math.PI * 3)) * 0.5; const sp = new THREE.Sprite(glowM); sp.position.set(x, y, z); sp.scale.setScalar(0.35); scene.add(sp); } }
+    const bulbs = []; for (let s = 0; s < 6; s++) { const z = -8 + s * 3.2; for (let k = 0; k <= 30; k++) { const x = -HX + k * HX * 2 / 30, y = 4.6 - Math.abs(Math.sin(k / 30 * Math.PI * 3)) * 0.5; bulbs.push([x, y, z]); } }
+    V.bulbs = LK.points(bulbs, { map: glowTex, color: 0xffe2a0, size: 0.5 }); scene.add(V.bulbs);
     // coloured party lights over the dance floor
     for (let k = 0; k < 4; k++) { const L = new THREE.PointLight([0xff006e, 0x3a86ff, 0xffbe0b, 0x8338ec][k], 6, 7, 1.6); L.position.set(PS.DANCE.x + (k % 2 ? 2 : -2), 3.2, PS.DANCE.z + (k < 2 ? 2 : -2)); scene.add(L); V.lights.push(L); }
+    LK.finish(scene, { w: 0.0018 });
     return V;
   }
 
   /* ---------- the view ---------- */
   function create(canvas) {
-    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-    renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1)); renderer.outputColorSpace = THREE.SRGBColorSpace;
-    const scene = new THREE.Scene(); scene.background = new THREE.Color(0x1a1026); scene.fog = new THREE.Fog(0x1a1026, 40, 70);
-    scene.add(new THREE.HemisphereLight(0xfff4e0, 0x403040, 1.5)); const sun = new THREE.DirectionalLight(0xffffff, 1.4); sun.position.set(-6, 14, 8); scene.add(sun);
-    const camera = new THREE.PerspectiveCamera(40, 1, 0.5, 120);
+    const renderer = LK.renderer(canvas, { exposure: 1.05 });
+    const scene = new THREE.Scene(); LK.sky(scene, [['#140a24'], ['#2b1240', 0.6], ['#5a2350']], { fog: 0x24112f, near: 40, far: 75 });
+    LK.lights(scene, { sky: 0xffeedd, ground: 0x4a3050, hemi: 1.3, sun: 0xffe4c4, power: 2.0, pos: [-7, 16, 9], box: 17, shadow: 0.5 });
+    const camera = new THREE.PerspectiveCamera(40, 1, 0.5, 140);
     const venue = buildVenue(scene);
-    const V = { renderer, scene, camera, venue, people: [], cam: { x: 0, z: 1, h: 17, tx: 0, tz: 1, th: 17 }, hMin: 7, hMax: 26, marks: new Map(), fx: [] };
+    const V = { renderer, scene, camera, venue, people: [], cam: { x: 0, z: 1, h: 17, tx: 0, tz: 1, th: 17 }, hMin: 7, hMax: 26, marks: new Map(), fx: [], attract: true, rig: LK.rig(camera), perf: LK.watch(renderer, scene) };
+    const camGP = new V3(), camGL = new V3(), camOP = new V3(), camOL = new V3();
 
     // floor markers: missions, the spy's ring, the gaze, alerts, the tap target
     const ringGeo = new THREE.RingGeometry(0.34, 0.42, 32); ringGeo.rotateX(-Math.PI / 2);
@@ -189,7 +190,7 @@
     const gazeTex = canvasTex(256, 256, (g, w) => { const r = g.createRadialGradient(128, 128, 60, 128, 128, 127); r.addColorStop(0, 'rgba(255,60,60,0)'); r.addColorStop(0.82, 'rgba(255,60,60,.10)'); r.addColorStop(0.95, 'rgba(255,60,60,.55)'); r.addColorStop(1, 'rgba(255,60,60,0)'); g.fillStyle = r; g.fillRect(0, 0, w, w); });
     V.gaze = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.MeshBasicMaterial({ map: gazeTex, transparent: true, depthWrite: false })); V.gaze.rotation.x = -Math.PI / 2; V.gaze.position.y = 0.02; V.gaze.visible = false; scene.add(V.gaze);
     V.missionIcons = PS.MISSIONS.map(m => {
-      const s = emojiSprite(m.icon, 0.85, 'rgba(20,10,30,.55)'); s.visible = false; scene.add(s);
+      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: LK.iconTex(MICO[m.k], { bg: '#2b1240', rim: '#ffd166' }), transparent: true, depthWrite: false })); s.scale.set(0.95, 0.95, 1); s.visible = false; scene.add(s);
       const p = m.k === 'host' ? null : PS.SPOTS[m.act].reduce((a, q) => ({ x: a.x + q.x / PS.SPOTS[m.act].length, z: a.z + q.z / PS.SPOTS[m.act].length }), { x: 0, z: 0 });
       if (p) { const o = PS.OBST.find(o => o.k === { gifts: 'gifts', stage: 'stage', cake: 'cake', sign: 'desk', dj: 'dj' }[m.act]); const c = o.r ? { x: (o.r[0] + o.r[1]) / 2, z: (o.r[2] + o.r[3]) / 2 } : { x: o.c[0], z: o.c[1] }; s.position.set(c.x, 2.9, c.z); }
       return { m, s };
@@ -197,12 +198,14 @@
     V.progress = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const t = new THREE.CanvasTexture(c); const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, transparent: true })); s.scale.set(0.8, 0.8, 1); s.renderOrder = 11; s.visible = false; scene.add(s); return { c, t, s, v: -1 }; })();
 
     V.setup = (seed) => {
-      for (const p of V.people) scene.remove(p.root);
+      for (const p of V.people) { scene.remove(p.root); p.root.traverse(o => { if (o.userData.merged) o.geometry.dispose(); }); }
       for (const [, s] of V.marks) s.parent && s.parent.remove(s); V.marks.clear();
       const L = looks(seed, PS.GUESTS + 1); V.people = L.map((l, i) => { const P = makePerson(l); P.ph = (i * 2.399) % 6.28; scene.add(P.root); return P; });
     };
     V.resize = () => { const w = canvas.clientWidth, h = canvas.clientHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); V.hMax = camera.aspect < 1 ? 30 : 24; };
-    V.place = () => { const c = V.cam; c.x += (c.tx - c.x) * 0.18; c.z += (c.tz - c.z) * 0.18; c.h += (c.th - c.h) * 0.18; camera.position.set(c.x, c.h, c.z + c.h * 0.62); camera.lookAt(c.x, 0, c.z); };
+    V.place = () => { const c = V.cam; c.x += (c.tx - c.x) * 0.18; c.z += (c.tz - c.z) * 0.18; c.h += (c.th - c.h) * 0.18; camGP.set(c.x, c.h, c.z + c.h * 0.62); camGL.set(c.x, 0, c.z);
+      const a = performance.now() / 1000 * 0.045, f = Math.max(1, Math.min(1.6, 1.1 / camera.aspect)); camOP.set(Math.sin(a) * 15 * f, 9.5 * f, Math.cos(a) * 12.5 * f); camOL.set(0, 0.6, -0.5);
+      V.rig.on = V.attract; V.rig.apply(V.dt || 0.016, camGP, camGL, camOP, camOL); };
     V.clampCam = () => { const c = V.cam; c.th = Math.max(V.hMin, Math.min(V.hMax, c.th)); c.tx = Math.max(-PS.HX + 2, Math.min(PS.HX - 2, c.tx)); c.tz = Math.max(-PS.HZ + 1, Math.min(PS.HZ - 1, c.tz)); };
     V.pan = (dx, dy) => { const k = V.cam.th / Math.max(300, canvas.clientHeight) * 1.25; V.cam.tx -= dx * k; V.cam.tz -= dy * k * 1.2; V.clampCam(); };
     V.zoom = (f) => { V.cam.th /= f; V.clampCam(); };
@@ -229,7 +232,7 @@
 
     /* opts: {mine: spy id on the spy's phone or -1, eye: gaze to show or null, done: {k: true}, prog: {k: secs}, role, alerts: [{k}], hideIcons, highlight} */
     V.draw = (agents, now, dt, opts = {}) => {
-      const t = now / 1000;
+      const t = now / 1000; V.dt = dt; V.perf(dt);
       agents.forEach((a, i) => { const P = V.people[i]; if (!P) return; P.root.position.set(a.x, 0, a.z); P.root.rotation.y = a.yaw; pose(P, a.anim, t, P.ph, P.L.h > 1 ? 0.95 : 1.05); });
       const me = opts.mine >= 0 ? agents[opts.mine] : null;
       V.spyRing.visible = !!me; if (me) { V.spyRing.position.set(me.x, 0.02, me.z); V.spyRing.scale.setScalar(1 + Math.sin(t * 4) * 0.06); }
@@ -247,7 +250,7 @@
       // the spy's progress ring over their head
       const pk = opts.prog ? Object.keys(opts.prog).find(k => opts.prog[k] > 0) : null, pv = pk ? Math.min(1, opts.prog[pk] / PS.MTIME) : 0;
       V.progress.s.visible = !!(me && pv > 0);
-      if (V.progress.s.visible) { V.progress.s.position.set(me.x, 2.35, me.z); const q = Math.round(pv * 40); if (q !== V.progress.v) { V.progress.v = q; const g = V.progress.c.getContext('2d'); g.clearRect(0, 0, 128, 128); g.lineWidth = 14; g.strokeStyle = 'rgba(0,0,0,.45)'; g.beginPath(); g.arc(64, 64, 50, 0, 7); g.stroke(); g.strokeStyle = '#22d3ee'; g.beginPath(); g.arc(64, 64, 50, -Math.PI / 2, -Math.PI / 2 + pv * Math.PI * 2); g.stroke(); g.font = '52px system-ui,"Noto Color Emoji",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(PS.MISSIONS.find(m => m.k === pk).icon, 64, 68); V.progress.t.needsUpdate = true; } }
+      if (V.progress.s.visible) { V.progress.s.position.set(me.x, 2.35, me.z); const q = Math.round(pv * 40); if (q !== V.progress.v) { V.progress.v = q; const g = V.progress.c.getContext('2d'); g.clearRect(0, 0, 128, 128); g.lineWidth = 14; g.strokeStyle = 'rgba(0,0,0,.45)'; g.beginPath(); g.arc(64, 64, 50, 0, 7); g.stroke(); g.strokeStyle = '#22d3ee'; g.beginPath(); g.arc(64, 64, 50, -Math.PI / 2, -Math.PI / 2 + pv * Math.PI * 2); g.stroke(); LK.paint(g, MICO[pk], 36, 36, 56); V.progress.t.needsUpdate = true; } }
       // party lights and the dance floor, on the beat
       const beat = t * 2.0;
       venue.lights.forEach((L, k) => { L.intensity = 4 + Math.max(0, Math.sin(beat * Math.PI + k * 1.6)) * 8; });

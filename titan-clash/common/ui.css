@@ -1,0 +1,54 @@
+/* Shared motion and polish for the party games. Each game keeps its own colours and fonts;
+   this file adds icons, screen transitions, button feel, glass cards and the hub link. */
+.ico{width:1.2em;height:1.2em;display:inline-block;vertical-align:-.25em;flex:none;overflow:visible}
+.b .ico{width:1.35em;height:1.35em;margin-right:.3em;vertical-align:-.3em}
+.b.ic{display:inline-flex;align-items:center;justify-content:center;gap:.35em}
+.b.ic .ico{margin:0}
+
+/* the page fades up from black instead of popping in */
+body::after{content:"";position:fixed;inset:0;background:#000;z-index:999;pointer-events:none;animation:lk-out .7s .05s ease-out both}
+@keyframes lk-out{to{opacity:0;visibility:hidden}}
+
+/* screens: a soft fade for the backdrop, a springy rise for the content */
+.scr:not([hidden]){animation:lk-fade .28s ease-out both}
+.scr:not([hidden])>.box{animation:lk-pop .42s cubic-bezier(.2,.9,.3,1.18) both}
+.scr:not([hidden]) .menu>*{animation:lk-rise .5s cubic-bezier(.2,.9,.3,1.2) both}
+.scr:not([hidden]) .menu>:nth-child(2){animation-delay:.06s}
+.scr:not([hidden]) .menu>:nth-child(3){animation-delay:.12s}
+.scr:not([hidden]) .menu>:nth-child(4){animation-delay:.18s}
+.scr:not([hidden]) .menu>:nth-child(5){animation-delay:.24s}
+@keyframes lk-fade{from{opacity:0}}
+@keyframes lk-pop{from{opacity:0;transform:translateY(18px) scale(.96)}}
+@keyframes lk-rise{from{opacity:0;transform:translateY(22px)}}
+
+/* the logo drops in, then floats */
+.logo{animation:lk-drop .8s cubic-bezier(.2,1.5,.4,1) both,lk-bob 5s ease-in-out .8s infinite}
+@keyframes lk-drop{from{opacity:0;transform:translateY(-40px) scale(1.15)}}
+@keyframes lk-bob{50%{transform:translateY(-4px) rotate(-.6deg)}}
+
+/* buttons: lift on hover, squash on press, a light sweep across */
+.b{position:relative;overflow:hidden;transition:transform .14s cubic-bezier(.3,1.6,.5,1),filter .14s,box-shadow .14s}
+.b::after{content:"";position:absolute;inset:0;background:linear-gradient(105deg,transparent 35%,#ffffff45 50%,transparent 65%);transform:translateX(-130%);pointer-events:none}
+@media (hover:hover){.b:hover:not(:disabled){transform:translateY(-2px);filter:brightness(1.07)}.b:hover:not(:disabled)::after{transform:translateX(130%);transition:transform .65s ease}}
+.b:active:not(:disabled){transform:translateY(3px) scale(.98)}
+
+/* cards: frosted glass over the 3D scene */
+.card{position:relative;background:linear-gradient(160deg,color-mix(in srgb,var(--panel,#1c2445) 88%,transparent),color-mix(in srgb,var(--panel,#1c2445) 70%,transparent));-webkit-backdrop-filter:blur(12px) saturate(1.2);backdrop-filter:blur(12px) saturate(1.2);box-shadow:0 18px 50px #0008,inset 0 1px 0 #ffffff26}
+
+/* the title lets the live scene show through, darker only where the text sits */
+.scr.see{background:linear-gradient(#000b,#0005 38%,#0003 62%,#000a),radial-gradient(ellipse at 50% 45%,#0000 30%,#0007 100%)}
+.scr.see .tag{text-shadow:0 1px 2px #000,0 2px 12px #000}
+
+/* banners slam in */
+#banner.on{animation:lk-slam .5s cubic-bezier(.2,1.6,.4,1) both}
+@keyframes lk-slam{from{opacity:0;transform:scale(1.8)}}
+
+/* a little chip linking to the other games */
+.lk-hub{display:inline-flex;align-items:center;gap:6px;margin-top:14px;padding:7px 14px;border-radius:999px;background:#0008;border:1px solid #ffffff2a;color:#fff;text-decoration:none;font-weight:800;font-size:14px}
+.lk-hub:hover{background:#000b}
+.lk-hub .ico{width:1.3em;height:1.3em}
+
+/* pills with icons line up */
+.pill .ico{width:1.25em;height:1.25em;vertical-align:-.28em}
+
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition:none!important}}

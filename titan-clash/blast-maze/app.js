@@ -31,7 +31,7 @@
     win() { [60, 64, 67, 72, 76].forEach((m, i) => Snd.tone(440 * Math.pow(2, (m - 69) / 12), i * 0.08, 0.4, 'triangle', 0.18)); },
     lose() { [67, 63, 60].forEach((m, i) => Snd.tone(440 * Math.pow(2, (m - 69) / 12), i * 0.15, 0.4, 'sawtooth', 0.06)); }
   };
-  function setSound(on) { Snd.set(on); $('#sound').textContent = 'Sound: ' + (on ? 'on' : 'off'); }
+  function setSound(on) { Snd.set(on); $('#sound').innerHTML = Look.icon(on ? 'sound' : 'mute') + 'Sound: ' + (on ? 'on' : 'off'); }
   setSound(Snd.on);
 
   let bannerT = 0;
@@ -170,12 +170,12 @@
   function render(now) {
     const dt = Math.min(0.1, (now - lastR) / 1000); lastR = now;
     const S = G.mode ? G.S : G.demo; if (!S) return;
-    V.draw(S, now, dt, G.mode ? G.me : -1);
+    V.attract = !G.mode || scr === 'over'; V.draw(S, now, dt, G.mode ? G.me : -1);
     if (!G.mode) return;
     for (const i of [0, 1]) $('#d' + i).textContent = '●'.repeat(S.sc[i]) + '○'.repeat(Math.max(0, BM.ROUND_WIN - S.sc[i]));
     const left = Math.ceil((BM.CLOSE_AT - S.rt) / 60), w = $('#walls');
     w.textContent = S.ph === 'ready' ? 'Get ready' : left > 0 ? `Walls in ${left}s` : 'Walls closing!'; w.classList.toggle('hot', left <= 10);
-    const p = S.p[G.me]; $('#mine').textContent = `💣${p.max}  🔥${p.rng}  ⚡${p.spd}${p.kick ? '  👟' : ''}`;
+    const p = S.p[G.me], mk = p.max + ':' + p.rng + ':' + p.spd + ':' + p.kick; if (mk !== G.mineKey) { G.mineKey = mk; const I = Look.icon; $('#mine').innerHTML = `${I('bomb')}${p.max} ${I('fire')}${p.rng} ${I('bolt')}${p.spd}${p.kick ? ' ' + I('boot') : ''}`; }
     $('#wait').hidden = !(G.mode === 'online' && N.stallT > 20);
     $('#net').textContent = G.mode === 'online' ? N.netLine() : '';
   }
@@ -183,3 +183,4 @@
   window.addEventListener('resize', () => V.resize());
   const code = N.fromLink(); if (code) { show('online'); N.join(code, false); } else show('title');
 })();
+Look.icons();

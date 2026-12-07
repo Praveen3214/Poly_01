@@ -1,47 +1,56 @@
 /* Blast Maze: drawing the garden maze with three.js. Reads the game state; never changes it. */
 (function () {
   'use strict';
-  const { THREE } = window.T3, BM = window.BM, GW = BM.GW, GH = BM.GH;
+  const { THREE } = window.T3, BM = window.BM, L = window.Look, GW = BM.GW, GH = BM.GH;
   const wx = c => c - (GW - 1) / 2, wz = r => r - (GH - 1) / 2;   // cell -> world
   const COL = [0xffb703, 0x22d3ee], COL2 = [0xfb8500, 0x0e7490];
 
   function canvasTex(w, h, draw) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }
   const glow = canvasTex(64, 64, (g) => { const r = g.createRadialGradient(32, 32, 1, 32, 32, 31); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.3, 'rgba(255,220,150,.6)'); r.addColorStop(1, 'rgba(255,160,60,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); });
-  function iconTex(txt, bg) { return canvasTex(128, 128, g => { g.fillStyle = bg; g.beginPath(); g.arc(64, 64, 58, 0, 7); g.fill(); g.lineWidth = 7; g.strokeStyle = '#fff'; g.stroke(); g.font = '66px system-ui,"Noto Color Emoji","Apple Color Emoji","Segoe UI Emoji",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(txt, 64, 70); }); }
-  const ICONS = { 1: iconTex('💣', '#7b2cbf'), 2: iconTex('🔥', '#d00000'), 3: iconTex('⚡', '#2b9348'), 4: iconTex('👟', '#1d4ed8') };
+  const ICONS = { 1: L.iconTex('bomb', { bg: '#7b2cbf' }), 2: L.iconTex('fire', { bg: '#c1121f' }), 3: L.iconTex('bolt', { bg: '#2b9348' }), 4: L.iconTex('boot', { bg: '#1d4ed8', rim: '#ffd166' }) };
 
   function makeBot(i) {
     const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
-    const m = new THREE.MeshLambertMaterial({ color: COL[i] }), m2 = new THREE.MeshLambertMaterial({ color: COL2[i] }), dark = new THREE.MeshLambertMaterial({ color: 0x1b1b2f });
+    const m = L.Toon({ color: COL[i] }), m2 = L.Toon({ color: COL2[i] }), dark = L.Toon({ color: 0x1b1b2f });
     const eyeM = new THREE.MeshBasicMaterial({ color: 0xffffff });
     const torso = new THREE.Mesh(new THREE.SphereGeometry(0.33, 20, 14), m); torso.scale.set(1, 0.95, 1); torso.position.y = 0.42; body.add(torso);
-    const belly = new THREE.Mesh(new THREE.SphereGeometry(0.3, 16, 10), new THREE.MeshLambertMaterial({ color: 0xfff6e0 })); belly.scale.set(0.8, 0.7, 0.5); belly.position.set(0, 0.36, 0.17); body.add(belly);
+    const belly = new THREE.Mesh(new THREE.SphereGeometry(0.3, 16, 10), L.Toon({ color: 0xfff6e0 })); belly.scale.set(0.8, 0.7, 0.5); belly.position.set(0, 0.36, 0.17); body.add(belly);
     const visor = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.16, 20, 1, true, -1.1, 2.2), dark); visor.position.y = 0.56; visor.material.side = THREE.DoubleSide; body.add(visor);
     for (const s of [-1, 1]) { const e = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 6), eyeM); e.position.set(0.1 * s, 0.57, 0.3); body.add(e); }
     const ant = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.22, 6), dark); ant.position.y = 0.84; body.add(ant);
     const tip = new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 8), new THREE.MeshBasicMaterial({ color: COL[i] })); tip.position.y = 0.97; body.add(tip);
-    const feet = [-1, 1].map(s => { const f = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8), m2); f.scale.set(1, 0.6, 1.3); f.position.set(0.15 * s, 0.07, 0.02); g.add(f); return f; });
+    const feet = [-1, 1].map(s => { const f = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8), m2); f.scale.set(1, 0.6, 1.3); f.position.set(0.15 * s, 0.07, 0.02); f.userData.keep = true; g.add(f); return f; });
     const hands = [-1, 1].map(s => { const h = new THREE.Mesh(new THREE.SphereGeometry(0.08, 10, 8), m2); h.position.set(0.36 * s, 0.38, 0.02); body.add(h); return h; });
-    const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.32, 20), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.25, depthWrite: false })); shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.012; g.add(shadow);
+    const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.32, 20), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: L.gfx() === 'low' ? 0.25 : 0.14, depthWrite: false })); shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.012; g.add(shadow);
+    L.finish(g, { w: 0.0032 });
     return { g, body, feet, hands, tip, yaw: 0, dead: 0 };
   }
 
   function create(canvas) {
-    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-    renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1)); renderer.outputColorSpace = THREE.SRGBColorSpace;
-    const scene = new THREE.Scene(); scene.background = new THREE.Color(0x10162b);
-    scene.add(new THREE.HemisphereLight(0xe8f1ff, 0x30304a, 1.6)); const sun = new THREE.DirectionalLight(0xfff1d6, 1.6); sun.position.set(-4, 12, 6); scene.add(sun);
-    const camera = new THREE.PerspectiveCamera(36, 1, 0.5, 100);
-    const V = { renderer, scene, camera, shake: 0, fx: [], bombs: new Map(), wallT: new Map(), flip: false };
+    const renderer = L.renderer(canvas, { exposure: 1.05 });
+    const scene = new THREE.Scene(); L.sky(scene, [['#0a0f2c'], ['#27215a', 0.55], ['#6a3d7a', 0.85], ['#e07a5f']], { fog: 0x2a2150, near: 30, far: 70 });
+    L.lights(scene, { sky: 0xbcd0ff, ground: 0x3a2f55, hemi: 1.25, sun: 0xffe2b8, power: 2.3, pos: [-9, 10, 5], box: 11, shadow: 0.6 });
+    const camera = new THREE.PerspectiveCamera(36, 1, 0.5, 140);
+    const V = { renderer, scene, camera, shake: 0, fx: [], bombs: new Map(), wallT: new Map(), flip: false, attract: true, rig: L.rig(camera), perf: L.watch(renderer, scene) };
 
     // ground: a checked garden lawn with a stone rim
     const lawn = canvasTex(GW * 32, GH * 32, (g) => { for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) { g.fillStyle = (x + y) % 2 ? '#3f8f3a' : '#4a9c43'; g.fillRect(x * 32, y * 32, 32, 32); g.fillStyle = 'rgba(255,255,255,.05)'; g.fillRect(x * 32 + 3, y * 32 + 3, 4, 4); } });
     lawn.magFilter = THREE.NearestFilter;
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(GW, GH), new THREE.MeshLambertMaterial({ map: lawn })); ground.rotation.x = -Math.PI / 2; scene.add(ground);
-    const under = new THREE.Mesh(new THREE.BoxGeometry(GW + 1.2, 0.6, GH + 1.2), new THREE.MeshLambertMaterial({ color: 0x2b2440 })); under.position.y = -0.31; scene.add(under);
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(GW, GH), L.Toon({ map: lawn })); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+    const under = new THREE.Mesh(new THREE.BoxGeometry(GW + 1.2, 0.6, GH + 1.2), L.Toon({ color: 0x2b2440 })); under.position.y = -0.31; scene.add(under);
+    // the garden around the maze: a dark lawn, hedges, round trees and lantern posts (seen from the title screen)
+    const outer = new THREE.Mesh(new THREE.CircleGeometry(60, 48), L.Toon({ color: 0x24503a })); outer.rotation.x = -Math.PI / 2; outer.position.y = -0.62; outer.receiveShadow = true; scene.add(outer);
+    const garden = new THREE.Group(), hedge = L.mat(0x2f6b3f), hedge2 = L.mat(0x3d8a4f), trunkM = L.mat(0x6b4423), postM = L.mat(0x3b3552), sph = new THREE.SphereGeometry(0.5, 14, 10), bx = new THREE.BoxGeometry(1, 1, 1), cy = new THREE.CylinderGeometry(0.5, 0.5, 1, 10);
+    const put = (geo, m, x, y, z, sx, sy, sz) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.scale.set(sx, sy, sz); garden.add(o); return o; };
+    for (const sgn of [-1, 1]) { put(bx, hedge, 0, -0.1, sgn * (GH / 2 + 1.5), GW + 4, 1.0, 0.9); put(bx, hedge, sgn * (GW / 2 + 1.5), -0.1, 0, 0.9, 1.0, GH + 4); }
+    const lampPts = [];
+    for (let k = 0; k < 26; k++) { const a = k / 26 * Math.PI * 2 + 0.11, rx = GW / 2 + 4.5 + (k % 3) * 1.6, rz = GH / 2 + 4.5 + ((k + 1) % 3) * 1.6, x = Math.cos(a) * rx, z = Math.sin(a) * rz, s = 0.9 + (k * 7 % 5) * 0.18;
+      put(cy, trunkM, x, -0.1, z, 0.28 * s, 1.1 * s, 0.28 * s); put(sph, k % 2 ? hedge : hedge2, x, 0.8 * s, z, 1.9 * s, 1.7 * s, 1.9 * s); }
+    for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([a, b]) => [a * (GW / 2 + 1.6), b * (GH / 2 + 1.6)])) { put(cy, postM, x, 0.4, z, 0.18, 2.0, 0.18); put(bx, postM, x, 1.45, z, 0.42, 0.1, 0.42); lampPts.push([x, 1.62, z]); }
+    scene.add(L.finish(garden, { w: 0.0022 }));
 
     // pillars and the rim: stone lanterns
-    const stone = new THREE.MeshLambertMaterial({ color: 0x8d8aa6 }), cap = new THREE.MeshLambertMaterial({ color: 0x6d6a88 });
+    const stone = L.Toon({ color: 0x8d8aa6 }), cap = L.Toon({ color: 0x6d6a88 });
     const pillarGeo = new THREE.BoxGeometry(0.92, 0.8, 0.92); pillarGeo.translate(0, 0.4, 0);
     const capGeo = new THREE.BoxGeometry(1, 0.14, 1); capGeo.translate(0, 0.87, 0);
     const lampGeo = new THREE.BoxGeometry(0.26, 0.2, 0.26); lampGeo.translate(0, 1.04, 0);
@@ -52,16 +61,15 @@
     const M = new THREE.Matrix4();
     solid.forEach(([x, y], k) => { M.makeTranslation(wx(x), 0, wz(y)); pil.setMatrixAt(k, M); pc.setMatrixAt(k, M); });
     inner.forEach(([x, y], k) => { M.makeTranslation(wx(x), 0, wz(y)); lamp.setMatrixAt(k, M); });
-    scene.add(pil, pc, lamp);
-    const glowM = new THREE.SpriteMaterial({ map: glow, color: 0xffc46b, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.55 });
-    for (const [x, y] of inner) { const s = new THREE.Sprite(glowM); s.position.set(wx(x), 1.08, wz(y)); s.scale.setScalar(0.9); scene.add(s); }
+    scene.add(pil, pc, lamp); L.shade(pil); L.shade(pc); L.outline(pil, 0.0022); L.outline(pc, 0.0022);
+    scene.add(L.points(inner.map(([x, y]) => [wx(x), 1.08, wz(y)]).concat(lampPts), { map: glow, color: 0xffc46b, size: 1.1, opacity: 0.75 }));
 
     // crates, closing walls, flames, items: one instanced mesh each
     const N = GW * GH, crateTex = canvasTex(64, 64, (g) => { g.fillStyle = '#b5763a'; g.fillRect(0, 0, 64, 64); g.fillStyle = '#8a5526'; g.fillRect(0, 0, 64, 6); g.fillRect(0, 58, 64, 6); g.fillRect(0, 0, 6, 64); g.fillRect(58, 0, 6, 64); g.save(); g.translate(32, 32); g.rotate(Math.PI / 4); g.fillRect(-40, -4, 80, 8); g.restore(); g.fillStyle = 'rgba(255,255,255,.08)'; for (let i = 10; i < 58; i += 9) g.fillRect(6, i, 52, 2); });
     const crateGeo = new THREE.BoxGeometry(0.84, 0.74, 0.84); crateGeo.translate(0, 0.37, 0);
-    const crates = new THREE.InstancedMesh(crateGeo, new THREE.MeshLambertMaterial({ map: crateTex }), N); crates.count = 0; scene.add(crates);
+    const crates = new THREE.InstancedMesh(crateGeo, L.Toon({ map: crateTex }), N); crates.count = 0; scene.add(crates); L.shade(crates); L.outline(crates, 0.0024);
     const wallGeo = new THREE.BoxGeometry(0.98, 0.95, 0.98); wallGeo.translate(0, 0.475, 0);
-    const walls = new THREE.InstancedMesh(wallGeo, new THREE.MeshLambertMaterial({ color: 0x4b3f72 }), N); walls.count = 0; scene.add(walls);
+    const walls = new THREE.InstancedMesh(wallGeo, L.Toon({ color: 0x4b3f72 }), N); walls.count = 0; scene.add(walls); L.shade(walls); L.outline(walls, 0.0024);
     const flameGeo = new THREE.BoxGeometry(0.96, 0.5, 0.96); flameGeo.translate(0, 0.25, 0);
     const flames = new THREE.InstancedMesh(flameGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false }), N); flames.count = 0; scene.add(flames);
     const items = {}; for (const k of [1, 2, 3, 4]) { const ms = []; items[k] = ms; }
@@ -70,13 +78,13 @@
     const bots = [makeBot(0), makeBot(1)]; bots.forEach(b => scene.add(b.g));
     const bombGeo = new THREE.SphereGeometry(0.3, 18, 14), bandGeo = new THREE.TorusGeometry(0.27, 0.05, 8, 24);
     function bombMesh(o) {
-      const g = new THREE.Group(); const b = new THREE.Mesh(bombGeo, new THREE.MeshLambertMaterial({ color: 0x2a2140, emissive: 0x000000 })); b.position.y = 0.32; g.add(b);
+      const g = new THREE.Group(); const b = new THREE.Mesh(bombGeo, L.Toon({ color: 0x2a2140, emissive: 0x000000 })); b.position.y = 0.32; g.add(b);
       const band = new THREE.Mesh(bandGeo, new THREE.MeshBasicMaterial({ color: COL[o] })); band.rotation.x = Math.PI / 2; band.position.y = 0.32; g.add(band);
       const spark = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow, color: 0xffe08a, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); spark.position.y = 0.72; spark.scale.setScalar(0.45); g.add(spark);
-      const fuse = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.14, 6), new THREE.MeshLambertMaterial({ color: 0xdddddd })); fuse.position.y = 0.66; g.add(fuse);
-      g.userData = { b, spark }; scene.add(g); return g;
+      const fuse = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.14, 6), L.Toon({ color: 0xdddddd })); fuse.position.y = 0.66; g.add(fuse);
+      L.shade(g); L.outline(g, 0.003); g.userData = { b, spark }; scene.add(g); return g;
     }
-    const col = new THREE.Color();
+    const col = new THREE.Color(), camGP = new THREE.Vector3(), camGL = new THREE.Vector3(), camOP = new THREE.Vector3(), camOL = new THREE.Vector3();
 
     V.resize = () => {
       const w = canvas.clientWidth, h = canvas.clientHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
@@ -99,7 +107,9 @@
       // camera: a gentle tilt, from my side of the board
       const sx = (Math.random() - 0.5) * V.shake, sz = (Math.random() - 0.5) * V.shake; V.shake = Math.max(0, V.shake - dt * 1.2);
       const d = V.dist || 18, s = V.flip ? -1 : 1;
-      camera.position.set(sx, d * 0.93, s * d * 0.38 + sz); camera.up.set(0, 1, 0); camera.lookAt(sx * 0.5, 0, s * 0.35 + sz * 0.5);
+      camGP.set(sx, d * 0.93, s * d * 0.38 + sz); camGL.set(sx * 0.5, 0, s * 0.35 + sz * 0.5);
+      const a = t * 0.07, R = Math.max(GW, GH) * 1.05 * Math.max(1, Math.min(1.7, 1.15 / camera.aspect)); camOP.set(Math.sin(a) * R, R * 0.62, Math.cos(a) * R); camOL.set(0, -0.5, 0);
+      V.rig.on = V.attract; V.rig.apply(dt, camGP, camGL, camOP, camOL); V.perf(dt);
       // crates and walls
       let nc = 0, nw = 0, nf = 0;
       for (let i = 0; i < GW * GH; i++) {
