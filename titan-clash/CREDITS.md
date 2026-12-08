@@ -4,16 +4,27 @@ The six fighters, their costumes, the arenas, the effects and the game code are 
 
 Third-party assets (all free to use, including commercially):
 
-- **Body model and animations:** Quaternius, *Universal Animation Library* (standard), CC0 1.0. https://quaternius.com
+- **Fighter bodies:** Quaternius, *Universal Base Characters* (standard, the free tier: the male and female superhero bodies, with their eyes and brows), CC0 1.0. https://quaternius.com
+  Taken from the GitHub copy at `aribornstein/Portal-Boxing` (`assets/source/quaternius/base`), which records the official itch.io archive's SHA-256 and carries Quaternius's CC0 license text (`License_Standard.txt`).
+- **Skeleton and animations:** Quaternius, *Universal Animation Library* (standard), CC0 1.0. https://quaternius.com
   Taken from the GitHub copy at `J-Ponzo/gltf-universal-animation-library`.
 - **Extra animations** (stance, kick, block, falls, dodges, throw, cast and more): Kay Lousberg, *KayKit Character Animations 1.1*, CC0 1.0. https://kaylousberg.com
   Taken from the copy in `NoLimitNexus/game-models` (`library/animations`).
 - **3D engine:** three.js r170, MIT License, Copyright 2010-2024 three.js authors. Bundled in `vendor/three-bundle.js`.
 - **Online matchmaking:** Trystero 0.27.0 (MIT, Dan Motzenbecker) with @noble/secp256k1 3.2.0 (MIT, Paul Miller), from npm. Bundled with esbuild in `vendor/trystero.js`. `npm audit` reported no known vulnerabilities in these packages.
 
-`assets/fighter-glb.js` holds the fighter model as a base64 glTF binary, produced by `tools/bake.mjs` and then shrunk with glTF-Transform (`resample`, then `quantize` on joints and weights only). The script maps the KayKit animations onto the Quaternius skeleton and saves one model with the body and 39 animations. It was run with Node 22 and three.js 0.170.0. The paths to the two source folders are at the top of `tools/load.mjs`.
+`assets/fighters.glb` holds the fighters: both bodies, the skeleton and 39 animations. `tools/bake.mjs` maps the KayKit animations onto the Quaternius skeleton and saves the skeleton with its animations (run with Node 22 and three.js 0.170.0; the paths to the two source folders are at the top of `tools/load.mjs`). `tools/fighter-bodies.mjs` then fits a copy of that skeleton to each body, moves the bodies' skin weights onto it by bone name, and compresses the file with glTF-Transform 4.5.1, meshoptimizer and sharp (WebP textures). The game paints each fighter's costume over the body's skin texture and builds the horns, masks, visors, wings and other extras in code.
 
-Checks done before use: both packs carry CC0 license text. Every model file parsed as valid glTF 2.0 with no external links and no extensions. Model files cannot contain runnable code. Only the model and animation files were used; no scripts from those repositories.
+Checks done before use: all three packs carry CC0 license text. Every model file parsed as valid glTF 2.0 with no external links and no extensions, and every texture is a real PNG. Model files cannot contain runnable code. Only the model, texture and animation files were used; no scripts from those repositories.
+
+## Titan Clash arena props
+
+- **Temple banners and candles; the dock's large barrels:** Kay Lousberg, *KayKit Dungeon Remastered 1.0*, CC0 1.0. https://kaylousberg.com
+- **Stone lanterns; the magma pit's skulls, bones, ribcage, skull posts and melted candles:** Kay Lousberg, *KayKit Halloween Bits 1.0*, CC0 1.0.
+- **Crates, barrels, sacks and pallets on the dock; the magma pit's rocks:** Kay Lousberg, *KayKit Medieval Hexagon Pack 1.0*, CC0 1.0.
+  All from the official KayKit GitHub copies (`KayKit-Game-Assets`), the same ones listed under the other games.
+
+`assets/arena.glb` is made by `tools/arena-models.mjs` with glTF-Transform 4.5.1, meshoptimizer and sharp, and decoded in the game with the meshoptimizer decoder listed under Party Spy models. If it does not load, the arenas keep their shapes built in code.
 
 ## Siege Rush models
 

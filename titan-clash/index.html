@@ -199,6 +199,7 @@ h2{font:400 clamp(24px,4.5vw,40px)/1 Bungee,Impact,sans-serif;margin:0 0 8px;col
 </div>
 
 <script src="vendor/three-bundle.js"></script>
+<script src="vendor/meshopt_decoder.js"></script>
 <script src="vendor/trystero.js"></script>
 <script src="net.js"></script>
 <script src="render3d.js"></script>
@@ -1241,14 +1242,14 @@ function tick(){
   if(S.ph==='end'&&S.pf===110)endMatch();
 }
 let errN=0;function loop(now){requestAnimationFrame(loop);acc+=Math.min(200,now-last);last=now;let n=0;try{while(acc>=STEP&&n<5){tick();acc-=STEP;n++}if(n>=5)acc=0;render()}catch(e){ctx.restore&&ctx.setTransform(1,0,0,1,0,0);if(errN++<3)console.error(e)}}
-try{if(window.makeR3)R3=window.makeR3({CH,CM,FP,raging,poseOf,palHex,sidePal,quality:()=>opt.gfx,loadAsset:()=>new Promise((res,rej)=>{const sc=document.createElement('script');sc.src='assets/fighter-glb.js';sc.onload=()=>{try{const b=atob(window.TC_FIGHTER_GLB);delete window.TC_FIGHTER_GLB;const u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);res(u.buffer)}catch(e){rej(e)}};sc.onerror=()=>rej(new Error('model failed to load'));document.head.appendChild(sc)}),onAutoLow:()=>{opt.gfx='low';store.set('gfx','low')}})}catch(e){console.warn(e);R3=null}
+try{if(window.makeR3)R3=window.makeR3({CH,CM,FP,raging,poseOf,palHex,sidePal,quality:()=>opt.gfx,loadAsset:()=>fetch('assets/fighters.glb').then(r=>{if(!r.ok)throw new Error('model failed to load');return r.arrayBuffer()}),onAutoLow:()=>{opt.gfx='low';store.set('gfx','low')}})}catch(e){console.warn(e);R3=null}
 const loadNote=$('#loadNote');
 if(R3){loadNote.textContent='Loading 3D fighters…';R3.resize(W,H);
   R3.ready.then(()=>{$('#gl').style.display='block';try{portraits3=R3.portraits(ROSTER)}catch(e){console.warn(e)}loadNote.textContent='';if(scr==='select')renderGrid()})
     .catch(()=>{R3=null;loadNote.textContent='3D graphics could not load, so the game is using simple graphics.'})}
 newDemo();show('title');requestAnimationFrame(loop);
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&scr==='fight')pause();if(!document.hidden&&scr==='fight')wake()});
-window.__tc={get S(){return S},step,mkState,cpu,CM,SFX,say,A,setOpt(k,v){opt[k]=v},setMode(m){mode=m},get ac(){return ac},get NET(){return NET},get scr(){return scr},load(s,m){S=s;mode=m||'quick';lvlCPU=1;fx=[];trail=[s.p[0].hp,s.p[1].hp];show(null)}};
+window.__tc={get S(){return S},get R3(){return R3},step,mkState,cpu,CM,SFX,say,A,setOpt(k,v){opt[k]=v},setMode(m){mode=m},get ac(){return ac},get NET(){return NET},get scr(){return scr},load(s,m){S=s;mode=m||'quick';lvlCPU=1;fx=[];trail=[s.p[0].hp,s.p[1].hp];show(null)}};
 }
 </script>
 </body>
