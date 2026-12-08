@@ -324,10 +324,10 @@ window.makeR3 = function (api) {
   }
 
   /* ---------- fighters ---------- */
-  // Two bodies on one skeleton: the male one for most fighters, the female one for Kira. Each fighter's costume is
+  // Two bodies on one skeleton: the male one for most fighters, the female one for Kira and Sera. Each fighter's costume is
   // painted over the body's skin texture per vertex (keeping the muscles' shading), and their extras are built in code.
   let base = null; const clips = {}; const meta = {}; let ready = false, failed = false;
-  const BODY = cid => cid === 'kira' ? 'F' : 'M';
+  const BODY = cid => cid === 'kira' || cid === 'sera' ? 'F' : 'M';
   const REG = n => /neck/.test(n) ? 'neck' : /head/.test(n) ? 'head' : /spine|shoulder/.test(n) ? 'torso' : /hips/.test(n) ? 'pelvis' : /upper_arm/.test(n) ? 'uarm' : /forearm/.test(n) ? 'farm' : /hand|f_|thumb/.test(n) ? 'hand' : /thigh/.test(n) ? 'thigh' : /shin/.test(n) ? 'shin' : /foot|toe/.test(n) ? 'foot' : 'torso';
   const bodies = {}; let boxes = null; // boxes: the regions of the body being dressed
   // per body part: region and rest position per vertex; per region: a box; the eyes' centres; joint positions
@@ -387,9 +387,31 @@ window.makeR3 = function (api) {
       col(r, p) { if (r === 'torso' || r === 'pelvis') return 0x4a525c; if (r === 'hand' || r === 'foot') return 0x5b636d; if (r === 'head') return 0x9aa3ad; return 0xa7b0ba; },
       glow(r, p, B) { const J = B.j; return ((r === 'uarm' || r === 'farm') && nearX(p, J['DEF-forearmL'], 0.007)) || ((r === 'thigh' || r === 'shin') && nearY(p, J['DEF-shinL'], 0.007)) || (r === 'torso' && nearY(p, J['DEF-spine002'], 0.005) && p.z > 0) ? 1 : 0; } }
   };
+  // Sera: a crimson sleeveless bodysuit, long black gloves and thigh boots
+  OUTFIT.sera = { main: { r: 0.45, m: 0.05 }, joint: {}, skin: 0xfff0e8, eyes: 'real', brows: 0x241418, inflate: { torso: 0.002, uarm: 0.002, thigh: 0.003, farm: 0.002, shin: 0.002, pelvis: 0.003 },
+    col(r, p, B) { const J = B.j;
+      if (r === 'head' || r === 'neck' || (r === 'torso' && p.y > J['DEF-neck'].y - 0.035 && p.z > -0.02 && Math.abs(p.x) < 0.07)) return 0xe6b996;
+      if (r === 'uarm') return Math.abs(p.x) > Math.abs(J['DEF-upper_armL'].x) + 0.14 ? 0x141014 : 0xe6b996;
+      if (r === 'farm' || r === 'hand' || r === 'foot' || r === 'shin' || (r === 'thigh' && p.y < J['DEF-shinL'].y + 0.2)) return 0x141014;
+      if ((r === 'torso' || r === 'pelvis') && nearY(p, J['DEF-spine001'].clone().setY(J['DEF-spine001'].y - 0.05), 0.022)) return 0x141014;
+      return 0xa3122a; } };
+  // Bram: an old boxer in a cream vest, brown trousers, boots, and his hands wrapped
+  OUTFIT.bram = { main: { r: 0.7 }, joint: {}, skin: 0xe8c4a8, eyes: 'real', brows: 0xb4b0a8, inflate: { torso: 0.008, uarm: 0.006, farm: 0.006, thigh: 0.006, shin: 0.004, neck: 0.008, pelvis: 0.008, hand: 0.004 },
+    // the vest's neckline and arm holes fade over a few centimetres, like Tao's gi
+    cover(r, p, B) {
+      if (r !== 'torso' && r !== 'neck' && r !== 'uarm') return 1; const top = B.j['DEF-neck'].y, ax = Math.abs(p.x), cl = v => Math.min(1, Math.max(0, v));
+      // (the chest has few vertices, so the edges sit on rows of them: a high scoop and arm holes at the shoulder)
+      const neck = top - 0.02 - 0.03 * Math.max(0, 1 - (ax / 0.06) ** 2);
+      return Math.min(cl(0.5 + (neck - p.y) / 0.02), cl(0.5 + (0.17 + Math.max(0, top - 0.19 - p.y) * 1.5 - ax) / 0.02)); },
+    col(r, p, B) { const J = B.j, ax = Math.abs(p.x);
+      if (r === 'hand' || (r === 'farm' && ax > Math.abs(J['DEF-handL'].x) - 0.07)) return 0xf0ece0;
+      if (r === 'foot' || (r === 'shin' && p.y < 0.3)) return 0x22160e;
+      if (r === 'pelvis' || r === 'thigh' || r === 'shin' || (r === 'torso' && p.y < J['DEF-hips'].y + 0.12)) return 0x54402f;
+      if (r === 'torso' || (r === 'neck' && p.y < J['DEF-neck'].y) || (r === 'uarm' && ax < Math.abs(J['DEF-upper_armL'].x) - 0.02)) return 0xb8ad94;
+      return 0xc79878; } };
   const kits = {};
   // colour schemes: api.palHex(hex, pal, glow) recolours one colour (0 = original). Natural skin is kept.
-  const SKIN = { toro: [0xc98b5e], tao: [0xd9a273] };
+  const SKIN = { toro: [0xc98b5e], tao: [0xd9a273], sera: [0xe6b996], bram: [0xc79878] };
   const pc = (h, pal, glow) => pal ? api.palHex(h, pal, glow) : h;
   // compressed positions become plain numbers before they are moved
   const floats = A => { const f = new Float32Array(A.count * 3); for (let i = 0; i < A.count; i++) { f[i * 3] = A.getX(i); f[i * 3 + 1] = A.getY(i); f[i * 3 + 2] = A.getZ(i); } return new THREE.BufferAttribute(f, 3); };
@@ -416,7 +438,7 @@ window.makeR3 = function (api) {
     const col = new Float32Array(n * 4), glow = new Float32Array(n), c = new THREE.Color(), p = V();
     for (let i = 0; i < n; i++) {
       const r = P.reg[i]; p.set(P.wp[i * 3], P.wp[i * 3 + 1], P.wp[i * 3 + 2]); const h0 = O.col(r, p, B);
-      if ((SKIN[cid] || []).includes(h0)) col.set([1, 1, 1, 0], i * 4); else { c.set(pc(h0, pal)); col.set([c.r, c.g, c.b, O.cover ? O.cover(r, p, B) : 1], i * 4); }
+      if ((SKIN[cid] || []).includes(h0)) { c.set(h0); col.set([c.r, c.g, c.b, 0], i * 4); } else { c.set(pc(h0, pal)); col.set([c.r, c.g, c.b, O.cover ? O.cover(r, p, B) : 1], i * 4); }
       glow[i] = O.glow ? O.glow(r, p, B) : 0;
       const d = (O.inflate[r] || 0) / P.unit; if (d) pos.setXYZ(i, pos.getX(i) + nor.getX(i) * d, pos.getY(i) + nor.getY(i) * d, pos.getZ(i) + nor.getZ(i) * d);
     }
@@ -473,6 +495,14 @@ window.makeR3 = function (api) {
       const bm = std(0x5a2a14, { r: 0.4 }); for (let i = 0; i < 18; i++) { const a = i / 18 * Math.PI * 2; const b = new THREE.Mesh(new THREE.SphereGeometry(0.016, 8, 6), bm); b.position.set(Math.sin(a) * 0.1, tb.max.y - 0.07 - Math.max(0, Math.cos(a)) * 0.07, Math.cos(a) * 0.085 + 0.005); add('DEF-spine003', b); }
       belt(0x5a1010, false);
     }
+    for (const [n, c] of HAIRDO[cid] || []) hair(B, n, c, add);
+    if (cid === 'sera') {
+      const y = B.j['DEF-spine001'].y - 0.05, [, f] = girth(B, y); const bk = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.04, 0.012), std(tint(0xd4af37), { r: 0.25, m: 1 })); bk.position.set(0, y, f + 0.006); add('DEF-hips', bk);
+      for (const e of B.eyes) { const ring = new THREE.Mesh(new THREE.TorusGeometry(0.011, 0.0025, 6, 16), std(0xd4af37, { r: 0.25, m: 1 })); ring.position.set(Math.sign(e.x) * (h.s.x * 0.5 + 0.002), e.y - 0.065, hc.z - 0.01); ring.rotation.y = Math.PI / 2; add('DEF-head', ring); }
+    }
+    if (cid === 'bram') {
+      const b = belt(tint(0x5a2418), false); const bk = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.045, 0.012), std(0xb08d57, { r: 0.3, m: 0.9 })); bk.position.set(0, b.y, b.front - 0.012); add('DEF-hips', bk);
+    }
     if (cid === 'bolt') {
       const r = h.s.x * 0.5 + 0.006; const v = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.034, 32, 1, true, -1.1, 2.2), glowMat(tint(0xff3b30))); v.position.set(0, hc.y + 0.012, hc.z); v.scale.z = h.s.z / h.s.x; add('DEF-head', v);
       const ant = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.14, 6), std(0x30343a, { m: 0.9 })); ant.position.set(0.07, h.top + 0.02, hc.z - 0.02); ant.rotation.z = -0.25; add('DEF-head', ant);
@@ -483,6 +513,15 @@ window.makeR3 = function (api) {
       bracer('farm', 0x3d4550, true);
     }
   }
+  // a hairstyle from assets/hair.glb, moved from the eyes of the body it was made for onto this body's eyes
+  const HAIR = {};
+  function hair(B, name, col, add) {
+    const H = HAIR[name]; if (!H) return;
+    const m0 = H.eyes[0].clone().add(H.eyes[1]).multiplyScalar(0.5), m1 = B.eyes[0].clone().add(B.eyes[1]).multiplyScalar(0.5), k = B.eyes[0].distanceTo(B.eyes[1]) / H.eyes[0].distanceTo(H.eyes[1]);
+    const g = H.g.clone(); g.translate(-m0.x, -m0.y, -m0.z); g.scale(k, k, k); g.translate(m1.x, m1.y, m1.z);
+    const m = new THREE.Mesh(g, H.mat(col)); m.castShadow = true; add('DEF-head', m);
+  }
+  const HAIRDO = { sera: [['long', 0x2a1214]], bram: [['buzzed', 0x8e8c88], ['beard', 0xcfccc4]] };
   function makeFighter(cid, pal) {
     const kit = getKit(cid, pal);
     const model = T.SkeletonUtils.clone(bodies[BODY(cid)].root);
@@ -569,8 +608,8 @@ window.makeR3 = function (api) {
         case 'axe': n = 'K_Kick'; break;
         case 'stomp': n = 'K_Kick'; break;
         case 'fly': case 'jkick': n = 'K_Kick'; out.tilt = an === 'fly' ? -act * 18 : 0; break;
-        case 'sweep': out.parts = [['Crouch_Idle_Loop', 0.6, 1]]; { const w = act; out.aims.push(['DEF-thighR', 'DEF-shinR', [0.25, -0.18, 0.95], w], ['DEF-shinR', 'DEF-footR', [0.2, -0.12, 0.97], w]); out.spin = -w * 0.5; } out.side = 'R'; out.limb = 'toe'; break;
-        case 'dkick': out.parts = [['Crouch_Idle_Loop', 0.6, 1]]; out.aims.push(['DEF-thighR', 'DEF-shinR', [0.05, -0.2, 0.98], act], ['DEF-shinR', 'DEF-footR', [0.05, -0.15, 0.99], act]); out.side = 'R'; out.limb = 'toe'; break;
+        case 'sweep': out.parts = [['Crouch_Idle_Loop', 0.6, 1]]; { const w = act; out.aims.push(['DEF-thighR', 'DEF-shinR', [0.3, -0.42, 0.86], w], ['DEF-shinR', 'DEF-footR', [0.25, -0.5, 0.83], w]); out.spin = -w * 0.5; } out.side = 'R'; out.limb = 'toe'; break;
+        case 'dkick': out.parts = [['Crouch_Idle_Loop', 0.6, 1]]; out.aims.push(['DEF-thighR', 'DEF-shinR', [0.05, -0.3, 0.95], act], ['DEF-shinR', 'DEF-footR', [0.05, -0.42, 0.9], act]); out.side = 'R'; out.limb = 'toe'; break;
         case 'djab': out.parts = [['Punch_Jab_U', atkT('Punch_Jab', t, m), 1], ['Crouch_Idle_Loop_L', 0.6, 1]]; out.side = meta.Punch_Jab.side; out.limb = 'hand'; break;
         default: n = 'Punch_Jab';
       }
@@ -928,8 +967,19 @@ window.makeR3 = function (api) {
     a.scene.updateMatrixWorld(true);
     for (const o of a.scene.children) { const b = new THREE.Box3().setFromObject(o, true); o.position.set(0, 0, 0); PR[o.name] = { o, h: Math.max(1e-3, b.max.y - b.min.y), w: Math.max(1e-3, b.max.x - b.min.x), y0: b.min.y }; }
   }).catch(e => console.warn('arena props did not load; using simple shapes', e));
+  // so are the hairstyles: without them, Sera and Bram are bald
+  const _hn = V(); const hairP = Promise.resolve().then(() => mkLoader().loadAsync('assets/hair.glb')).then(a => {
+    for (const o of a.scene.children) {
+      if (!o.isMesh) continue; const src = o.material, e = o.userData.eyes;
+      // the compressed positions are scaled and placed by their node: bake that in
+      o.updateMatrixWorld(true); const g = new THREE.BufferGeometry(); g.setIndex(o.geometry.index); g.setAttribute('position', floats(o.geometry.attributes.position).applyMatrix4(o.matrixWorld));
+      const nm = floats(o.geometry.attributes.normal); for (let i = 0; i < nm.count; i++) _hn.fromBufferAttribute(nm, i).normalize().toArray(nm.array, i * 3); g.setAttribute('normal', nm);
+      g.setAttribute('uv', o.geometry.attributes.uv); g.computeBoundingSphere();
+      HAIR[o.name] = { g, eyes: e.map(p => V(...p)), mat: col => new THREE.MeshStandardMaterial({ map: src.map, normalMap: src.normalMap, color: col, roughness: 0.62, side: THREE.DoubleSide }) };
+    }
+  }).catch(e => console.warn('hairstyles did not load', e));
   const readyP = Promise.resolve().then(() => api.loadAsset()).then(buf => mkLoader().parseAsync(buf, '')).then(async g => {
-    await propsP;
+    await propsP; await hairP;
     // the female body's skeleton is saved as F-<bone>; both answer to the same names
     g.scene.traverse(o => { if (o.name.startsWith('F-')) o.name = o.name.slice(2); });
     analyse('M', g.scene.getObjectByName('Male')); analyse('F', g.scene.getObjectByName('Female')); base = bodies.M.root;

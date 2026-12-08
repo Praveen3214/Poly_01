@@ -1,11 +1,12 @@
 # Titan Clash credits
 
-The six fighters, their costumes, the arenas, the effects and the game code are original to this project.
+The eight fighters, their costumes, the arenas, the effects and the game code are original to this project.
 
 Third-party assets (all free to use, including commercially):
 
 - **Fighter bodies:** Quaternius, *Universal Base Characters* (standard, the free tier: the male and female superhero bodies, with their eyes and brows), CC0 1.0. https://quaternius.com
   Taken from the GitHub copy at `aribornstein/Portal-Boxing` (`assets/source/quaternius/base`), which records the official itch.io archive's SHA-256 and carries Quaternius's CC0 license text (`License_Standard.txt`).
+- **Hairstyles** (Sera's long hair; Bram's buzzed hair and beard): Quaternius, *Universal Base Characters* (standard), the *Hair_Long*, *Hair_Buzzed* and *Hair_Beard* models with their textures, CC0 1.0, from the same copy. The game tints them. `assets/hair.glb` is made by `tools/hair-models.mjs`. It removes the pack's skeleton, keeps each hairstyle in its body's rest space, and compresses the result like the bodies. If it does not load, those two fighters appear without hair.
 - **Skeleton and animations:** Quaternius, *Universal Animation Library* (standard), CC0 1.0. https://quaternius.com
   Taken from the GitHub copy at `J-Ponzo/gltf-universal-animation-library`.
 - **Extra animations** (stance, kick, block, falls, dodges, throw, cast and more): Kay Lousberg, *KayKit Character Animations 1.1*, CC0 1.0. https://kaylousberg.com
