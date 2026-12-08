@@ -534,6 +534,7 @@ window.makeR3 = function (api) {
     const q = Math.min(1, (t - s - a) / r); return Math.min(dur(n) - 0.001, ti + (dur(n) - ti) * (1 - (1 - q) * (1 - q)));
   }
   const bell = (t, c, w) => Math.max(0, 1 - Math.abs(t - c) / w);
+  const GRAV = 95; // the fight's gravity per frame (G in index.html)
   function choose(F, S, lt) {
     const st = F.st, fr = lt, c = CH[F.c], out = { parts: null, tilt: 0, spin: 0, aims: [], lean: 0 };
     if (F.mv) {
@@ -554,13 +555,13 @@ window.makeR3 = function (api) {
         case 'backfist': n = 'Punch_Jab'; out.spin = t <= m.s ? (t / m.s) * Math.PI * 2 : 0; break;
         case 'body': n = 'Punch_Cross'; out.lean = act * 14; arm('Punch_Cross', [0, -0.3, 0.95], [0, -0.35, 0.94], act * 0.8); break;
         case 'elbow': n = 'Punch_Cross'; arm('Punch_Cross', [0, 0.1, 1], [-0.85, 0.25, 0.4], act); out.spin = -act * 0.45; break;
-        case 'upper': crouchUpper(F.mv === 'rage' ? 'K_PunchA' : 'Punch_Cross'); break;
-        case 'dup': crouchUpper('Punch_Cross'); break;
+        case 'upper': crouchUpper(F.mv === 'rage' ? 'K_PunchA' : 'Punch_Cross'); out.side = meta[F.mv === 'rage' ? 'K_PunchA' : 'Punch_Cross'].side; out.limb = 'hand'; break;
+        case 'dup': crouchUpper('Punch_Cross'); out.side = meta.Punch_Cross.side; out.limb = 'hand'; break;
         case 'hammer': n = 'Sword_Attack'; out.lean = act * 10; break;
         case 'palm': case 'grab': n = 'Push_Loop'; out.lean = act * 8; break;
         case 'cast': n = 'Spell_Simple_Shoot'; break;
-        case 'head': out.parts = [['K_Stance', 0.2, 1]]; out.lean = act * 34; break;
-        case 'rush': out.parts = [['K_Run', loopT('K_Run', t / 60), 1]]; out.lean = 26; arm('Punch_Cross', [0.3, -0.2, 0.93], [0.2, 0.3, 0.93], 0.8); break;
+        case 'head': out.parts = [['K_Stance', 0.2, 1]]; out.lean = act * 34; out.limb = 'head'; break;
+        case 'rush': out.parts = [['K_Run', loopT('K_Run', t / 60), 1]]; out.lean = 26; arm('Punch_Cross', [0.3, -0.2, 0.93], [0.2, 0.3, 0.93], 0.8); out.side = meta.Punch_Cross.side; out.limb = 'hand'; break;
         case 'lowk': n = 'K_Kick'; break;
         case 'midk': n = 'K_Kick'; break;
         case 'highk': case 'spin': n = 'K_Kick'; break;
@@ -568,14 +569,15 @@ window.makeR3 = function (api) {
         case 'axe': n = 'K_Kick'; break;
         case 'stomp': n = 'K_Kick'; break;
         case 'fly': case 'jkick': n = 'K_Kick'; out.tilt = an === 'fly' ? -act * 18 : 0; break;
-        case 'sweep': out.parts = [['Crouch_Idle_Loop', 0.6, 1]]; { const w = act; out.aims.push(['DEF-thighR', 'DEF-shinR', [0.25, -0.18, 0.95], w], ['DEF-shinR', 'DEF-footR', [0.2, -0.12, 0.97], w]); out.spin = -w * 0.5; } break;
-        case 'dkick': out.parts = [['Crouch_Idle_Loop', 0.6, 1]]; out.aims.push(['DEF-thighR', 'DEF-shinR', [0.05, -0.2, 0.98], act], ['DEF-shinR', 'DEF-footR', [0.05, -0.15, 0.99], act]); break;
-        case 'djab': out.parts = [['Punch_Jab_U', atkT('Punch_Jab', t, m), 1], ['Crouch_Idle_Loop_L', 0.6, 1]]; break;
+        case 'sweep': out.parts = [['Crouch_Idle_Loop', 0.6, 1]]; { const w = act; out.aims.push(['DEF-thighR', 'DEF-shinR', [0.25, -0.18, 0.95], w], ['DEF-shinR', 'DEF-footR', [0.2, -0.12, 0.97], w]); out.spin = -w * 0.5; } out.side = 'R'; out.limb = 'toe'; break;
+        case 'dkick': out.parts = [['Crouch_Idle_Loop', 0.6, 1]]; out.aims.push(['DEF-thighR', 'DEF-shinR', [0.05, -0.2, 0.98], act], ['DEF-shinR', 'DEF-footR', [0.05, -0.15, 0.99], act]); out.side = 'R'; out.limb = 'toe'; break;
+        case 'djab': out.parts = [['Punch_Jab_U', atkT('Punch_Jab', t, m), 1], ['Crouch_Idle_Loop_L', 0.6, 1]]; out.side = meta.Punch_Jab.side; out.limb = 'hand'; break;
         default: n = 'Punch_Jab';
       }
       if (n) {
         const air = F.mv === 'j', tt = air ? (t <= m.s ? atkT(n, t, m) : meta[n].ti) : atkT(n, t, m); out.parts = out.parts || [[n, tt, 1]];
         out.side = meta[n] ? meta[n].side : 'R'; out.kick = n === 'K_Kick';
+        out.limb = an === 'knee' ? 'shin' : an === 'elbow' ? 'forearm' : out.kick ? 'toe' : 'hand';
         if (n === 'K_Kick') {
           const w = air ? (t > m.s ? 1 : t / m.s) : bell(tt, meta.K_Kick.ti, 0.3);
           if (an === 'lowk') leg([0, -0.62, 0.78], w);
@@ -601,15 +603,22 @@ window.makeR3 = function (api) {
       case 'backdash': out.parts = [['K_DodgeBack', Math.min(dur('K_DodgeBack') - 0.01, sf / 18 * dur('K_DodgeBack')), 1]]; break;
       case 'hit': { const n = F.combo % 2 ? 'Hit_Head' : 'K_HitA'; out.parts = [[n, Math.min(dur(n) * 0.95, (sf / (sf + F.stun + 1)) * dur(n)), 1]]; break; }
       case 'block': out.parts = F.cb ? [['Crouch_Idle_Loop', 0.5, 1]] : [['K_BlockHit', Math.min(dur('K_BlockHit') * 0.9, (sf / (sf + F.stun + 1)) * dur('K_BlockHit')), 1]]; break;
-      case 'air': case 'thrown': {
-        // knocked off the feet: the body whips back from the blow first, then goes limp and falls through the clip
-        const pr = poseOf(F, S.fr), k = Math.min(1, sf / 10), fd = dur('K_FallA');
-        out.parts = [['Hit_Chest', Math.min(dur('Hit_Chest') * 0.6, 0.05 + sf / 40), 1 - k], ['K_FallA', Math.min(fd * 0.42, 0.12 + sf / 90 * fd * 0.3), k]]; out.tilt = pr.rot; break; }
-      case 'down': out.parts = [['K_FallA', 0.28, 1]]; out.tilt = 88; out.downLift = 1; break;
+      case 'air': {
+        /* knocked off the feet: the body whips back from the blow, then falls backward through Death01 so that it is
+           flat by the time it lands. The fall is timed from the fight's own arc (frames left until it lands), and the
+           body is placed so its lowest point is at the fight's height: it lands when the fight says it lands. */
+        const rem = (F.vy + Math.sqrt(Math.max(0, F.vy * F.vy + 2 * GRAV * F.y))) / GRAV, p = Math.min(1, sf / Math.max(1, sf + rem)), k = Math.min(1, sf / 6);
+        const flat = Math.max(0, Math.min(1, (p - 0.7) / 0.3)), fl = flat * flat * (3 - 2 * flat); // settling into the lying pose just before it lands
+        out.parts = [['Hit_Chest', Math.min(dur('Hit_Chest') * 0.6, 0.05 + sf / 40), 1 - k], ['Death01', 0.3 + 0.75 * p, k * (1 - fl)], ['K_GetUp', 0, k * fl]]; out.fit = 1; break; }
+      case 'thrown': { const pr = poseOf(F, S.fr); out.parts = [['K_FallA', 0.28, 1]]; out.tilt = pr.rot; break; }
+      case 'down': {
+        // flat on the floor (the start of the kip-up, K_GetUp); a fighter who will get up starts its leg swing near the end
+        const up = F.hp > 0 ? Math.max(0, (sf - 26) / 14) : 0;
+        out.parts = [['K_GetUp', 0.75 * up, 1]]; out.fit = 1; break; }
       case 'ss': out.parts = [['Walk_Loop', loopT('Walk_Loop', sf / 40), 0.5], ['K_Stance', loopT('K_Stance', fr / 60), 0.5]]; out.roll = F.ssd * Math.min(1, sf / 5) * Math.max(0, 1 - Math.max(0, sf - 12) / 6) * 9; break;
       case 'run': out.parts = [['K_Run', loopT('K_Run', sf / 60), 1]]; out.lean = 8; break;
       case 'wall': out.parts = [['Hit_Chest', Math.min(dur('Hit_Chest') * 0.5, 0.15 + sf / 120), 1]]; out.tilt = -10; break;
-      case 'getup': { const k = Math.min(1, sf / 16); out.parts = [['K_FallA', 0.28, 1 - k], ['Crouch_Idle_Loop', 0.3, k]]; out.tilt = 88 * (1 - k) * (1 - k); out.downLift = 1 - k; break; }
+      case 'getup': out.parts = [['K_GetUp', 0.75 + Math.min(1, sf / 18) * 0.9, 1]]; out.fit = 1; break;
       case 'throwing': out.parts = [['K_ThrowK', Math.min(dur('K_ThrowK') - 0.01, 0.25 + sf / 40 * (dur('K_ThrowK') - 0.25)), 1]]; break;
       case 'win': out.parts = [['K_Summon', Math.min(dur('K_Summon') * 0.97, sf / 60), 1]]; break;
       default: out.parts = [['K_Stance', loopT('K_Stance', fr / 60), 1]];
@@ -630,8 +639,8 @@ window.makeR3 = function (api) {
      target and then turn the hips and chest through it; hits knock the body back by where they land (the head snaps back
      from high hits, the body folds over mid hits, low hits buckle it); blocks jolt it; the chest breathes in a stance.
      The springs overshoot a little and settle, which gives the follow-through that makes it look alive. */
-  const SPR = ['tw', 'hy', 'cp', 'hp', 'ny'], AXY = V(0, 1, 0), AXX = V(1, 0, 0), _sq = Qn();
-  function mech(f, F, O, ch, dt, lt, newSeg) {
+  const SPR = ['tw', 'hy', 'cp', 'hp', 'ny', 'by', 'pb'], AXY = V(0, 1, 0), AXX = V(1, 0, 0), _sq = Qn();
+  function mech(f, F, O, ch, dt, lt, newSeg, hold, frozen) {
     const M = f.mech || (f.mech = Object.fromEntries(SPR.map(k => [k, { x: 0, v: 0, t: 0 }])));
     for (const k of SPR) M[k].t = 0;
     if (F.mv) {
@@ -643,49 +652,95 @@ window.makeR3 = function (api) {
     } else if (F.st === 'idle' || F.st === 'walkF' || F.st === 'walkB' || F.st === 'crouch') {
       const b = Math.sin(lt / 60 * Math.PI * 2 * 0.38); M.cp.t = 0.035 * b; M.hp.t = -0.02 * b;
     }
-    if (newSeg && (F.st === 'hit' || F.st === 'block' || F.st === 'air')) {
-      const am = O.mv && CM[O.c][O.mv], lv = am ? am.lv : 'm', k = 0.6 + Math.min(1, (am ? am.d : 20) / 60), alt = F.combo % 2 ? 1 : -1;
+    // a body that hits the floor bounces a little and its head and chest knock against it
+    if (newSeg && F.st === 'down') { M.by.v += 1.5; M.cp.v -= 5; M.hp.v -= 9; }
+    // the knock from a hit waits until the hit freeze ends: during the freeze fist and body stay touching
+    if (newSeg && (F.st === 'hit' || F.st === 'block' || F.st === 'air')) f.pend = 1;
+    if (f.pend && !hold) {
+      f.pend = 0; const am = O.mv && CM[O.c][O.mv], lv = am ? am.lv : 'm', k = 0.6 + Math.min(1, (am ? am.d : 20) / 60), alt = F.combo % 2 ? 1 : -1;
       if (F.st === 'block') { M.cp.v -= 3.5 * k; M.tw.v += 3 * alt * k; }
       else if (lv === 'h') { M.hp.v -= 15 * k; M.cp.v -= 6 * k; M.ny.v += 7 * alt * k; }
       else if (lv === 'l') { M.cp.v += 6 * k; M.hy.v += 5 * alt * k; M.tw.v -= 4 * alt * k; }
       else { M.cp.v += 11 * k; M.hp.v += 7 * k; M.tw.v += 4 * alt * k; }
+      M.pb.v += (F.st === 'block' ? 1.2 : 2.4) * k;
     }
     // stiff enough to snap, loose enough to overshoot; two small steps keep it steady on slow frames
-    for (let i = 0; i < 2; i++) { const h = dt / 2; for (const kk of SPR) { const S2 = M[kk]; S2.v += (170 * (S2.t - S2.x) - 11 * S2.v) * h; S2.x += S2.v * h; S2.x = Math.max(-0.9, Math.min(0.9, S2.x)); } }
+    if (!frozen) for (let i = 0; i < 2; i++) { const h = dt / 2; for (const kk of SPR) { const S2 = M[kk]; S2.v += (170 * (S2.t - S2.x) - 11 * S2.v) * h; S2.x += S2.v * h; S2.x = Math.max(-0.9, Math.min(0.9, S2.x)); } }
     const rot = (bn, ax, ang) => { const b = f.bones[bn]; if (b && ang) b.quaternion.multiply(_sq.setFromAxisAngle(ax, ang)); };
     rot('DEF-spine001', AXY, M.hy.x); rot('DEF-spine001', AXX, M.cp.x * 0.35);
     rot('DEF-spine003', AXY, M.tw.x); rot('DEF-spine003', AXX, M.cp.x * 0.65);
     rot('DEF-neck', AXX, M.hp.x * 0.4); rot('DEF-head', AXX, M.hp.x * 0.6); rot('DEF-head', AXY, M.ny.x);
   }
   const GROUND = ['DEF-toeL', 'DEF-toeR', 'DEF-footL', 'DEF-footR', 'DEF-handL', 'DEF-handR', 'DEF-head', 'DEF-hips', 'DEF-shinL', 'DEF-shinR', 'DEF-spine003'];
-  function sync(f, F, S, dt, ph, lt, O) {
+  // how far each part of the body reaches out from its bones (at scale 1), to find the body's surface
+  const BR = { 'DEF-hips': 0.14, 'DEF-spine001': 0.15, 'DEF-spine002': 0.16, 'DEF-spine003': 0.16, 'DEF-neck': 0.07, 'DEF-head': 0.11,
+    'DEF-upper_armL': 0.065, 'DEF-upper_armR': 0.065, 'DEF-forearmL': 0.055, 'DEF-forearmR': 0.055, 'DEF-handL': 0.045, 'DEF-handR': 0.045,
+    'DEF-thighL': 0.09, 'DEF-thighR': 0.09, 'DEF-shinL': 0.065, 'DEF-shinR': 0.065, 'DEF-footL': 0.05, 'DEF-footR': 0.05, 'DEF-toeL': 0.03, 'DEF-toeR': 0.03 };
+  const _sc = V(), _sd = V(), _se = V(), _hp = V();
+  // nearest point of a body's surface to p: [gap, point on the surface]
+  function surface(f, p) {
+    let best = 9; const k = f.root.scale.x / 1.12;
+    for (const n in BR) { const b = f.bones[n]; if (!b || !b.parent || !b.parent.isBone) continue;
+      b.parent.getWorldPosition(_sc); b.getWorldPosition(_sd); _sd.sub(_sc); const t = Math.max(0, Math.min(1, _se.copy(p).sub(_sc).dot(_sd) / (_sd.lengthSq() || 1)));
+      _sc.addScaledVector(_sd, t); const g = _sc.distanceTo(p) - BR[n] * k; if (g < best) { best = g; _hp.copy(_sc).addScaledVector(_se.copy(p).sub(_sc).normalize(), BR[n] * k); } }
+    return best;
+  }
+  // the point a strike lands with: the knuckles (a little past the wrist) or the ball of the foot
+  function strikePt(f, out) {
+    const s = f.strike; if (!s) return null;
+    if (s.limb !== 'hand') return f.bones[s.limb === 'head' ? 'DEF-head' : 'DEF-' + s.limb + s.side].getWorldPosition(out);
+    const h = f.bones['DEF-hand' + s.side].getWorldPosition(out), fa = f.bones['DEF-forearm' + s.side].getWorldPosition(_se);
+    return h.addScaledVector(fa.sub(h).normalize(), -0.08 * f.root.scale.x / 1.12);
+  }
+  const _sp = V(), _rp = V();
+  function sync(f, F, S, dt, ph, lt, O, fo) {
     const sc = 1.12 * CH[F.c].sc / 100;
     // where the fighter stands; in slow motion the fight moves only every few frames, so carry on between those steps
     const px = (F.x / FP - 1000) / 100, py = F.y / FP / 100, pz = F.z / FP / 100;
     if (f.lf !== S.lf) { f.pp = f.cp || [px, py, pz]; f.cp = [px, py, pz]; f.lf = S.lf; }
     if (ph && f.pp) f.root.position.set(px + (px - f.pp[0]) * ph, Math.max(0, py + (py - f.pp[1]) * ph), pz + (pz - f.pp[2]) * ph); else f.root.position.set(px, py, pz);
-    f.root.scale.setScalar(sc);
+    f.root.scale.setScalar(sc); f.yaw.position.y = 0;
+    const idx = S.p.indexOf(F), U = Math.hypot(F.fx, F.fz) || 1, ux = F.fx / U, uz = F.fz / U;
+    // stepping into the strike (worked out below, applied from the last frame so it is smooth)
+    f.cOff = f.cOff || 0; f.pb = f.pb || 0; f.root.position.x += ux * (f.cOff - f.pb); f.root.position.z += uz * (f.cOff - f.pb);
     // hit-stop: the fighter who was hit shakes side to side and flashes white for the first frames
     const hv = S.hs > 0 && S.hsv === S.p.indexOf(F), hk = hv ? S.hs / (S.hsN || 1) : 0;
     if (hv && S.hs > (f.phs || 0)) f.fl = 1; // a new freeze just started: flash for ~80 ms of real time, even on slow phones
     f.phs = S.hs; const flash = f.fl || 0; f.fl = Math.max(0, flash - dt * 12);
     if (hv) { const a = (S.hs % 2 ? 1 : -1) * 0.045 * hk * (S.hsN >= 13 ? 1.6 : 1); f.root.position.x += camR.x * a; f.root.position.z += camR.z * a; }
     const Fv = ph ? Object.assign({}, F, { mf: F.mv ? F.mf + ph : F.mf, sf: F.sf + ph }) : F, ch = choose(Fv, S, lt);
+    // the fighter who was hit holds the pose they were hit in for the whole hit freeze (limb aims, lean and turn
+    // included), then the reaction snaps in
+    const react = F.st === 'hit' || F.st === 'block' || F.st === 'air' || F.st === 'wall', hold = S.hs > 0 && S.hsv === idx && react;
+    if (hold && f.lastCh) { const L0 = f.lastCh; Object.assign(ch, { aims: L0.aims, lean: L0.lean, spin: L0.spin, tilt: L0.tilt, roll: L0.roll, fit: L0.fit }); } else f.lastCh = ch;
     // new animation segment?
     const L = f.last, newSeg = F.st !== L.st || F.mv !== L.mv || (F.mv && F.mf < L.mf) || (!F.mv && F.sf < L.sf);
     L.st = F.st; L.mv = F.mv; L.mf = F.mf; L.sf = F.sf;
+    /* when a strike starts, find where its fist or foot will be at the moment it can hit: pose the body as it will be
+       then (clips and limb aims), note that point relative to the fighter, then carry on as normal */
+    if (newSeg) f.reachL = null;
+    if (newSeg && F.mv && fo) {
+      const m = CM[F.c][F.mv], ci = choose(Object.assign({}, F, { mf: m.s + 1 }), S, lt);
+      if (ci.limb) {
+        for (const n in f.acts) f.acts[n].setEffectiveWeight(0);
+        for (const [n, t, w] of ci.parts) { const a = f.act(n); a.time = Math.max(0, Math.min(t, dur(n) - 0.0005)); a.setEffectiveWeight(w); }
+        f.mixer.update(0); f.model.updateMatrixWorld(true); for (const a of ci.aims) aim(f, ...a);
+        f.strike = { side: ci.side === 'L' ? 'L' : 'R', kick: ci.kick, limb: ci.limb };
+        if (strikePt(f, _sp)) { f.yaw.updateWorldMatrix(true, false); f.reachL = f.yaw.worldToLocal(_sp.clone()); }
+      }
+    }
     if (newSeg || !f.layers.length) { f.layers.forEach(l => l.frozen = true); f.layers.push({ w: f.layers.length ? 0 : 1, parts: ch.parts }); }
     const top = f.layers[f.layers.length - 1]; top.parts = ch.parts;
     // reactions cut in fast; strikes blend quickly; going back to a stance or a walk blends gently
-    const fade = Math.min(1, dt * (F.st === 'hit' || F.st === 'block' || F.st === 'air' ? 30 : F.mv ? 20 : 10)); if (top.w < 1) { top.w = Math.min(1, top.w + fade); }
+    const fade = Math.min(1, dt * (react ? 45 : F.mv ? 20 : F.st === 'down' || F.st === 'getup' ? 16 : 10)); if (top.w < 1 && !(S.hs > 0)) { top.w = Math.min(1, top.w + fade); }
     const rest = 1 - top.w, others = f.layers.slice(0, -1), sum = others.reduce((s, l) => s + l.w, 0) || 1;
     others.forEach(l => l.w = l.w / sum * rest); f.layers = f.layers.filter(l => l === top || l.w > 0.01);
     for (const n in f.acts) f.acts[n].setEffectiveWeight(0);
     const used = {};
     for (const l of f.layers) for (const [n, t, w] of l.parts) { const a = f.act(n); const ww = (used[n] || 0) + l.w * w; if (!used[n] || l === top) a.time = Math.max(0, Math.min(t, dur(n) - 0.0005)); used[n] = ww; a.setEffectiveWeight(ww); }
     f.mixer.update(0);
-    f.strike = ch.side ? { side: ch.side === 'L' ? 'L' : 'R', kick: ch.kick } : null;
-    mech(f, Fv, O, ch, dt, lt, newSeg);
+    f.strike = ch.limb ? { side: ch.side === 'L' ? 'L' : 'R', kick: ch.kick, limb: ch.limb } : null;
+    mech(f, Fv, O, ch, dt, lt, newSeg, hold, S.hs > 0);
     // facing, spin, tilt, lean
     const want = Math.atan2(F.fx, F.fz) - 0.32 * F.f;
     if (f.ya === undefined) f.ya = want; let dA = want - f.ya; dA = Math.atan2(Math.sin(dA), Math.cos(dA)); f.ya += dA * Math.min(1, dt * 16);
@@ -693,10 +748,33 @@ window.makeR3 = function (api) {
     f.tilt.rotation.x = -(ch.tilt || 0) * RAD + (ch.lean || 0) * RAD; f.tilt.rotation.z = (ch.roll || 0) * RAD;
     f.model.updateMatrixWorld(true);
     for (const a of ch.aims) aim(f, ...a);
-    // keep the body on the floor
+    /* contact: a strike carries the whole body forward until the fist or foot meets the other fighter's body (the fight
+       checks hits with boxes that reach further than the arms do). It eases in over the wind-up, holds through the hit
+       and its freeze, and eases back over the recovery. A strike that is nowhere near (a whiff) doesn't lunge. */
+    let cT = 0; f.hitPt = null;
+    if (F.mv && fo && f.strike && strikePt(f, _sp)) {
+      const m = CM[F.c][F.mv], t = Fv.mf, a = m.a || 1, r = m.r || 1, sm3 = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
+      const w = S.hs > 0 && S.hsv === 1 - idx ? 1 : t < m.s ? sm3((t - 0.35 * m.s) / (0.65 * m.s)) : t <= m.s + a ? 1 : 1 - sm3((t - m.s - a) / Math.max(8, r * 0.7));
+      const hitter = S.hs > 0 && S.hsv === 1 - idx;
+      if (newSeg) f.cRaw = 0;
+      // how far the body still has to go forward for the strike to touch: measured up to the hit, then held, so the
+      // fighters stay locked together through the hit freeze and part smoothly in the recovery
+      if (w > 0 && !hitter && !F.hit && t <= m.s + a && f.reachL) {
+        f.yaw.updateWorldMatrix(true, false); const P = _rp.copy(f.reachL); f.yaw.localToWorld(P);
+        const g = surface(fo, P), fw = (_hp.x - P.x) * ux + (_hp.z - P.z) * uz;
+        f.cRaw = g + f.cOff < 1.4 ? Math.max(0, Math.min(1.1, (g > 0 ? Math.max(0, fw) : 0) + f.cOff)) : 0; }
+      cT = w * (f.cRaw || 0);
+      if (hitter && !f.hitPt0) { const g = surface(fo, _sp); if (g < 0.3) f.hitPt = _sp.clone().lerp(_hp, 0.5); }
+      f.hitPt0 = hitter;
+    }
+    const dc = (cT - f.cOff) * Math.min(1, dt * 45); f.cOff += dc; f.root.position.x += ux * dc; f.root.position.z += uz * dc;
+    f.pb = Math.max(0, f.mech.pb.x) * 0.25;
+    // keep the body on the floor. Standing: the feet (and anything lower) at the floor. Falling, lying and getting up:
+    // the lowest point of the body's surface at the fight's height, so a falling body lands flat and lies on the floor.
     let lift = 0;
-    if (F.y === 0) { let mn = 9; for (const n of GROUND) { f.bones[n].getWorldPosition(_a); mn = Math.min(mn, _a.y); } lift = (0.02 + (ch.downLift ? 0.03 : 0)) - mn; lift = Math.max(-0.6, Math.min(1.2, lift)) / sc; if (!ch.downLift && F.st !== 'air' && lift < 0 && F.st !== 'getup') lift = Math.max(lift, -0.08 / sc); }
-    f.lift += (lift - f.lift) * Math.min(1, dt * 20); f.yaw.position.y = f.lift;
+    if (ch.fit) { let mn = 9; const k = sc / 1.12; for (const n in BR) { const b = f.bones[n]; if (b) { b.getWorldPosition(_a); mn = Math.min(mn, _a.y - BR[n] * k); } } lift = Math.max(-2, Math.min(2, py + 0.005 - mn)) / sc; }
+    else if (F.y === 0) { let mn = 9; for (const n of GROUND) { f.bones[n].getWorldPosition(_a); mn = Math.min(mn, _a.y); } lift = Math.max(-0.6, Math.min(1.2, 0.02 - mn)) / sc; if (F.st !== 'air' && lift < 0) lift = Math.max(lift, -0.08 / sc); }
+    f.lift += (lift - f.lift) * Math.min(1, dt * (ch.fit ? 40 : 20)); f.yaw.position.y = f.lift + Math.max(0, f.mech.by.x) / sc;
     // glow while raging, rage art flash
     const rg = raging(F) && S.ph === 'fight', pulse = rg ? 0.35 + 0.25 * Math.sin(S.fr * 0.2) : 0;
     const m0 = f.mats[0]; if (flash > 0) { const v = Math.max(pulse, flash); m0.emissive.setRGB(v, v, v); m0.emissiveIntensity = 0.9; } else { m0.emissive.setRGB(pulse, pulse * 0.12, pulse * 0.05); m0.emissiveIntensity = 1; }
@@ -730,8 +808,8 @@ window.makeR3 = function (api) {
 
   /* ---------- effects from game events ---------- */
   const wx = x => (x - 1000) / 100;
-  function effect(e) {
-    const x = wx(e.x) + camN.x * 0.35, y = e.y / 100, z = (e.z || 0) / 100 + camN.z * 0.35, gz = (e.z || 0) / 100;
+  function effect(e, at) {
+    const x = (at ? at.x : wx(e.x)) + camN.x * (at ? 0.12 : 0.35), y = at ? at.y : e.y / 100, z = (at ? at.z : (e.z || 0) / 100) + camN.z * (at ? 0.12 : 0.35), gz = (e.z || 0) / 100;
     if (e.k === 'spark') {
       const col = new THREE.Color(e.col || '#fff2a8'); const big = e.big;
       sprite(glowTex, x, y, z, big ? 1.4 : 0.8, big ? 1.4 : 0.8, 1.2, 0.18, col);
@@ -806,10 +884,12 @@ window.makeR3 = function (api) {
     for (let i = 0; i < 2; i++) {
       const F = S.p[i], pal = api.sidePal(S, i);
       if (!F2[i] || F2[i].cid !== F.c || F2[i].pal !== pal) { dispose(F2[i]); F2[i] = makeFighter(F.c, pal); }
-      sync(F2[i], F, S, dt, ph, lt, S.p[1 - i]);
+      sync(F2[i], F, S, dt, ph, lt, S.p[1 - i], F2[1 - i]);
       if (camS.cine > 0.3 && quality !== 'low') trail(F2[i], F, dt); else F2[i].tp = null;
     }
-    for (const e of fx) if (!e.r3) { e.r3 = 1; if (e.k !== 'text') { effect(e); e.dead = true; } }
+    // a spark goes where the fist or foot actually met the body, not where the fight's hit boxes overlapped
+    const hp = F2[0].hitPt || F2[1].hitPt;
+    for (const e of fx) if (!e.r3) { e.r3 = 1; if (e.k !== 'text') { effect(e, (e.k === 'spark' || e.k === 'guard') && hp); e.dead = true; } }
     updProjs(S, dt);
     stages[S.stage].update(now / 1000);
     sparks.update(dt); glows.update(dt); dust.update(dt); updSprites(dt);
@@ -862,7 +942,7 @@ window.makeR3 = function (api) {
   }).catch(e => { failed = true; console.warn('3D load failed', e); throw e; });
   return {
     ready: readyP, get ok() { return ready; }, get failed() { return failed; },
-    frame, project, resize, portraits, info: () => { const a = renderer.info.autoReset; renderer.info.autoReset = false; renderer.info.reset(); renderer.render(scene, cam); const r = { calls: renderer.info.render.calls, tris: renderer.info.render.triangles }; renderer.info.autoReset = a; return r; },
+    frame, project, resize, portraits, fighter: i => F2[i], info: () => { const a = renderer.info.autoReset; renderer.info.autoReset = false; renderer.info.reset(); renderer.render(scene, cam); const r = { calls: renderer.info.render.calls, tris: renderer.info.render.triangles }; renderer.info.autoReset = a; return r; },
     setQuality(q) { quality = q; applyQuality(); },
     reset() { camS.init = false; for (const [id, o] of projs) { scene.remove(o); } projs.clear(); sparks.clear(); glows.clear(); dust.clear(); }
   };
