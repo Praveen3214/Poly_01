@@ -308,11 +308,12 @@ const ROSTER=['gorr','toro','kira','tao','bolt','sera','bram','ruin'];
    ws = while rising from a crouch, ss = during a sidestep, ff = during a forward dash, rn = while running.
    s startup, a active, r recovery (frames). lv h high / m mid / l low / t throw. hm = homing (hits sidesteps).
    box = [from, to] forward reach and [bottom, top] height, in cm before the fighter's size scale. Sweeps, low kicks and
-   lariats reach as far as the limb does in the 3D view plus a short step in, so they touch what they hit. */
+   lariats reach as far as the limb does in the 3D view plus a short step in, so they touch what they hit; high and
+   spinning kicks, like punches, reach about 33 cm past the leg, which the fighter covers by stepping in. */
 const HB={jab:[25,105,165,212],cross:[25,122,160,212],hook:[15,105,150,210],body:[25,110,95,150],upper:[15,92,100,218],elbow:[15,85,130,190],
-  hammer:[20,120,110,230],palm:[20,115,110,175],lowk:[25,125,0,50],midk:[25,142,88,152],highk:[15,150,160,242],knee:[15,85,80,160],
+  hammer:[20,120,110,230],palm:[20,115,110,175],lowk:[25,125,0,50],midk:[25,142,88,152],highk:[15,115,160,242],knee:[15,85,80,160],
   axe:[20,130,120,240],sweep:[20,95,0,40],djab:[25,110,35,80],dkick:[25,95,0,45],dup:[15,90,60,170],fly:[20,130,80,180],rush:[10,95,60,190],
-  lariat:[10,90,140,215],head:[15,70,150,215],stomp:[20,110,0,60],grab:[15,92,60,200],spin:[15,152,160,242],backfist:[15,115,160,215]};
+  lariat:[10,90,140,215],head:[15,70,150,215],stomp:[20,110,0,60],grab:[15,92,60,200],spin:[15,120,160,242],backfist:[15,115,160,215]};
 const MV=(an,lv,s,a,r,d,o={})=>({an,lv,s,a,r,d,box:HB[an]||HB.jab,hs:lv==='l'?16:18,bs:12,px:800,...o});
 const GEN={
   n1:MV('jab','h',7,3,12,26,{n:'Jab',hs:16,bs:10,px:600,next:[[B.LP,'n1_1'],[B.RP,'n1_2']],tip:'Your fastest attack. Use it to interrupt.'}),

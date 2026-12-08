@@ -574,7 +574,8 @@ window.makeR3 = function (api) {
   }
   const bell = (t, c, w) => Math.max(0, 1 - Math.abs(t - c) / w);
   const GRAV = 95; // the fight's gravity per frame (G in index.html)
-  function choose(F, S, lt) {
+  const _hh = V();
+  function choose(F, S, lt, fo) {
     const st = F.st, fr = lt, c = CH[F.c], out = { parts: null, tilt: 0, spin: 0, aims: [], lean: 0 };
     if (F.mv) {
       const m = CM[F.c][F.mv], t = F.mf; let n = null;
@@ -620,7 +621,12 @@ window.makeR3 = function (api) {
         if (n === 'K_Kick') {
           const w = air ? (t > m.s ? 1 : t / m.s) : bell(tt, meta.K_Kick.ti, 0.3);
           if (an === 'lowk') leg([0, -0.62, 0.78], w);
-          else if (an === 'highk' || an === 'spin') leg([0, 0.66, 0.75], w);
+          else if (an === 'highk' || an === 'spin') {
+            /* the foot at the other fighter's head height, not above it. With the leg aimed at slope y, the foot is
+               about (1.24 + 1.17 y) m up for a fighter of size 1 (measured); the head is a little above its bone */
+            const O = S.p.find(p => p.x !== F.x || p.z !== F.z) || F, k = c.sc / 100;
+            const hy = fo && fo.bones['DEF-head'] ? fo.bones['DEF-head'].getWorldPosition(_hh).y + 0.07 * CH[O.c].sc / 100 : 1.6 * CH[O.c].sc / 100;
+            const y = Math.max(0.05, Math.min(0.55, (hy / k - 1.24) / 1.17)); leg([0, y, Math.sqrt(1 - y * y)], w); }
           else if (an === 'jkick' || an === 'fly') leg([0, -0.4, 0.92], Math.max(w, act));
           else if (an === 'knee') knee([0, 0.6, 0.8], [0, -0.95, 0.3], Math.max(w, act));
           else if (an === 'stomp') knee([0, 0.25, 0.97], [0, -1, 0.12], Math.max(w, act));
@@ -747,7 +753,7 @@ window.makeR3 = function (api) {
     if (hv && S.hs > (f.phs || 0)) f.fl = 1; // a new freeze just started: flash for ~80 ms of real time, even on slow phones
     f.phs = S.hs; const flash = f.fl || 0; f.fl = Math.max(0, flash - dt * 12);
     if (hv) { const a = (S.hs % 2 ? 1 : -1) * 0.045 * hk * (S.hsN >= 13 ? 1.6 : 1); f.root.position.x += camR.x * a; f.root.position.z += camR.z * a; }
-    const Fv = ph ? Object.assign({}, F, { mf: F.mv ? F.mf + ph : F.mf, sf: F.sf + ph }) : F, ch = choose(Fv, S, lt);
+    const Fv = ph ? Object.assign({}, F, { mf: F.mv ? F.mf + ph : F.mf, sf: F.sf + ph }) : F, ch = choose(Fv, S, lt, fo);
     // the fighter who was hit holds the pose they were hit in for the whole hit freeze (limb aims, lean and turn
     // included), then the reaction snaps in
     const react = F.st === 'hit' || F.st === 'block' || F.st === 'air' || F.st === 'wall', hold = S.hs > 0 && S.hsv === idx && react;
@@ -759,7 +765,7 @@ window.makeR3 = function (api) {
        then (clips and limb aims), note that point relative to the fighter, then carry on as normal */
     if (newSeg) f.reachL = null;
     if (newSeg && F.mv && fo) {
-      const m = CM[F.c][F.mv], ci = choose(Object.assign({}, F, { mf: m.s + 1 }), S, lt);
+      const m = CM[F.c][F.mv], ci = choose(Object.assign({}, F, { mf: m.s + 1 }), S, lt, fo);
       if (ci.limb) {
         for (const n in f.acts) f.acts[n].setEffectiveWeight(0);
         for (const [n, t, w] of ci.parts) { const a = f.act(n); a.time = Math.max(0, Math.min(t, dur(n) - 0.0005)); a.setEffectiveWeight(w); }
@@ -799,7 +805,9 @@ window.makeR3 = function (api) {
       // how far the body still has to go forward for the strike to touch: measured up to the hit, then held, so the
       // fighters stay locked together through the hit freeze and part smoothly in the recovery
       if (w > 0 && !hitter && !F.hit && t <= m.s + a && f.reachL) {
-        f.yaw.updateWorldMatrix(true, false); const P = _rp.copy(f.reachL); f.yaw.localToWorld(P);
+        // (facing the way the strike will land: a spinning kick or backfist is mid-turn during its wind-up)
+        const yr = f.yaw.rotation.y; f.yaw.rotation.y = f.ya; f.yaw.updateWorldMatrix(true, false); const P = _rp.copy(f.reachL); f.yaw.localToWorld(P);
+        f.yaw.rotation.y = yr; f.yaw.updateWorldMatrix(true, false);
         const g = surface(fo, P), fw = (_hp.x - P.x) * ux + (_hp.z - P.z) * uz;
         f.cRaw = g + f.cOff < 1.4 ? Math.max(0, Math.min(1.1, (g > 0 ? Math.max(0, fw) : 0) + f.cOff)) : 0; }
       cT = w * (f.cRaw || 0);
