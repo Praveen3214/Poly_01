@@ -467,7 +467,7 @@ CM.ruin.rage.d=Math.trunc(CM.ruin.rage.d*.9);
 function mkF(cid,side){const c=CH[cid];return{c:cid,x:CX+(side?230:-230)*FP,z:0,y:0,vx:0,vz:0,vy:0,pvx:0,pvz:0,fx:side?-U:U,fz:0,f:side?-1:1,
   hp:c.hp,max:c.hp,st:'idle',sf:0,mv:null,mf:0,hit:0,stun:0,jug:0,combo:0,cd:0,prev:0,btn:0,bufB:0,bufT:0,d:5,hist:[],ru:0,inv:0,wins:0,cb:0,thr:-1,
   ssd:0,ssj:0,rise:0,wn:0,last:null}}
-function mkState(c0,c1,stage){return{fr:0,ph:'intro',pf:0,rnd:1,time:60*60,hs:0,p:[mkF(c0,0),mkF(c1,1)],pr:[],pid:0,ev:[],stage,win:-1,perfect:0,hsN:0,hsv:-1,pal:[0,0]}}
+function mkState(c0,c1,stage){return{fr:0,ph:'intro',pf:0,rnd:1,time:60*60,hs:0,p:[mkF(c0,0),mkF(c1,1)],pr:[],pid:0,ev:[],stage,win:-1,perfect:0,hsN:0,hsv:-1,pal:[0,0],sm:0,smr:1,smc:0,lf:0}}
 const ev=(S,t,o)=>S.ev.push({t,...o});
 const raging=F=>F.hp>0&&F.hp*100<F.max*30;
 const dist2=(A,O)=>isqrt((O.x-A.x)*(O.x-A.x)+(O.z-A.z)*(O.z-A.z));
@@ -493,7 +493,7 @@ const actionable=F=>F.st==='idle'||F.st==='walkF'||F.st==='walkB'||F.st==='crouc
 
 function startMove(S,F,key){const m=CM[F.c][key];F.mv=key;F.mf=0;F.hit=0;F.bufB=0;F.bufT=0;F.last=key;
   if(!m.air){F.st='attack';F.sf=0;F.vx=0;F.vz=0}
-  if(key==='rage'){F.ru=1;F.inv=m.s;ev(S,'rage',{i:S.p.indexOf(F)})}else ev(S,'swing',{big:m.d>=70,tier:m.d>=70?2:m.d>=40?1:0})}
+  if(key==='rage'){F.ru=1;F.inv=m.s;ev(S,'rage',{i:S.p.indexOf(F)});slowmo(S,m.s,2,'rage')}else ev(S,'swing',{big:m.d>=70,tier:m.d>=70?2:m.d>=40?1:0})}
 /* Which move does this input start? */
 const DIRK=['','db','d','df','b','n','f','ub','u','uf'];
 function cmdOf(F,b,O){
@@ -611,6 +611,10 @@ function blocks(O,lv,dx,dz){if(dx*O.fx+dz*O.fz<0)return false; // attacked from 
   if(O.d===4)return lv==='h'||lv==='m';if(O.d===1)return lv==='l'||lv==='h';return false}
 /* Hit-stop: both fighters freeze for n frames; v is the fighter who was hit (they shake and flash). */
 function freeze(S,n,v){S.hs=n;S.hsN=n;S.hsv=v}
+/* Slow motion: for the next n frames the fight moves on only every r-th frame (both phones do the same, so online
+   play stays in step); the 3D view blends between those frames so it plays smoothly. A weaker one never cuts a
+   stronger one short. */
+function slowmo(S,n,r,k){if(S.sm>0&&S.smr*S.sm>=r*n)return;S.sm=n;S.smr=r;S.smc=0;ev(S,'slow',{r,k})}
 function land(S,A,O,m,pt,ai,dir){
   const{x,y,z}=pt,dx=dir[0],dz=dir[1];
   if(blocks(O,m.lv,-dx,-dz)){O.cb=O.d===1||(O.st==='crouch')?1:0;set(O,'block');O.stun=m.bs;O.mv=null;O.pvx=Math.trunc(dx*m.px/U);O.pvz=Math.trunc(dz*m.px/U);const tb=m.d>=70?2:m.d>=40?1:0;freeze(S,[5,7,9][tb],1-ai);ev(S,'block',{x,y,z,tier:tb});return 2}
@@ -622,6 +626,12 @@ function land(S,A,O,m,pt,ai,dir){
   else if(m.launch||air||m.kd||O.hp===0||wall){O.jug=air?O.jug+1:0;set(O,'air');O.vy=m.launch?m.launch:air?Math.max(500,1300-O.jug*220):O.hp===0?1300:1100;const k=m.launch?40:air?110:500;O.vx=Math.trunc(dx*k/U);O.vz=Math.trunc(dz*k/U);O.pvx=O.pvz=0}
   else{set(O,'hit');O.stun=m.hs+(ch?8:0)}
   const tier=m.d>=70?2:m.d>=40?1:0;freeze(S,O.hp===0?20:[7,10,13][tier]+(ch?4:0),1-ai);
+  // the big moments play in slow motion: a knockout (slowest when it wins the match), a rage art landing, and a
+  // special, a launcher or a heavy blow landing as a counter hit
+  const mk=A&&A.mv;
+  if(O.hp===0){const fin=S.p[ai].wins>=1;slowmo(S,fin?132:90,fin?4:3,'ko')}
+  else if(mk==='rage')slowmo(S,54,3,'rage');
+  else if((mk==='sp'&&tier>=1)||(ch&&(tier===2||m.launch)))slowmo(S,26,2,'big');
   ev(S,'hit',{x,y,z,big:m.d>=70,ch,dmg,i:ai,tier,ko:O.hp===0,ln:m.launch?1:0});return 1
 }
 function attacks(S,i){
@@ -641,20 +651,21 @@ function projectiles(S){
     const sp=isqrt(p.vx*p.vx+p.vz*p.vz)||1;p.life=0;land(S,null,O,p,{x:p.x,z:p.z,y:p.y},p.o,[Math.trunc(p.vx*U/sp),Math.trunc(p.vz*U/sp)])}
   S.pr=S.pr.filter(p=>p.life>0&&p.x>WL-200*FP&&p.x<WR+200*FP&&p.z>-AH-200*FP&&p.z<AH+200*FP);
 }
-function newRound(S){const w=[S.p[0].wins,S.p[1].wins];S.p=[mkF(S.p[0].c,0),mkF(S.p[1].c,1)];S.p[0].wins=w[0];S.p[1].wins=w[1];S.pr=[];S.rnd++;S.time=60*60;S.ph='intro';S.pf=0;S.win=-1;S.perfect=0;S.hs=0;S.hsN=0;S.hsv=-1}
+function newRound(S){const w=[S.p[0].wins,S.p[1].wins];S.p=[mkF(S.p[0].c,0),mkF(S.p[1].c,1)];S.p[0].wins=w[0];S.p[1].wins=w[1];S.pr=[];S.rnd++;S.time=60*60;S.ph='intro';S.pf=0;S.win=-1;S.perfect=0;S.hs=0;S.hsN=0;S.hsv=-1;S.sm=0;S.smc=0}
 function step(S,inp){
   S.ev=[];S.fr++;S.pf++;
   for(let i=0;i<2;i++)readInput(S.p[i],S.ph==='fight'?inp[i]|0:0);
   if(S.ph==='intro'){if(S.pf===1)ev(S,'round',{n:S.rnd,final:S.p[0].wins===1&&S.p[1].wins===1});if(S.pf===76){ev(S,'fight',{});S.ph='fight';S.pf=0}}
   if(S.hs>0){S.hs--;return}
-  if(S.ph==='ko'&&S.pf<100&&S.pf%2)return;
+  if(S.sm>0){S.sm--;if(++S.smc%S.smr)return}
+  S.lf++;
   if(S.ph==='fight'&&S.time>0&&--S.time===0){S.ph='ko';S.pf=0;const a=S.p[0].hp*1000/S.p[0].max|0,b=S.p[1].hp*1000/S.p[1].max|0;S.win=a>b?0:b>a?1:-1;if(S.win>=0)S.p[S.win].wins++;ev(S,'time',{})}
   for(let i=0;i<2;i++)think(S,i);
   for(let i=0;i<2;i++)physics(S,i);
   separate(S);face(S);projectiles(S);
   attacks(S,0);attacks(S,1);
   if(S.ph==='fight'&&(S.p[0].hp===0||S.p[1].hp===0)){S.ph='ko';S.pf=0;const a=S.p[0].hp,b=S.p[1].hp;S.win=a>b?0:b>a?1:-1;if(S.win>=0){S.p[S.win].wins++;S.perfect=S.p[S.win].hp===S.p[S.win].max?1:0}ev(S,'ko',{perfect:S.perfect,w:S.win})}
-  if(S.ph==='ko'){if(S.pf===130&&S.win>=0){const W=S.p[S.win];if(actionable(W)||W.st==='land')set(W,'win')}
+  if(S.ph==='ko'){if(S.pf>=130&&S.pf<200&&S.win>=0){const W=S.p[S.win];if(W.st!=='win'&&(actionable(W)||W.st==='land'))set(W,'win')}
     if(S.pf>=230){if(S.p[0].wins>=2||S.p[1].wins>=2){S.ph='end';S.pf=0}else newRound(S)}}
 }
 
@@ -883,6 +894,8 @@ const SFX={
   proj(){nz(.35,'bandpass',300,1600,.4);tone('sawtooth',220,440,.25,.08)},
   clash(){tone('square',1200,600,.15,.1,0,.3);nz(.15,'highpass',3000,6000,.3)},tele(){tone('sine',1800,300,.2,.15,0,.3)},
   rage(){tone('sawtooth',110,55,.8,.25,0,.4);nz(.8,'lowpass',2000,200,.5,0,.4)},
+  // slow motion: a deep falling whoomp with a long low rumble
+  slow(k){tone('sine',140,38,k==='big'?.7:1.3,.55,0,.6);nz(k==='big'?.6:1.2,'lowpass',500,80,.5,0,.5);if(k!=='big')tone('triangle',70,35,1.6,.25,.1,.8)},
   bell(){[0,.35].forEach(d=>{tone('sine',1250,1240,1,.3,d,.5);tone('sine',2500,2490,.6,.1,d,.5)})},fight(){tone('square',330,660,.25,.12);tone('square',495,990,.25,.08,.05)},
   round(){tone('triangle',440,440,.18,.15);tone('triangle',660,660,.25,.15,.2)},ui(){tone('triangle',700,900,.06,.1)}};
 /* Announcer: the phone's built-in voice (Google's on Android), so there is nothing to download. */
@@ -1144,6 +1157,7 @@ function handle(evs){const cnt=counting()&&S&&!S.demo,me=meIdx();for(const e of 
   else if(t==='wall'){fx.push({k:'wall',x:e.x/FP,y:e.y/FP,z:ez,t:0});fx.push({k:'text',x:e.x/FP,y:e.y/FP+60,z:ez,txt:'WALL SPLAT',t:0,col:'#ffc83d'});shake=Math.max(shake,11);play('wall');if(mode!=='demo')vib(50)}
   else if(t==='step')play('step');
   else if(t==='tele'){fx.push({k:'puff',x:e.x/FP,y:120,z:ez,t:0});play('tele')}
+  else if(t==='slow'){play('slow',e.k);if(e.k==='ko'&&mode!=='demo')vib(40)}
   else if(t==='rage'){flash=.5;ann={txt:'RAGE ART',t:0,col:'#ff3b30',small:1};play('rage');say('Rage art!',{pitch:.45})}
   else if(t==='round'){ann={txt:e.final?'FINAL ROUND':'ROUND '+e.n,t:0,col:'#fff'};play('round');say(e.final?'Final round':'Round '+e.n)}
   else if(t==='fight'){ann={txt:'FIGHT!',t:0,col:'#ffc83d'};play('fight');say('Fight!',{rate:1.05})}
@@ -1178,15 +1192,22 @@ function render(){
     else if(e.k==='puff'){ctx.fillStyle='#7a3cff';ctx.globalAlpha=Math.max(0,.7-k/20);ctx.beginPath();ctx.arc(x,y,(20+k*3)*zoom,0,7);ctx.fill();e.dead=k>14}
     else if(e.k==='text'){ctx.globalAlpha=Math.max(0,1-k/40);ctx.font=`${Math.round(22*zoom+6)}px Bungee,Impact,sans-serif`;ctx.textAlign='center';ctx.lineWidth=5;ctx.strokeStyle='#120a0a';ctx.strokeText(e.txt,x,y-k);ctx.fillStyle=e.col;ctx.fillText(e.txt,x,y-k);e.dead=k>40}
     ctx.globalAlpha=1}
-  fx=fx.filter(e=>!e.dead);ctx.restore();
+  fx=fx.filter(e=>!e.dead);ctx.restore();slowBars(true);
   if(flash>0){ctx.fillStyle=`rgba(255,255,255,${flash})`;ctx.fillRect(0,0,W,H);flash=Math.max(0,flash-.05)}
   shake*=.85;
   if(!S.demo)hud();
   if(scr==='fight'&&!S.demo&&showTouch())drawTouch();
 }
+// slow motion on screen: black bars close in from the top and bottom; the 2D view also drains its colour
+let barsK=0;
+function slowBars(flat){barsK+=((S.sm>0?1:0)-barsK)*(S.sm>0?.18:.08);if(barsK<=.01)return;
+  if(flat){ctx.save();ctx.globalCompositeOperation='saturation';ctx.globalAlpha=.75*barsK;ctx.fillStyle='#808080';ctx.fillRect(0,0,W,H);ctx.globalCompositeOperation='multiply';ctx.globalAlpha=.35*barsK;ctx.fillStyle='#9fb4d8';ctx.fillRect(0,0,W,H);ctx.restore()}
+  const bh=H*.085*barsK;ctx.fillStyle='#000';ctx.fillRect(0,0,W,bh);ctx.fillRect(0,H-bh,W,bh)}
 function render3(){
   ctx.setTransform(DPR,0,0,DPR,0,0);ctx.clearRect(0,0,W,H);
   R3.frame(S,fx,shake);
+  // cinematic bars slide in while the fight is in slow motion
+  slowBars(false);
   for(const e of fx){if(e.k!=='text'){e.dead=true;continue}e.t++;const[x,y]=R3.project(e.x,e.y,e.z||0),k=e.t;ctx.globalAlpha=Math.max(0,1-k/40);ctx.font=`${Math.round(Math.min(W,H)*.045)}px Bungee,Impact,sans-serif`;ctx.textAlign='center';ctx.lineWidth=5;ctx.strokeStyle='#120a0a';ctx.strokeText(e.txt,x,y-k);ctx.fillStyle=e.col;ctx.fillText(e.txt,x,y-k);e.dead=k>40;ctx.globalAlpha=1}
   fx=fx.filter(e=>!e.dead);
   if(flash>0){ctx.fillStyle=`rgba(255,255,255,${flash})`;ctx.fillRect(0,0,W,H);flash=Math.max(0,flash-.05)}

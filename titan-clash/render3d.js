@@ -31,7 +31,27 @@ window.makeR3 = function (api) {
   function mkComposer() {
     const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 });
     composer = new T.EffectComposer(renderer, rt); composer.addPass(new T.RenderPass(scene, cam));
-    bloom = new T.UnrealBloomPass(new THREE.Vector2(256, 256), 0.35, 0.4, 0.95); composer.addPass(bloom); composer.addPass(new T.OutputPass());
+    bloom = new T.UnrealBloomPass(new THREE.Vector2(256, 256), 0.35, 0.4, 0.95); composer.addPass(bloom); composer.addPass(grade = mkGrade()); composer.addPass(new T.OutputPass());
+  }
+  /* the slow-motion look: colour drains toward a cold steel grey, contrast rises, the edges darken. A plain pass (the
+     composer only needs render and setSize), switched on only while the scene is slowed */
+  let grade = null;
+  function mkGrade() {
+    const mat = new THREE.ShaderMaterial({
+      uniforms: { tDiffuse: { value: null }, k: { value: 0 }, asp: { value: 1 } }, depthTest: false, depthWrite: false,
+      vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }',
+      fragmentShader: `uniform sampler2D tDiffuse; uniform float k, asp; varying vec2 vUv;
+        void main(){ vec4 c = texture2D(tDiffuse, vUv); float l = dot(c.rgb, vec3(.2126, .7152, .0722));
+          vec3 g = mix(c.rgb, vec3(l) * vec3(.86, .95, 1.12), .6 * k);
+          g = mix(g, g * g * 1.9, .22 * k);
+          vec2 q = (vUv - .5) * vec2(asp, 1.); float v = smoothstep(.35, 1.05, length(q));
+          gl_FragColor = vec4(g * (1. - v * .75 * k), c.a); }`
+    });
+    const sc = new THREE.Scene(), oc = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat); q.frustumCulled = false; sc.add(q);
+    return { enabled: false, needsSwap: true, clear: false, renderToScreen: false, mat,
+      setSize(w, h) { mat.uniforms.asp.value = w / Math.max(1, h); },
+      render(r, write, read) { mat.uniforms.tDiffuse.value = read.texture; r.setRenderTarget(this.renderToScreen ? null : write); r.render(sc, oc); },
+      dispose() { mat.dispose(); q.geometry.dispose(); } };
   }
   function applyQuality() {
     const hi = quality !== 'low';
@@ -505,10 +525,17 @@ window.makeR3 = function (api) {
   }
   const dur = n => clips[n].duration;
   const loopT = (n, t) => ((t % dur(n)) + dur(n)) % dur(n);
-  function atkT(n, t, m) { const md = meta[n] || { ti: dur(n) * 0.4 }, ti = md.ti, s = m.s, a = m.a || 1, r = m.r || 1; if (t <= s) return ti * Math.max(0, t) / s; if (t <= s + a) return ti; return Math.min(dur(n) - 0.001, ti + (dur(n) - ti) * Math.min(1, (t - s - a) / r)); }
+  // where in its clip a strike is: a slow wind-up that snaps into the hit, a hold while it can hit, then a recovery that
+  // eases out (not the same speed all the way, which looks mechanical)
+  function atkT(n, t, m) {
+    const md = meta[n] || { ti: dur(n) * 0.4 }, ti = md.ti, s = m.s, a = m.a || 1, r = m.r || 1;
+    if (t <= s) return ti * Math.pow(Math.max(0, t) / s, 1.8);
+    if (t <= s + a) return ti;
+    const q = Math.min(1, (t - s - a) / r); return Math.min(dur(n) - 0.001, ti + (dur(n) - ti) * (1 - (1 - q) * (1 - q)));
+  }
   const bell = (t, c, w) => Math.max(0, 1 - Math.abs(t - c) / w);
-  function choose(F, S) {
-    const st = F.st, fr = S.fr, c = CH[F.c], out = { parts: null, tilt: 0, spin: 0, aims: [], lean: 0 };
+  function choose(F, S, lt) {
+    const st = F.st, fr = lt, c = CH[F.c], out = { parts: null, tilt: 0, spin: 0, aims: [], lean: 0 };
     if (F.mv) {
       const m = CM[F.c][F.mv], t = F.mf; let n = null;
       const act = t <= m.s ? t / m.s : t <= m.s + m.a ? 1 : Math.max(0, 1 - (t - m.s - m.a) / Math.max(4, m.r * 0.6));
@@ -548,6 +575,7 @@ window.makeR3 = function (api) {
       }
       if (n) {
         const air = F.mv === 'j', tt = air ? (t <= m.s ? atkT(n, t, m) : meta[n].ti) : atkT(n, t, m); out.parts = out.parts || [[n, tt, 1]];
+        out.side = meta[n] ? meta[n].side : 'R'; out.kick = n === 'K_Kick';
         if (n === 'K_Kick') {
           const w = air ? (t > m.s ? 1 : t / m.s) : bell(tt, meta.K_Kick.ti, 0.3);
           if (an === 'lowk') leg([0, -0.62, 0.78], w);
@@ -573,7 +601,10 @@ window.makeR3 = function (api) {
       case 'backdash': out.parts = [['K_DodgeBack', Math.min(dur('K_DodgeBack') - 0.01, sf / 18 * dur('K_DodgeBack')), 1]]; break;
       case 'hit': { const n = F.combo % 2 ? 'Hit_Head' : 'K_HitA'; out.parts = [[n, Math.min(dur(n) * 0.95, (sf / (sf + F.stun + 1)) * dur(n)), 1]]; break; }
       case 'block': out.parts = F.cb ? [['Crouch_Idle_Loop', 0.5, 1]] : [['K_BlockHit', Math.min(dur('K_BlockHit') * 0.9, (sf / (sf + F.stun + 1)) * dur('K_BlockHit')), 1]]; break;
-      case 'air': case 'thrown': { const pr = poseOf(F, fr); out.parts = [['K_FallA', 0.28, 1]]; out.tilt = pr.rot; break; }
+      case 'air': case 'thrown': {
+        // knocked off the feet: the body whips back from the blow first, then goes limp and falls through the clip
+        const pr = poseOf(F, S.fr), k = Math.min(1, sf / 10), fd = dur('K_FallA');
+        out.parts = [['Hit_Chest', Math.min(dur('Hit_Chest') * 0.6, 0.05 + sf / 40), 1 - k], ['K_FallA', Math.min(fd * 0.42, 0.12 + sf / 90 * fd * 0.3), k]]; out.tilt = pr.rot; break; }
       case 'down': out.parts = [['K_FallA', 0.28, 1]]; out.tilt = 88; out.downLift = 1; break;
       case 'ss': out.parts = [['Walk_Loop', loopT('Walk_Loop', sf / 40), 0.5], ['K_Stance', loopT('K_Stance', fr / 60), 0.5]]; out.roll = F.ssd * Math.min(1, sf / 5) * Math.max(0, 1 - Math.max(0, sf - 12) / 6) * 9; break;
       case 'run': out.parts = [['K_Run', loopT('K_Run', sf / 60), 1]]; out.lean = 8; break;
@@ -588,34 +619,73 @@ window.makeR3 = function (api) {
   const _a = V(), _b = V(), _d = V(), _t = V(), _q = Qn(), _q2 = Qn(), _q3 = Qn(), _mq = Qn();
   function aim(f, bn, cn, dir, w) {
     if (w <= 0.001) return; const b = f.bones[bn], c = f.bones[cn]; if (!b || !c) return;
+    if (w < 1) w = w * w * (3 - 2 * w); // ease in and out of a held limb pose
     b.getWorldPosition(_a); c.getWorldPosition(_b); _d.subVectors(_b, _a).normalize();
     f.model.getWorldQuaternion(_mq); _t.set(dir[0], dir[1], dir[2]).normalize().applyQuaternion(_mq);
     _q.setFromUnitVectors(_d, _t); _q2.identity().slerp(_q, Math.min(1, w));
     b.getWorldQuaternion(_q3); _q2.multiply(_q3);
     b.parent.getWorldQuaternion(_q); b.quaternion.copy(_q.invert().multiply(_q2)); b.updateMatrixWorld(true);
   }
+  /* Body mechanics: springs on the hips, chest, neck and head, added on top of the clips. Strikes wind up away from the
+     target and then turn the hips and chest through it; hits knock the body back by where they land (the head snaps back
+     from high hits, the body folds over mid hits, low hits buckle it); blocks jolt it; the chest breathes in a stance.
+     The springs overshoot a little and settle, which gives the follow-through that makes it look alive. */
+  const SPR = ['tw', 'hy', 'cp', 'hp', 'ny'], AXY = V(0, 1, 0), AXX = V(1, 0, 0), _sq = Qn();
+  function mech(f, F, O, ch, dt, lt, newSeg) {
+    const M = f.mech || (f.mech = Object.fromEntries(SPR.map(k => [k, { x: 0, v: 0, t: 0 }])));
+    for (const k of SPR) M[k].t = 0;
+    if (F.mv) {
+      const m = CM[F.c][F.mv], t = F.mf, a = m.a || 1, sg = (ch.side || 'R') === 'R' ? 1 : -1, heavy = m.d >= 40 ? 1.35 : 1, kick = ch.kick ? 0.6 : 1;
+      let c;
+      if (t <= m.s) { const p = t / m.s; c = p < 0.5 ? -0.4 * Math.sin(p / 0.5 * Math.PI) : Math.pow((p - 0.5) / 0.5, 2); }
+      else if (t <= m.s + a) c = 1; else c = Math.max(0, 1 - (t - m.s - a) / Math.max(6, m.r || 1));
+      M.tw.t = sg * c * 0.42 * heavy * kick; M.hy.t = sg * c * 0.2 * heavy * kick; M.cp.t = c * 0.09 * heavy;
+    } else if (F.st === 'idle' || F.st === 'walkF' || F.st === 'walkB' || F.st === 'crouch') {
+      const b = Math.sin(lt / 60 * Math.PI * 2 * 0.38); M.cp.t = 0.035 * b; M.hp.t = -0.02 * b;
+    }
+    if (newSeg && (F.st === 'hit' || F.st === 'block' || F.st === 'air')) {
+      const am = O.mv && CM[O.c][O.mv], lv = am ? am.lv : 'm', k = 0.6 + Math.min(1, (am ? am.d : 20) / 60), alt = F.combo % 2 ? 1 : -1;
+      if (F.st === 'block') { M.cp.v -= 3.5 * k; M.tw.v += 3 * alt * k; }
+      else if (lv === 'h') { M.hp.v -= 15 * k; M.cp.v -= 6 * k; M.ny.v += 7 * alt * k; }
+      else if (lv === 'l') { M.cp.v += 6 * k; M.hy.v += 5 * alt * k; M.tw.v -= 4 * alt * k; }
+      else { M.cp.v += 11 * k; M.hp.v += 7 * k; M.tw.v += 4 * alt * k; }
+    }
+    // stiff enough to snap, loose enough to overshoot; two small steps keep it steady on slow frames
+    for (let i = 0; i < 2; i++) { const h = dt / 2; for (const kk of SPR) { const S2 = M[kk]; S2.v += (170 * (S2.t - S2.x) - 11 * S2.v) * h; S2.x += S2.v * h; S2.x = Math.max(-0.9, Math.min(0.9, S2.x)); } }
+    const rot = (bn, ax, ang) => { const b = f.bones[bn]; if (b && ang) b.quaternion.multiply(_sq.setFromAxisAngle(ax, ang)); };
+    rot('DEF-spine001', AXY, M.hy.x); rot('DEF-spine001', AXX, M.cp.x * 0.35);
+    rot('DEF-spine003', AXY, M.tw.x); rot('DEF-spine003', AXX, M.cp.x * 0.65);
+    rot('DEF-neck', AXX, M.hp.x * 0.4); rot('DEF-head', AXX, M.hp.x * 0.6); rot('DEF-head', AXY, M.ny.x);
+  }
   const GROUND = ['DEF-toeL', 'DEF-toeR', 'DEF-footL', 'DEF-footR', 'DEF-handL', 'DEF-handR', 'DEF-head', 'DEF-hips', 'DEF-shinL', 'DEF-shinR', 'DEF-spine003'];
-  function sync(f, F, S, dt) {
+  function sync(f, F, S, dt, ph, lt, O) {
     const sc = 1.12 * CH[F.c].sc / 100;
-    f.root.position.set((F.x / FP - 1000) / 100, F.y / FP / 100, F.z / FP / 100); f.root.scale.setScalar(sc);
+    // where the fighter stands; in slow motion the fight moves only every few frames, so carry on between those steps
+    const px = (F.x / FP - 1000) / 100, py = F.y / FP / 100, pz = F.z / FP / 100;
+    if (f.lf !== S.lf) { f.pp = f.cp || [px, py, pz]; f.cp = [px, py, pz]; f.lf = S.lf; }
+    if (ph && f.pp) f.root.position.set(px + (px - f.pp[0]) * ph, Math.max(0, py + (py - f.pp[1]) * ph), pz + (pz - f.pp[2]) * ph); else f.root.position.set(px, py, pz);
+    f.root.scale.setScalar(sc);
     // hit-stop: the fighter who was hit shakes side to side and flashes white for the first frames
     const hv = S.hs > 0 && S.hsv === S.p.indexOf(F), hk = hv ? S.hs / (S.hsN || 1) : 0;
     if (hv && S.hs > (f.phs || 0)) f.fl = 1; // a new freeze just started: flash for ~80 ms of real time, even on slow phones
     f.phs = S.hs; const flash = f.fl || 0; f.fl = Math.max(0, flash - dt * 12);
     if (hv) { const a = (S.hs % 2 ? 1 : -1) * 0.045 * hk * (S.hsN >= 13 ? 1.6 : 1); f.root.position.x += camR.x * a; f.root.position.z += camR.z * a; }
-    const ch = choose(F, S);
+    const Fv = ph ? Object.assign({}, F, { mf: F.mv ? F.mf + ph : F.mf, sf: F.sf + ph }) : F, ch = choose(Fv, S, lt);
     // new animation segment?
     const L = f.last, newSeg = F.st !== L.st || F.mv !== L.mv || (F.mv && F.mf < L.mf) || (!F.mv && F.sf < L.sf);
     L.st = F.st; L.mv = F.mv; L.mf = F.mf; L.sf = F.sf;
     if (newSeg || !f.layers.length) { f.layers.forEach(l => l.frozen = true); f.layers.push({ w: f.layers.length ? 0 : 1, parts: ch.parts }); }
     const top = f.layers[f.layers.length - 1]; top.parts = ch.parts;
-    const fade = Math.min(1, dt * 14); if (top.w < 1) { top.w = Math.min(1, top.w + fade); }
+    // reactions cut in fast; strikes blend quickly; going back to a stance or a walk blends gently
+    const fade = Math.min(1, dt * (F.st === 'hit' || F.st === 'block' || F.st === 'air' ? 30 : F.mv ? 20 : 10)); if (top.w < 1) { top.w = Math.min(1, top.w + fade); }
     const rest = 1 - top.w, others = f.layers.slice(0, -1), sum = others.reduce((s, l) => s + l.w, 0) || 1;
     others.forEach(l => l.w = l.w / sum * rest); f.layers = f.layers.filter(l => l === top || l.w > 0.01);
     for (const n in f.acts) f.acts[n].setEffectiveWeight(0);
     const used = {};
     for (const l of f.layers) for (const [n, t, w] of l.parts) { const a = f.act(n); const ww = (used[n] || 0) + l.w * w; if (!used[n] || l === top) a.time = Math.max(0, Math.min(t, dur(n) - 0.0005)); used[n] = ww; a.setEffectiveWeight(ww); }
     f.mixer.update(0);
+    f.strike = ch.side ? { side: ch.side === 'L' ? 'L' : 'R', kick: ch.kick } : null;
+    mech(f, Fv, O, ch, dt, lt, newSeg);
     // facing, spin, tilt, lean
     const want = Math.atan2(F.fx, F.fz) - 0.32 * F.f;
     if (f.ya === undefined) f.ya = want; let dA = want - f.ya; dA = Math.atan2(Math.sin(dA), Math.cos(dA)); f.ya += dA * Math.min(1, dt * 16);
@@ -684,7 +754,7 @@ window.makeR3 = function (api) {
   }
 
   /* ---------- camera ---------- */
-  const camS = { x: 0, z: 0, y: 1.4, d: 7, ly: 1.1, ang: 0, init: false }, camN = V(0, 0, 1), camR = V(1, 0, 0); let wallHit = 0;
+  const camS = { x: 0, z: 0, y: 1.4, d: 7, ly: 1.1, ang: 0, init: false, cine: 0, side: 1 }, camN = V(0, 0, 1), camR = V(1, 0, 0); let wallHit = 0;
   function camera(S, dt, shake) {
     const [a, b] = S.p, ax = wx(a.x / FP), az = a.z / FP / 100, bx = wx(b.x / FP), bz = b.z / FP / 100;
     let dx = bx - ax, dz = bz - az; const sep = Math.hypot(dx, dz) || 0.001; dx /= sep; dz /= sep;
@@ -692,9 +762,12 @@ window.makeR3 = function (api) {
     const asp = W / H, th = Math.tan(15 * RAD);
     let d = Math.max((sep / 2 + 2.3) / (th * asp), (3.0 + top * 1.1) / (2 * th), 5.6);
     let ty = 1.2 + top * 0.6, ly = 1.15 + top * 0.6;
-    if (S.ph === 'ko' && S.pf < 110 && S.win >= 0) { const L = S.p[1 - S.win]; mx = (mx + wx(L.x / FP)) / 2; mz = (mz + L.z / FP / 100) / 2; d *= 0.72; ty = 0.9; ly = 0.75; }
+    const koCam = S.ph === 'ko' && S.pf < 110 && S.win >= 0;
+    if (koCam) { const L = S.p[1 - S.win]; mx = (mx + wx(L.x / FP)) / 2; mz = (mz + L.z / FP / 100) / 2; d *= 0.8; ty = 0.9; ly = 0.75; }
     if (S.ph === 'intro' && S.pf < 70) { d *= 0.85 + S.pf / 70 * 0.15; }
-    const wantA = Math.atan2(-dz, dx); // camera normal (-dz, dx): player 1 stays on the left
+    // slow motion: the camera pushes in low and swings round to the side of the fighters, like a replay
+    const C = camS.cine; if (C > 0.001 && !koCam) { d *= 1 - 0.2 * C; ty -= 0.3 * C; ly -= 0.08 * C; }
+    const wantA = Math.atan2(-dz, dx) + camS.side * 0.34 * C; // camera normal (-dz, dx): player 1 stays on the left
     const k = camS.init ? Math.min(1, dt * 5) : 1, ka = camS.init ? Math.min(1, dt * 4) : 1;
     if (!camS.init) camS.ang = wantA; let dA = wantA - camS.ang; dA = Math.atan2(Math.sin(dA), Math.cos(dA)); camS.ang += dA * ka; camS.init = true;
     camS.x += (mx - camS.x) * k; camS.z += (mz - camS.z) * k; camS.d += (d - camS.d) * k; camS.y += (ty - camS.y) * k; camS.ly += (ly - camS.ly) * k;
@@ -709,22 +782,39 @@ window.makeR3 = function (api) {
   }
 
   /* ---------- per frame ---------- */
-  let F2 = [null, null], lastT = performance.now(), slow = 0, slowN = 0;
+  let F2 = [null, null], lastT = performance.now(), slow = 0, slowN = 0, tsc = 1, wasSlow = false;
+  // the bright arc a strike leaves behind it in slow motion
+  const _tp = V(), _tq = V();
+  function trail(f, F, dt) {
+    if (!F.mv || !f.strike) return; const m = CM[F.c][F.mv]; if (F.mf < m.s * 0.6 || F.mf > m.s + (m.a || 1) + 4) return;
+    const b = f.bones[f.strike.kick ? 'DEF-foot' + f.strike.side : 'DEF-hand' + f.strike.side]; if (!b) return;
+    b.getWorldPosition(_tp); const c = new THREE.Color(CH[F.c].col.trim || '#ffd27a'), lp = f.tp || _tp.clone();
+    for (let i = 0; i < 4; i++) { _tq.lerpVectors(lp, _tp, i / 4); glows.add(_tq.x, _tq.y, _tq.z, 0, 0, 0, 0.5, { r: c.r * 0.9 + 0.1, g: c.g * 0.9 + 0.1, b: c.b * 0.9 + 0.1 }, 0, 1); }
+    f.tp = (f.tp || V()).copy(_tp);
+  }
   function frame(S, fx, shake) {
-    const now = performance.now(), raw = (now - lastT) / 1000, dt = Math.min(0.05, raw); lastT = now;
+    const now = performance.now(), raw = (now - lastT) / 1000, dt0 = Math.min(0.05, raw); lastT = now;
+    // slow motion: the fight runs a step every few frames (S.smr), so effects slow down to match and fighters are drawn
+    // part way between steps (ph)
+    const sm = S.sm > 0, r = sm ? S.smr || 1 : 1, ph = sm && r > 1 ? (S.smc % r) / r : 0, lt = (S.lf ?? S.fr) + ph;
+    tsc += (1 / r - tsc) * Math.min(1, dt0 * (sm ? 12 : 4)); const dt = dt0 * tsc;
+    camS.cine += ((sm ? 1 : 0) - camS.cine) * Math.min(1, dt0 * (sm ? 5 : 2.5));
+    if (sm && !wasSlow) camS.side = Math.random() < 0.5 ? -1 : 1; wasSlow = sm;
+    if (grade) { grade.enabled = camS.cine > 0.01; grade.mat.uniforms.k.value = camS.cine; }
     if (quality !== 'low' && raw < 0.5) { slowN++; slow += raw; if (slowN >= 180) { if (slow / slowN > 0.04) { quality = 'low'; applyQuality(); api.onAutoLow && api.onAutoLow(); } slow = 0; slowN = 0; } }
     useStage(S.stage);
     for (let i = 0; i < 2; i++) {
       const F = S.p[i], pal = api.sidePal(S, i);
       if (!F2[i] || F2[i].cid !== F.c || F2[i].pal !== pal) { dispose(F2[i]); F2[i] = makeFighter(F.c, pal); }
-      sync(F2[i], F, S, dt);
+      sync(F2[i], F, S, dt, ph, lt, S.p[1 - i]);
+      if (camS.cine > 0.3 && quality !== 'low') trail(F2[i], F, dt); else F2[i].tp = null;
     }
     for (const e of fx) if (!e.r3) { e.r3 = 1; if (e.k !== 'text') { effect(e); e.dead = true; } }
     updProjs(S, dt);
     stages[S.stage].update(now / 1000);
     sparks.update(dt); glows.update(dt); dust.update(dt); updSprites(dt);
     if (shock.visible) { shockT += dt; const k = shockT / 0.4; shock.scale.setScalar(0.5 + k * 3); shock.material.opacity = Math.max(0, 1 - k); if (k >= 1) shock.visible = false; }
-    camera(S, dt, shake); if (stages[S.stage] && stages[S.stage].far) stages[S.stage].far.rotation.y = camS.ang;
+    camera(S, dt0, shake); if (stages[S.stage] && stages[S.stage].far) stages[S.stage].far.rotation.y = camS.ang;
     if (quality !== 'low' && composer) composer.render(); else renderer.render(scene, cam);
   }
   const _p = V();
