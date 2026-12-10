@@ -296,7 +296,7 @@ const CH={
     col:{skin:'#c79878',skin2:'#966e54',main:'#3b2a20',boot:'#2a1c12',glove:'#f0ece0',trim:'#5a2418',eye:'#2b1d14'},
     blurb:'An old bare-knuckle champion. Hooks, body blows and a haymaker.',
     style:'Boxer. Short reach but heavy hands. Work the body with f+1 and 2,2, then finish with the Iron Haymaker.',
-    sp:{name:'Iron Haymaker',type:'rush',s:18,a:6,r:26,d:120,lv:'h',kd:1,hm:1,vx:1000,px:1600,bs:18,an:'hook',box:[15,115,140,215]}},
+    sp:{name:'Iron Haymaker',type:'rush',s:18,a:6,r:26,d:120,lv:'h',kd:1,hm:1,vx:1000,px:1600,bs:18,an:'hook',box:[15,110,140,215]}},
   ruin:{name:'Gorr Unbound',title:'The Winged Ruin',boss:1,hp:1300,walk:270,dash:1150,sc:122,bulk:1.5,spd:1,pow:120,torso:'bare',acc:'wings',bars:[5,3,5],
     col:{skin:'#9c3524',skin2:'#6a1f16',main:'#2a1414',boot:'#1a0c0c',glove:'#ffb000',trim:'#ffb000',eye:'#ffe14d'},
     blurb:'Gorr reborn in fire and wings. Breathes Hellfire.',
@@ -312,10 +312,10 @@ const ROSTER=['gorr','toro','kira','tao','bolt','sera','bram','ruin'];
    crosses, body blows, uppercuts, elbows, knees and kicks reach about 33 cm past the fist, elbow, knee or foot, which
    the fighter covers by stepping in (the Rage Art dashes in further).
    BOLT-9's longer piston boxes are matched by his arms and legs telescoping out in the 3D view. */
-const HB={jab:[25,105,165,212],cross:[25,98,160,212],hook:[15,105,150,210],body:[25,98,95,150],upper:[15,92,100,218],elbow:[15,65,130,190],
+const HB={jab:[25,105,165,212],cross:[25,98,160,212],hook:[15,105,150,210],body:[25,98,95,150],upper:[15,88,100,218],elbow:[15,65,130,190],
   hammer:[20,120,110,230],palm:[20,115,110,175],lowk:[25,125,0,50],midk:[25,128,88,152],highk:[15,115,160,242],knee:[15,72,80,160],
-  axe:[20,130,120,240],sweep:[20,95,0,40],djab:[25,110,35,80],dkick:[25,95,0,45],dup:[15,90,60,170],fly:[20,130,80,180],rush:[10,95,60,190],
-  lariat:[10,90,140,215],head:[15,70,150,215],stomp:[20,110,0,60],grab:[15,92,60,200],spin:[15,120,160,242],backfist:[15,115,160,215]};
+  axe:[20,130,120,240],sweep:[20,95,0,40],djab:[25,110,35,80],dkick:[25,95,0,45],dup:[15,87,60,170],fly:[20,118,80,180],rush:[10,95,60,190],
+  lariat:[10,90,140,215],head:[15,65,150,215],stomp:[20,110,0,60],grab:[15,92,60,200],spin:[15,120,160,242],backfist:[15,115,160,215]};
 const MV=(an,lv,s,a,r,d,o={})=>({an,lv,s,a,r,d,box:HB[an]||HB.jab,hs:lv==='l'?16:18,bs:12,px:800,...o});
 const GEN={
   n1:MV('jab','h',7,3,12,26,{n:'Jab',hs:16,bs:10,px:600,next:[[B.LP,'n1_1'],[B.RP,'n1_2']],tip:'Your fastest attack. Use it to interrupt.'}),

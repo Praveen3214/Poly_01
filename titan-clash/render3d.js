@@ -560,7 +560,7 @@ window.makeR3 = function (api) {
     }
     // split clips into upper and lower halves for crouch attacks
     const low = /hips|thigh|shin|foot|toe/;
-    for (const n of ['Crouch_Idle_Loop']) clips[n + '_L'] = new THREE.AnimationClip(n + '_L', clips[n].duration, clips[n].tracks.filter(t => low.test(t.name)));
+    for (const n of ['Crouch_Idle_Loop', 'K_PunchA']) clips[n + '_L'] = new THREE.AnimationClip(n + '_L', clips[n].duration, clips[n].tracks.filter(t => low.test(t.name)));
     for (const n of ['Punch_Jab', 'Punch_Cross', 'K_PunchA']) { clips[n + '_U'] = new THREE.AnimationClip(n + '_U', clips[n].duration, clips[n].tracks.filter(t => !low.test(t.name))); meta[n + '_U'] = meta[n]; }
   }
   const dur = n => clips[n].duration;
@@ -595,9 +595,9 @@ window.makeR3 = function (api) {
         // the upper arm drives at the other fighter's chin and the forearm rises into it, so the fist meets the jaw
         const sd = meta[nm] ? meta[nm].side : 'R', d = at('DEF-upper_arm' + sd, 'chin');
         if (d) { const l = Math.hypot(d[0], d[1] + 0.9, d[2]); arm(nm, d, [d[0] / l, (d[1] + 0.9) / l, d[2] / l], w); } else arm(nm, [0, 0.82, 0.57], [0, 1, 0.1], w);
-        out.lean = -w * 10; };
+        out.lean = -w * 3; };
       let an = m.an || 'jab';
-      if (F.mv === 'sp') { const ty = c.sp.type; an = ty === 'proj' ? (F.c === 'bolt' ? 'cross' : 'cast') : ty === 'tele' ? 'midk' : ty === 'rush' ? 'rush' : 'grab'; if (ty === 'tele' && t < m.s - 2) { out.parts = [['K_DodgeBack', Math.min(dur('K_DodgeBack') - 0.01, t / 10 * dur('K_DodgeBack')), 1]]; return out; } }
+      if (F.mv === 'sp') { const ty = c.sp.type; an = ty === 'proj' ? (F.c === 'bolt' ? 'cross' : 'cast') : ty === 'tele' ? 'midk' : ty === 'rush' ? (c.sp.an === 'hook' ? 'haymaker' : 'rush') : 'grab'; if (ty === 'tele' && t < m.s - 2) { out.parts = [['K_DodgeBack', Math.min(dur('K_DodgeBack') - 0.01, t / 10 * dur('K_DodgeBack')), 1]]; return out; } }
       if (F.mv === 'j') an = 'jkick';
       /* what a strike aims at: the head for highs, the chest or stomach for mids, the knee for lows; a fighter in the
          air (a juggle) is hit where the body is. Straights reach full length at it; other strikes only aim at a juggle */
@@ -620,7 +620,23 @@ window.makeR3 = function (api) {
         case 'hammer': n = 'Sword_Attack'; out.lean = act * 10; break;
         case 'palm': case 'grab': n = 'Push_Loop'; out.lean = act * 8; break;
         case 'cast': n = 'Spell_Simple_Shoot'; break;
-        case 'head': out.parts = [['K_Stance', 0.2, 1]]; out.lean = act * 34; out.limb = 'head'; break;
+        case 'head': { // a headbutt: the body pitches forward from the hips just far enough to bring the head down onto
+          // the other fighter's head (the head sits about 0.55 above the hips' pivot, in the body's own size)
+          const k = 1.12 * c.sc / 100, ty = fo && fo.bones['DEF-head'] ? fo.bones['DEF-head'].getWorldPosition(_hh).y : 1.6 * ko;
+          const deg = Math.max(25, Math.min(50, Math.acos(Math.max(-1, Math.min(1, (ty - (F.y / FP / 100) - k) / (0.55 * k)))) / RAD));
+          out.parts = [['K_Stance', 0.2, 1]]; out.lean = act * deg; out.limb = 'head'; break; }
+        case 'haymaker': { /* a wide looping hook thrown with a lunging step: the arm is cocked far out to the side with the
+          elbow bent, swings round at the other fighter's head and lands with the fist coming in across, the body turning
+          into it. The swing is the aim at the head turned outward about the vertical: 110 degrees out (the upper arm) at
+          the start, 35 out at the hit, while the forearm comes from 60 out to 35 in (so the elbow is bent) */
+          const nm = 'Punch_Cross', sd = meta[nm] ? meta[nm].side : 'R', a = m.a || 1;
+          out.parts = [[nm + '_U', atkT(nm, t, m), 1], ['K_PunchA_L', atkT('K_PunchA', t, m), 1]]; out.side = sd; out.limb = 'hand';
+          const d = at('DEF-upper_arm' + sd, 'head') || [0, 0.1, 0.99], sh = fa && fa.bones['DEF-upper_arm' + sd];
+          const sx = sh ? Math.sign(fa.model.worldToLocal(sh.getWorldPosition(_hs)).x) || -1 : -1;
+          const turn = deg => { const cs = Math.cos(deg * RAD), sn = Math.sin(deg * RAD); return [d[0] * cs + sx * d[2] * sn, d[1], d[2] * cs - sx * d[0] * sn]; };
+          const k = t <= m.s ? Math.pow(Math.max(0, t) / m.s, 1.6) : 1, ft = t > m.s + a ? Math.min(1, (t - m.s - a) / 8) : 0; // swing, follow-through
+          arm(nm, turn(110 - 75 * k - 30 * ft), turn(60 - 95 * k - 25 * ft), t <= m.s ? Math.min(1, t / 3) : act);
+          out.spin = (t <= m.s ? 0.3 - 0.65 * k : -0.35) * Math.max(act, t <= m.s ? 1 : 0); out.lean = act * 12; break; }
         case 'rush': out.parts = [['K_Run', loopT('K_Run', t / 60), 1]]; out.lean = 26; arm('Punch_Cross', [0.3, -0.2, 0.93], [0.2, 0.3, 0.93], 0.8); out.side = meta.Punch_Cross.side; out.limb = 'hand'; break;
         case 'lowk': n = 'K_Kick'; break;
         case 'midk': n = 'K_Kick'; break;
@@ -778,6 +794,16 @@ window.makeR3 = function (api) {
     }
     f.model.updateMatrixWorld(true);
   }
+  /* three.js writes a bone's animated value only when it changed since it last wrote it, so while a pose holds still (a
+     hit freeze, slow motion, a stance whose spine doesn't move) the aims and springs put on top of it last frame would
+     stay and pile up, bending the body further each frame. Put back the clean animated pose before each update, and
+     keep it after. */
+  function mix(f) {
+    const B = f.mixB || (f.mixB = Object.values(f.bones)), Q = f.mixQ || (f.mixQ = B.map(b => b.quaternion.clone()));
+    if (f.mixed) for (let i = 0; i < B.length; i++) B[i].quaternion.copy(Q[i]);
+    f.mixer.update(0); f.mixed = 1;
+    for (let i = 0; i < B.length; i++) Q[i].copy(B[i].quaternion);
+  }
   const _sp = V(), _rp = V();
   function sync(f, F, S, dt, ph, lt, O, fo) {
     const sc = 1.12 * CH[F.c].sc / 100;
@@ -808,9 +834,10 @@ window.makeR3 = function (api) {
     if (newSeg && F.mv && fo) {
       const m = CM[F.c][F.mv], ci = choose(Object.assign({}, F, { mf: m.s + 1 }), S, lt, fo, f);
       if (ci.limb) {
+        f.tilt.rotation.x = -(ci.tilt || 0) * RAD + (ci.lean || 0) * RAD;
         for (const n in f.acts) f.acts[n].setEffectiveWeight(0);
         for (const [n, t, w] of ci.parts) { const a = f.act(n); a.time = Math.max(0, Math.min(t, dur(n) - 0.0005)); a.setEffectiveWeight(w); }
-        f.mixer.update(0); f.model.updateMatrixWorld(true); for (const a of ci.aims) aim(f, ...a); piston(f, F, ci, 1);
+        mix(f); f.model.updateMatrixWorld(true); for (const a of ci.aims) aim(f, ...a); piston(f, F, ci, 1);
         f.strike = { side: ci.side === 'L' ? 'L' : 'R', kick: ci.kick, limb: ci.limb };
         if (strikePt(f, _sp)) { f.yaw.updateWorldMatrix(true, false); f.reachL = f.yaw.worldToLocal(_sp.clone()); f.reachSpin = ci.spin || 0; }
       }
@@ -824,7 +851,7 @@ window.makeR3 = function (api) {
     for (const n in f.acts) f.acts[n].setEffectiveWeight(0);
     const used = {};
     for (const l of f.layers) for (const [n, t, w] of l.parts) { const a = f.act(n); const ww = (used[n] || 0) + l.w * w; if (!used[n] || l === top) a.time = Math.max(0, Math.min(t, dur(n) - 0.0005)); used[n] = ww; a.setEffectiveWeight(ww); }
-    f.mixer.update(0);
+    mix(f);
     f.strike = ch.limb ? { side: ch.side === 'L' ? 'L' : 'R', kick: ch.kick, limb: ch.limb } : null;
     mech(f, Fv, O, ch, dt, lt, newSeg, hold, S.hs > 0);
     // facing, spin, tilt, lean
