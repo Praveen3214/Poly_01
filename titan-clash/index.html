@@ -308,10 +308,11 @@ const ROSTER=['gorr','toro','kira','tao','bolt','sera','bram','ruin'];
    ws = while rising from a crouch, ss = during a sidestep, ff = during a forward dash, rn = while running.
    s startup, a active, r recovery (frames). lv h high / m mid / l low / t throw. hm = homing (hits sidesteps).
    box = [from, to] forward reach and [bottom, top] height, in cm before the fighter's size scale. Sweeps, low kicks and
-   lariats reach as far as the limb does in the 3D view plus a short step in, so they touch what they hit; high and
-   spinning kicks, like punches, reach about 33 cm past the leg, which the fighter covers by stepping in. */
-const HB={jab:[25,105,165,212],cross:[25,122,160,212],hook:[15,105,150,210],body:[25,110,95,150],upper:[15,92,100,218],elbow:[15,85,130,190],
-  hammer:[20,120,110,230],palm:[20,115,110,175],lowk:[25,125,0,50],midk:[25,142,88,152],highk:[15,115,160,242],knee:[15,85,80,160],
+   lariats reach as far as the limb does in the 3D view plus a short step in, so they touch what they hit; jabs,
+   crosses, body blows and kicks reach about 33 cm past the fist or foot, which the fighter covers by stepping in.
+   BOLT-9's longer piston boxes are matched by his arms and legs telescoping out in the 3D view. */
+const HB={jab:[25,105,165,212],cross:[25,98,160,212],hook:[15,105,150,210],body:[25,98,95,150],upper:[15,92,100,218],elbow:[15,85,130,190],
+  hammer:[20,120,110,230],palm:[20,115,110,175],lowk:[25,125,0,50],midk:[25,128,88,152],highk:[15,115,160,242],knee:[15,85,80,160],
   axe:[20,130,120,240],sweep:[20,95,0,40],djab:[25,110,35,80],dkick:[25,95,0,45],dup:[15,90,60,170],fly:[20,130,80,180],rush:[10,95,60,190],
   lariat:[10,90,140,215],head:[15,70,150,215],stomp:[20,110,0,60],grab:[15,92,60,200],spin:[15,120,160,242],backfist:[15,115,160,215]};
 const MV=(an,lv,s,a,r,d,o={})=>({an,lv,s,a,r,d,box:HB[an]||HB.jab,hs:lv==='l'?16:18,bs:12,px:800,...o});
@@ -327,7 +328,7 @@ const GEN={
   n12:MV('palm','m',15,3,24,60,{n:'Double palm',px:3000,bs:16,tip:'Pushes them far away; great near a wall.'}),
   n34:MV('fly','m',18,4,24,62,{n:'Leaping kick',hop:1100,kd:1,tip:'Jumps over low attacks.'}),
   f1:MV('body','m',11,3,16,30,{n:'Body blow',hs:18,px:700}),
-  f2:MV('cross','m',20,4,24,80,{n:'Power punch',hs:28,bs:14,px:2200,box:[25,142,110,175],tip:'Slow but huge. Punishable if blocked.'}),
+  f2:MV('cross','m',20,4,24,80,{n:'Power punch',hs:28,bs:14,px:2200,box:[25,98,110,175],tip:'Slow but huge. Punishable if blocked.'}),
   f3:MV('midk','m',15,4,22,48,{n:'Front kick',px:2400,tip:'Pushes them back.'}),
   f4:MV('knee','m',13,4,22,50,{n:'Knee',launch:1300,tip:'Small launcher up close.'}),
   b1:MV('backfist','h',12,3,18,38,{n:'Spinning backfist',hm:1,tip:'Homing: hits sidesteps.'}),
@@ -441,19 +442,19 @@ const PM={
   },
   bolt:{
     n1:{n:'Piston jab',box:[25,125,165,212]},n1_1:{n:'Double piston',box:[25,125,165,212]},
-    n2:MV('cross','h',12,3,18,46,{n:'Long piston',box:[25,150,160,212],tip:'Your longest poke.'}),
-    n4:{n:'Servo kick',box:[25,160,88,152]},
+    n2:MV('cross','h',12,3,18,46,{n:'Long piston',box:[25,125,160,212],tip:'Your longest poke.'}),
+    n4:{n:'Servo kick',box:[25,150,88,152]},
     n12:MV('palm','m',16,4,24,66,{n:'Shock palms',px:3000,hs:28}),
-    f1:MV('body','m',12,3,18,36,{n:'Drill jab',box:[25,140,95,150]}),
-    f2:{n:'Hydraulic punch',d:90,box:[25,160,110,175]},
-    f4:MV('midk','m',16,4,22,56,{n:'Stamp kick',box:[25,165,88,152],px:2400}),
-    b1:MV('backfist','h',14,4,20,50,{n:'Spinning arm',hm:1,box:[15,140,160,215]}),
-    b2:MV('cross','h',16,8,22,58,{n:'Drill punch',box:[25,150,150,200],tip:'Stays active for a long time.'}),
-    d3:{n:'Leg piston',box:[25,155,0,45]},
+    f1:MV('body','m',12,3,18,36,{n:'Drill jab',box:[25,125,95,150]}),
+    f2:{n:'Hydraulic punch',d:90,box:[25,130,110,175]},
+    f4:MV('midk','m',16,4,22,56,{n:'Stamp kick',box:[25,155,88,152],px:2400}),
+    b1:MV('backfist','h',14,4,20,50,{n:'Spinning arm',hm:1,box:[15,135,160,215]}),
+    b2:MV('cross','h',16,8,22,58,{n:'Drill punch',box:[25,125,150,200],tip:'Stays active for a long time.'}),
+    d3:{n:'Leg piston',box:[25,140,0,45]},
     df2:{n:'Lift hammer'},
     db3:{n:'Low servo sweep'},
     ss4:MV('spin','h',16,4,22,60,{n:'Rotor kick',hm:1,kd:1}),
-    ff2:MV('cross','m',15,4,22,66,{n:'Boost punch',box:[25,160,110,175],px:2800}),
+    ff2:MV('cross','m',15,4,22,66,{n:'Boost punch',box:[25,130,110,175],px:2800}),
     rn:MV('rush','m',12,8,26,80,{n:'Ram charge',kd:1}),
     thr1:{n:'Clamp crusher',d:140}
   },

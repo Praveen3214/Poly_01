@@ -575,7 +575,14 @@ window.makeR3 = function (api) {
   }
   const bell = (t, c, w) => Math.max(0, 1 - Math.abs(t - c) / w);
   const GRAV = 95; // the fight's gravity per frame (G in index.html)
-  const _hh = V(), _hs = V();
+  const _hh = V(), _hs = V(), _w1 = V(), _w2 = V(), _wq = new THREE.Quaternion();
+  /* a limb aimed at a part of the other fighter: the direction (in the body's own frame) from one of a's bones to one
+     of o's, or null when either is missing or the target is not in front */
+  function toward(a, bone, o, tb, dy) {
+    if (!a || !o || !a.bones[bone] || !o.bones[tb]) return null;
+    const p = a.bones[bone].getWorldPosition(_w1), q = o.bones[tb].getWorldPosition(_w2); q.y += dy || 0; q.sub(p).normalize();
+    a.model.getWorldQuaternion(_wq).invert(); q.applyQuaternion(_wq); return q.z > 0.35 ? [q.x, q.y, q.z] : null;
+  }
   function choose(F, S, lt, fo, fa) {
     const st = F.st, fr = lt, c = CH[F.c], out = { parts: null, tilt: 0, spin: 0, aims: [], lean: 0 };
     if (F.mv) {
@@ -588,16 +595,21 @@ window.makeR3 = function (api) {
       let an = m.an || 'jab';
       if (F.mv === 'sp') { const ty = c.sp.type; an = ty === 'proj' ? (F.c === 'bolt' ? 'cross' : 'cast') : ty === 'tele' ? 'midk' : ty === 'rush' ? 'rush' : 'grab'; if (ty === 'tele' && t < m.s - 2) { out.parts = [['K_DodgeBack', Math.min(dur('K_DodgeBack') - 0.01, t / 10 * dur('K_DodgeBack')), 1]]; return out; } }
       if (F.mv === 'j') an = 'jkick';
+      /* what a strike aims at: the head for highs, the chest or stomach for mids, the knee for lows; a fighter in the
+         air (a juggle) is hit where the body is. Straights reach full length at it; other strikes only aim at a juggle */
+      const Ot = S.p.find(p => p.x !== F.x || p.z !== F.z), up = Ot && (Ot.y > 0 || Ot.st === 'air'), ko = Ot ? 1.12 * CH[Ot.c].sc / 100 : 1;
+      const at = (bone, kind) => up ? toward(fa, bone, fo, 'DEF-spine002') : kind === 'head' ? toward(fa, bone, fo, 'DEF-head', 0.05 * ko) : kind === 'knee' ? toward(fa, bone, fo, 'DEF-shinL') : toward(fa, bone, fo, kind === 'belly' ? 'DEF-spine001' : 'DEF-spine003');
+      const armAt = (nm, kind, w) => { const sd = meta[nm] ? meta[nm].side : 'R', d = at('DEF-upper_arm' + sd, kind); if (d) arm(nm, d, d, w); return !!d; };
       switch (an) {
-        case 'jab': n = 'Punch_Jab'; break;
-        case 'cross': n = 'Punch_Cross'; break;
-        case 'hook': n = 'K_PunchA'; break;
+        case 'jab': n = 'Punch_Jab'; if (up) armAt('Punch_Jab', 'chest', act * 0.9); break;
+        case 'cross': n = 'Punch_Cross'; armAt('Punch_Cross', m.lv === 'h' ? 'head' : 'chest', act * 0.9); break;
+        case 'hook': n = 'K_PunchA'; if (up) armAt('K_PunchA', 'chest', act * 0.8); break;
         case 'lariat': { n = 'K_PunchA'; // the arm swings at the other fighter's head (often lowered in a guard), from the shoulder
           const sd = meta.K_PunchA ? meta.K_PunchA.side : 'R', sh = fa && fa.bones['DEF-upper_arm' + sd], k = 1.12 * c.sc / 100;
           const y = sh && fo && fo.bones['DEF-head'] ? Math.max(-0.45, Math.min(0.35, (fo.bones['DEF-head'].getWorldPosition(_hh).y + 0.05 * k - sh.getWorldPosition(_hs).y) / (0.62 * k))) : 0.25;
           arm('K_PunchA', [0.15, y, Math.sqrt(1 - y * y - 0.0225)], [0.1, y, Math.sqrt(1 - y * y - 0.01)], act * 0.9); out.spin = -act * 0.6; break; }
         case 'backfist': n = 'Punch_Jab'; out.spin = t <= m.s ? (t / m.s) * Math.PI * 2 : 0; break;
-        case 'body': n = 'Punch_Cross'; out.lean = act * 14; arm('Punch_Cross', [0, -0.3, 0.95], [0, -0.35, 0.94], act * 0.8); break;
+        case 'body': n = 'Punch_Cross'; out.lean = act * 14; if (!armAt('Punch_Cross', 'belly', act * 0.85)) arm('Punch_Cross', [0, -0.3, 0.95], [0, -0.35, 0.94], act * 0.8); break;
         case 'elbow': n = 'Punch_Cross'; arm('Punch_Cross', [0, 0.1, 1], [-0.85, 0.25, 0.4], act); out.spin = -act * 0.45; break;
         case 'upper': crouchUpper(F.mv === 'rage' ? 'K_PunchA' : 'Punch_Cross'); out.side = meta[F.mv === 'rage' ? 'K_PunchA' : 'Punch_Cross'].side; out.limb = 'hand'; break;
         case 'dup': crouchUpper('Punch_Cross'); out.side = meta.Punch_Cross.side; out.limb = 'hand'; break;
@@ -624,7 +636,9 @@ window.makeR3 = function (api) {
         out.limb = an === 'knee' ? 'shin' : an === 'elbow' ? 'forearm' : out.kick ? 'toe' : 'hand';
         if (n === 'K_Kick') {
           const w = air ? (t > m.s ? 1 : t / m.s) : bell(tt, meta.K_Kick.ti, 0.3);
-          if (an === 'lowk') leg([0, -0.62, 0.78], w);
+          const legAt = kind => at('DEF-thigh' + kside, kind);
+          if (an === 'lowk') leg(legAt('knee') || [0, -0.62, 0.78], w);
+          else if (an === 'midk') leg(legAt('belly') || [0, 0.05, 1], w);
           else if (an === 'highk' || an === 'spin') {
             /* the foot at the other fighter's head height, not above it. With the leg aimed at slope y, the foot is
                about (1.24 + 1.17 y) m up for a fighter of size 1 (measured); the head is a little above its bone */
@@ -742,6 +756,22 @@ window.makeR3 = function (api) {
     const h = f.bones['DEF-hand' + s.side].getWorldPosition(out), fa = f.bones['DEF-forearm' + s.side].getWorldPosition(_se);
     return h.addScaledVector(fa.sub(h).normalize(), -0.08 * f.root.scale.x / 1.12);
   }
+  /* BOLT-9's piston limbs: in his long-reach strikes the striking arm or leg telescopes out (both segments lengthen),
+     so the fist or foot reaches what the fight's longer hit box does. PISTON is how far each strike's fist or foot
+     reaches without it (cm before the size scale); the rest of the box, less the usual 35 cm step-in, is the extension. */
+  const PISTON = { jab: 76, cross: 63, body: 62, backfist: 76, midk: 95, dkick: 90 }, _ps = V();
+  function piston(f, F, ch, p) {
+    const r = f.pRest || (f.pRest = {}); for (const n in r) f.bones[n].position.copy(r[n]);
+    if (F.c !== 'bolt' || !F.mv || !ch.limb || !(p > 0)) return;
+    const m = CM[F.c][F.mv], v = PISTON[m.an]; if (!v || !m.box) return;
+    const ext = Math.max(0, m.box[1] - v - 35) * CH[F.c].sc / 1e4 * Math.min(1, p); if (!ext) return;
+    const sd = ch.side === 'L' ? 'L' : 'R';
+    for (const n of ch.limb !== 'hand' ? ['DEF-shin' + sd, 'DEF-foot' + sd] : ['DEF-forearm' + sd, 'DEF-hand' + sd]) {
+      const b = f.bones[n]; if (!r[n]) r[n] = b.position.clone();
+      b.position.copy(r[n]).multiplyScalar(1 + ext / 2 / (r[n].length() * b.parent.getWorldScale(_ps).x));
+    }
+    f.model.updateMatrixWorld(true);
+  }
   const _sp = V(), _rp = V();
   function sync(f, F, S, dt, ph, lt, O, fo) {
     const sc = 1.12 * CH[F.c].sc / 100;
@@ -774,7 +804,7 @@ window.makeR3 = function (api) {
       if (ci.limb) {
         for (const n in f.acts) f.acts[n].setEffectiveWeight(0);
         for (const [n, t, w] of ci.parts) { const a = f.act(n); a.time = Math.max(0, Math.min(t, dur(n) - 0.0005)); a.setEffectiveWeight(w); }
-        f.mixer.update(0); f.model.updateMatrixWorld(true); for (const a of ci.aims) aim(f, ...a);
+        f.mixer.update(0); f.model.updateMatrixWorld(true); for (const a of ci.aims) aim(f, ...a); piston(f, F, ci, 1);
         f.strike = { side: ci.side === 'L' ? 'L' : 'R', kick: ci.kick, limb: ci.limb };
         if (strikePt(f, _sp)) { f.yaw.updateWorldMatrix(true, false); f.reachL = f.yaw.worldToLocal(_sp.clone()); f.reachSpin = ci.spin || 0; }
       }
@@ -798,6 +828,10 @@ window.makeR3 = function (api) {
     f.tilt.rotation.x = -(ch.tilt || 0) * RAD + (ch.lean || 0) * RAD; f.tilt.rotation.z = (ch.roll || 0) * RAD;
     f.model.updateMatrixWorld(true);
     for (const a of ch.aims) aim(f, ...a);
+    { // piston limbs: out over the second half of the wind-up, held through the hit and its freeze, back in the recovery
+      let pw = 0; if (F.mv && F.c === 'bolt') { const m = CM[F.c][F.mv], t = Fv.mf, a = m.a || 1, r = m.r || 1, sm = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
+        pw = S.hs > 0 && S.hsv === 1 - idx ? 1 : t < m.s ? sm((t - 0.5 * m.s) / (0.5 * m.s)) : t <= m.s + a ? 1 : 1 - sm((t - m.s - a) / Math.max(6, r * 0.5)); }
+      piston(f, F, ch, pw); }
     /* contact: a strike carries the whole body forward until the fist or foot meets the other fighter's body (the fight
        checks hits with boxes that reach further than the arms do). It eases in over the wind-up, holds through the hit
        and its freeze, and eases back over the recovery. A strike that is nowhere near (a whiff) doesn't lunge. */
@@ -818,7 +852,9 @@ window.makeR3 = function (api) {
         const yr = f.yaw.rotation.y; f.yaw.rotation.y = f.ya + (f.reachSpin || 0) * F.f; f.yaw.updateWorldMatrix(true, false); const P = _rp.copy(f.reachL); f.yaw.localToWorld(P);
         f.yaw.rotation.y = yr; f.yaw.updateWorldMatrix(true, false);
         const g = surface(fo, P), fw = (_hp.x - P.x) * ux + (_hp.z - P.z) * uz;
-        f.cRaw = g + f.cOff < 1.4 ? Math.max(0, Math.min(1.1, (g > 0 ? Math.max(0, fw) : 0) + f.cOff)) : 0; }
+        // (the Rage Art dashes in: it may cover more ground)
+        const rage = F.mv === 'rage', cap = rage ? 1.7 : 1.1;
+        f.cRaw = g + f.cOff < (rage ? 2 : 1.4) ? Math.max(0, Math.min(cap, (g > 0 ? Math.max(0, fw) : 0) + f.cOff)) : 0; }
       cT = w * (f.cRaw || 0);
       if (hitter && !f.hitPt0) { const g = surface(fo, _sp); if (g < 0.3) f.hitPt = _sp.clone().lerp(_hp, 0.5); }
       f.hitPt0 = hitter;
