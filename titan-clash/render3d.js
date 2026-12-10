@@ -637,8 +637,9 @@ window.makeR3 = function (api) {
           const sx = sh ? Math.sign(fa.model.worldToLocal(sh.getWorldPosition(_hs)).x) || -1 : -1;
           const turn = deg => { const cs = Math.cos(deg * RAD), sn = Math.sin(deg * RAD); return [d[0] * cs + sx * d[2] * sn, d[1], d[2] * cs - sx * d[0] * sn]; };
           const k = t <= m.s ? Math.pow(Math.max(0, t) / m.s, 1.6) : 1, ft = t > m.s + a ? Math.min(1, (t - m.s - a) / 8) : 0; // swing, follow-through
-          arm(nm, turn(110 - 75 * k - 30 * ft), turn(60 - 95 * k - 25 * ft), t <= m.s ? Math.min(1, t / 3) : act);
-          out.spin = (t <= m.s ? 0.3 - 0.65 * k : -0.35) * Math.max(act, t <= m.s ? 1 : 0); out.lean = act * 12; break; }
+          // (the arm draws back and the body turns away over the first few frames, not in one)
+          arm(nm, turn(110 - 75 * k - 30 * ft), turn(60 - 95 * k - 25 * ft), t <= m.s ? Math.min(1, t / 6) : act);
+          out.spin = t <= m.s ? (0.3 - 0.65 * k) * Math.min(1, t / 6) : -0.35 * act; out.lean = act * 12; break; }
         case 'rush': out.parts = [['K_Run', loopT('K_Run', t / 60), 1]]; out.lean = 26; arm('Punch_Cross', [0.3, -0.2, 0.93], [0.2, 0.3, 0.93], 0.8); out.side = meta.Punch_Cross.side; out.limb = 'hand'; break;
         case 'lowk': n = 'K_Kick'; break;
         case 'midk': n = 'K_Kick'; break;
