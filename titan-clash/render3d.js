@@ -591,14 +591,18 @@ window.makeR3 = function (api) {
       const kside = meta.K_Kick.side, leg = (dir, w) => out.aims.push(['DEF-thigh' + kside, 'DEF-shin' + kside, dir, w], ['DEF-shin' + kside, 'DEF-foot' + kside, dir, w]);
       const knee = (th, sh, w) => out.aims.push(['DEF-thigh' + kside, 'DEF-shin' + kside, th, w], ['DEF-shin' + kside, 'DEF-foot' + kside, sh, w]);
       const arm = (nm, ua, fa, w) => { const sd = meta[nm] ? meta[nm].side : 'R'; out.aims.push(['DEF-upper_arm' + sd, 'DEF-forearm' + sd, ua, w], ['DEF-forearm' + sd, 'DEF-hand' + sd, fa, w]); };
-      const crouchUpper = (nm) => { const tt = atkT(nm, t, m), k = t <= m.s ? t / m.s : 1; out.parts = [[nm + '_U', tt, 1], ['Crouch_Idle_Loop_L', 0.6, Math.max(0, 1 - k * 1.3)], [nm, tt, Math.min(1, k * 1.3)]]; const w = bell(t, m.s + 1, m.s * 0.7 + 6); arm(nm, [0, 0.82, 0.57], [0, 1, 0.1], w); out.lean = -w * 10; };
+      const crouchUpper = (nm) => { const tt = atkT(nm, t, m), k = t <= m.s ? t / m.s : 1; out.parts = [[nm + '_U', tt, 1], ['Crouch_Idle_Loop_L', 0.6, Math.max(0, 1 - k * 1.3)], [nm, tt, Math.min(1, k * 1.3)]]; const w = bell(t, m.s + 1, m.s * 0.7 + 6);
+        // the upper arm drives at the other fighter's chin and the forearm rises into it, so the fist meets the jaw
+        const sd = meta[nm] ? meta[nm].side : 'R', d = at('DEF-upper_arm' + sd, 'chin');
+        if (d) { const l = Math.hypot(d[0], d[1] + 0.9, d[2]); arm(nm, d, [d[0] / l, (d[1] + 0.9) / l, d[2] / l], w); } else arm(nm, [0, 0.82, 0.57], [0, 1, 0.1], w);
+        out.lean = -w * 10; };
       let an = m.an || 'jab';
       if (F.mv === 'sp') { const ty = c.sp.type; an = ty === 'proj' ? (F.c === 'bolt' ? 'cross' : 'cast') : ty === 'tele' ? 'midk' : ty === 'rush' ? 'rush' : 'grab'; if (ty === 'tele' && t < m.s - 2) { out.parts = [['K_DodgeBack', Math.min(dur('K_DodgeBack') - 0.01, t / 10 * dur('K_DodgeBack')), 1]]; return out; } }
       if (F.mv === 'j') an = 'jkick';
       /* what a strike aims at: the head for highs, the chest or stomach for mids, the knee for lows; a fighter in the
          air (a juggle) is hit where the body is. Straights reach full length at it; other strikes only aim at a juggle */
       const Ot = S.p.find(p => p.x !== F.x || p.z !== F.z), up = Ot && (Ot.y > 0 || Ot.st === 'air'), ko = Ot ? 1.12 * CH[Ot.c].sc / 100 : 1;
-      const at = (bone, kind) => up ? toward(fa, bone, fo, 'DEF-spine002') : kind === 'head' ? toward(fa, bone, fo, 'DEF-head', 0.05 * ko) : kind === 'knee' ? toward(fa, bone, fo, 'DEF-shinL') : toward(fa, bone, fo, kind === 'belly' ? 'DEF-spine001' : 'DEF-spine003');
+      const at = (bone, kind) => up ? toward(fa, bone, fo, 'DEF-spine002') : kind === 'head' ? toward(fa, bone, fo, 'DEF-head', 0.05 * ko) : kind === 'chin' ? toward(fa, bone, fo, 'DEF-head', -0.02 * ko) : kind === 'knee' ? toward(fa, bone, fo, 'DEF-shinL') : toward(fa, bone, fo, kind === 'belly' ? 'DEF-spine001' : 'DEF-spine003');
       const armAt = (nm, kind, w) => { const sd = meta[nm] ? meta[nm].side : 'R', d = at('DEF-upper_arm' + sd, kind); if (d) arm(nm, d, d, w); return !!d; };
       switch (an) {
         case 'jab': n = 'Punch_Jab'; if (up) armAt('Punch_Jab', 'chest', act * 0.9); break;
@@ -610,7 +614,7 @@ window.makeR3 = function (api) {
           arm('K_PunchA', [0.15, y, Math.sqrt(1 - y * y - 0.0225)], [0.1, y, Math.sqrt(1 - y * y - 0.01)], act * 0.9); out.spin = -act * 0.6; break; }
         case 'backfist': n = 'Punch_Jab'; out.spin = t <= m.s ? (t / m.s) * Math.PI * 2 : 0; break;
         case 'body': n = 'Punch_Cross'; out.lean = act * 14; if (!armAt('Punch_Cross', 'belly', act * 0.85)) arm('Punch_Cross', [0, -0.3, 0.95], [0, -0.35, 0.94], act * 0.8); break;
-        case 'elbow': n = 'Punch_Cross'; arm('Punch_Cross', [0, 0.1, 1], [-0.85, 0.25, 0.4], act); out.spin = -act * 0.45; break;
+        case 'elbow': n = 'Punch_Cross'; arm('Punch_Cross', at('DEF-upper_arm' + (meta.Punch_Cross ? meta.Punch_Cross.side : 'R'), m.lv === 'h' ? 'head' : 'chest') || [0, 0.1, 1], [-0.85, 0.25, 0.4], act); out.spin = -act * 0.45; break;
         case 'upper': crouchUpper(F.mv === 'rage' ? 'K_PunchA' : 'Punch_Cross'); out.side = meta[F.mv === 'rage' ? 'K_PunchA' : 'Punch_Cross'].side; out.limb = 'hand'; break;
         case 'dup': crouchUpper('Punch_Cross'); out.side = meta.Punch_Cross.side; out.limb = 'hand'; break;
         case 'hammer': n = 'Sword_Attack'; out.lean = act * 10; break;
@@ -647,7 +651,9 @@ window.makeR3 = function (api) {
             const ko = 1.12 * CH[O.c].sc / 100, hy = Math.max(1.4 * ko, fo && fo.bones['DEF-head'] ? fo.bones['DEF-head'].getWorldPosition(_hh).y + 0.07 * CH[O.c].sc / 100 : 1.6 * ko);
             const y = Math.max(0.05, Math.min(0.55, (hy / k - 1.24) / 1.17)); leg([0, y, Math.sqrt(1 - y * y)], w); }
           else if (an === 'jkick' || an === 'fly') leg([0, -0.4, 0.92], Math.max(w, act));
-          else if (an === 'knee') knee([0, 0.6, 0.8], [0, -0.95, 0.3], Math.max(w, act));
+          else if (an === 'knee') { // the thigh drives at the stomach, but always rises like a knee (not flat like a kick)
+            const d = legAt('belly'), y = d ? Math.max(0.35, d[1]) : 0.6, hz = d ? Math.sqrt(1 - y * y) / (Math.hypot(d[0], d[2]) || 1) : 0;
+            knee(d ? [d[0] * hz, y, d[2] * hz] : [0, 0.6, 0.8], [0, -0.95, 0.3], Math.max(w, act)); }
           else if (an === 'stomp') knee([0, 0.25, 0.97], [0, -1, 0.12], Math.max(w, act));
           else if (an === 'axe') { const up = t <= m.s ? Math.min(1, t / m.s * 1.4) : 0; leg(up > 0 ? [0, 0.97, 0.25] : [0, 0.1, 0.99], up > 0 ? up : act); }
           if (an === 'spin') out.spin = t <= m.s ? (t / m.s) * Math.PI * 2 : 0;

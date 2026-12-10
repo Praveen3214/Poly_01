@@ -22,7 +22,7 @@
   const BUF = 128;          // saved states kept (frames)
   const MAXRB = 10;         // never predict further than this many frames ahead
   const APP = 'titan-clash-online-v1';
-  const PROTO = 6;          // bump whenever game rules change, so mismatched versions refuse to play
+  const PROTO = 7;          // bump whenever game rules change, so mismatched versions refuse to play
 
   /* ---------- checksum: FNV-1a over a canonical walk of the state ---------- */
   function hashState(S) {
