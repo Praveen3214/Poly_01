@@ -578,10 +578,10 @@ window.makeR3 = function (api) {
   const _hh = V(), _hs = V(), _w1 = V(), _w2 = V(), _wq = new THREE.Quaternion();
   /* a limb aimed at a part of the other fighter: the direction (in the body's own frame) from one of a's bones to one
      of o's, or null when either is missing or the target is not in front */
-  function toward(a, bone, o, tb, dy) {
+  function toward(a, bone, o, tb, dy, minZ = 0.35) {
     if (!a || !o || !a.bones[bone] || !o.bones[tb]) return null;
     const p = a.bones[bone].getWorldPosition(_w1), q = o.bones[tb].getWorldPosition(_w2); q.y += dy || 0; q.sub(p).normalize();
-    a.model.getWorldQuaternion(_wq).invert(); q.applyQuaternion(_wq); return q.z > 0.35 ? [q.x, q.y, q.z] : null;
+    a.model.getWorldQuaternion(_wq).invert(); q.applyQuaternion(_wq); return q.z > minZ ? [q.x, q.y, q.z] : null;
   }
   function choose(F, S, lt, fo, fa) {
     const st = F.st, fr = lt, c = CH[F.c], out = { parts: null, tilt: 0, spin: 0, aims: [], lean: 0 };
@@ -601,8 +601,10 @@ window.makeR3 = function (api) {
       if (F.mv === 'j') an = 'jkick';
       /* what a strike aims at: the head for highs, the chest or stomach for mids, the knee for lows; a fighter in the
          air (a juggle) is hit where the body is. Straights reach full length at it; other strikes only aim at a juggle */
-      const Ot = S.p.find(p => p.x !== F.x || p.z !== F.z), up = Ot && (Ot.y > 0 || Ot.st === 'air'), ko = Ot ? 1.12 * CH[Ot.c].sc / 100 : 1;
-      const at = (bone, kind) => up ? toward(fa, bone, fo, 'DEF-spine002') : kind === 'head' ? toward(fa, bone, fo, 'DEF-head', 0.05 * ko) : kind === 'chin' ? toward(fa, bone, fo, 'DEF-head', -0.02 * ko) : kind === 'knee' ? toward(fa, bone, fo, 'DEF-shinL') : toward(fa, bone, fo, kind === 'belly' ? 'DEF-spine001' : 'DEF-spine003');
+      // (once the strike has landed it keeps the aim it landed with: a knockdown or launcher throws the other fighter
+      // into the air at the hit, which must not swing the limb over to a juggle aim)
+      const Ot = S.p.find(p => p.x !== F.x || p.z !== F.z), up0 = !!Ot && (Ot.y > 0 || Ot.st === 'air'), up = fa ? (F.hit ? !!fa.upHeld : (fa.upHeld = up0)) : up0, ko = Ot ? 1.12 * CH[Ot.c].sc / 100 : 1;
+      const at = (bone, kind) => up ? toward(fa, bone, fo, 'DEF-spine002') : kind === 'head' ? toward(fa, bone, fo, 'DEF-head', 0.05 * ko) : kind === 'chin' ? toward(fa, bone, fo, 'DEF-head', -0.02 * ko) : kind === 'knee' ? toward(fa, bone, fo, 'DEF-shinL') : kind === 'foot' ? toward(fa, bone, fo, 'DEF-footL', 0.06 * ko, 0.05) : toward(fa, bone, fo, kind === 'belly' ? 'DEF-spine001' : 'DEF-spine003');
       const armAt = (nm, kind, w) => { const sd = meta[nm] ? meta[nm].side : 'R', d = at('DEF-upper_arm' + sd, kind); if (d) arm(nm, d, d, w); return !!d; };
       switch (an) {
         case 'jab': n = 'Punch_Jab'; if (up) armAt('Punch_Jab', 'chest', act * 0.9); break;
@@ -670,7 +672,10 @@ window.makeR3 = function (api) {
           else if (an === 'knee') { // the thigh drives at the stomach, but always rises like a knee (not flat like a kick)
             const d = legAt('belly'), y = d ? Math.max(0.35, d[1]) : 0.6, hz = d ? Math.sqrt(1 - y * y) / (Math.hypot(d[0], d[2]) || 1) : 0;
             knee(d ? [d[0] * hz, y, d[2] * hz] : [0, 0.6, 0.8], [0, -0.95, 0.3], Math.max(w, act)); }
-          else if (an === 'stomp') knee([0, 0.25, 0.97], [0, -1, 0.12], Math.max(w, act));
+          else if (an === 'stomp') { // a stamp: the straight leg drives the heel down onto the other fighter's front foot and shin
+            // (from a jump the foot is far below: keep the leg reaching forward, not straight down)
+            let d = legAt('foot'); if (d && d[2] < 0.45) { const l = Math.hypot(d[0], d[1], 0.45); d = [d[0] / l, d[1] / l, 0.45 / l]; }
+            if (d) leg(d, Math.max(w, act)); else knee([0, 0.25, 0.97], [0, -1, 0.12], Math.max(w, act)); }
           else if (an === 'axe') { const up = t <= m.s ? Math.min(1, t / m.s * 1.4) : 0; leg(up > 0 ? [0, 0.97, 0.25] : [0, 0.1, 0.99], up > 0 ? up : act); }
           if (an === 'spin') out.spin = t <= m.s ? (t / m.s) * Math.PI * 2 : 0;
         }
