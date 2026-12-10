@@ -516,10 +516,11 @@ window.makeR3 = function (api) {
   // a hairstyle from assets/hair.glb, moved from the eyes of the body it was made for onto this body's eyes
   const HAIR = {};
   function hair(B, name, col, add) {
-    const H = HAIR[name]; if (!H) return;
-    const m0 = H.eyes[0].clone().add(H.eyes[1]).multiplyScalar(0.5), m1 = B.eyes[0].clone().add(B.eyes[1]).multiplyScalar(0.5), k = B.eyes[0].distanceTo(B.eyes[1]) / H.eyes[0].distanceTo(H.eyes[1]);
-    const g = H.g.clone(); g.translate(-m0.x, -m0.y, -m0.z); g.scale(k, k, k); g.translate(m1.x, m1.y, m1.z);
-    const m = new THREE.Mesh(g, H.mat(col)); m.castShadow = true; add('DEF-head', m);
+    const H = HAIR[name]; if (!H) return; H.fit = H.fit || new Map(); H.mats = H.mats || {}; // one fitted copy per body, one material per colour
+    let g = H.fit.get(B);
+    if (!g) { const m0 = H.eyes[0].clone().add(H.eyes[1]).multiplyScalar(0.5), m1 = B.eyes[0].clone().add(B.eyes[1]).multiplyScalar(0.5), k = B.eyes[0].distanceTo(B.eyes[1]) / H.eyes[0].distanceTo(H.eyes[1]);
+      g = H.g.clone(); g.translate(-m0.x, -m0.y, -m0.z); g.scale(k, k, k); g.translate(m1.x, m1.y, m1.z); H.fit.set(B, g); }
+    const m = new THREE.Mesh(g, H.mats[col] || (H.mats[col] = H.mat(col))); m.castShadow = true; add('DEF-head', m);
   }
   const HAIRDO = { sera: [['long', 0x2a1214]], bram: [['buzzed', 0x8e8c88], ['beard', 0xcfccc4]] };
   function makeFighter(cid, pal) {
@@ -574,8 +575,8 @@ window.makeR3 = function (api) {
   }
   const bell = (t, c, w) => Math.max(0, 1 - Math.abs(t - c) / w);
   const GRAV = 95; // the fight's gravity per frame (G in index.html)
-  const _hh = V();
-  function choose(F, S, lt, fo) {
+  const _hh = V(), _hs = V();
+  function choose(F, S, lt, fo, fa) {
     const st = F.st, fr = lt, c = CH[F.c], out = { parts: null, tilt: 0, spin: 0, aims: [], lean: 0 };
     if (F.mv) {
       const m = CM[F.c][F.mv], t = F.mf; let n = null;
@@ -591,7 +592,10 @@ window.makeR3 = function (api) {
         case 'jab': n = 'Punch_Jab'; break;
         case 'cross': n = 'Punch_Cross'; break;
         case 'hook': n = 'K_PunchA'; break;
-        case 'lariat': n = 'K_PunchA'; arm('K_PunchA', [0.15, 0.25, 0.95], [0.1, 0.25, 0.96], act * 0.9); out.spin = -act * 0.6; break;
+        case 'lariat': { n = 'K_PunchA'; // the arm swings at the other fighter's head (often lowered in a guard), from the shoulder
+          const sd = meta.K_PunchA ? meta.K_PunchA.side : 'R', sh = fa && fa.bones['DEF-upper_arm' + sd], k = 1.12 * c.sc / 100;
+          const y = sh && fo && fo.bones['DEF-head'] ? Math.max(-0.45, Math.min(0.35, (fo.bones['DEF-head'].getWorldPosition(_hh).y + 0.05 * k - sh.getWorldPosition(_hs).y) / (0.62 * k))) : 0.25;
+          arm('K_PunchA', [0.15, y, Math.sqrt(1 - y * y - 0.0225)], [0.1, y, Math.sqrt(1 - y * y - 0.01)], act * 0.9); out.spin = -act * 0.6; break; }
         case 'backfist': n = 'Punch_Jab'; out.spin = t <= m.s ? (t / m.s) * Math.PI * 2 : 0; break;
         case 'body': n = 'Punch_Cross'; out.lean = act * 14; arm('Punch_Cross', [0, -0.3, 0.95], [0, -0.35, 0.94], act * 0.8); break;
         case 'elbow': n = 'Punch_Cross'; arm('Punch_Cross', [0, 0.1, 1], [-0.85, 0.25, 0.4], act); out.spin = -act * 0.45; break;
@@ -625,7 +629,8 @@ window.makeR3 = function (api) {
             /* the foot at the other fighter's head height, not above it. With the leg aimed at slope y, the foot is
                about (1.24 + 1.17 y) m up for a fighter of size 1 (measured); the head is a little above its bone */
             const O = S.p.find(p => p.x !== F.x || p.z !== F.z) || F, k = c.sc / 100;
-            const hy = fo && fo.bones['DEF-head'] ? fo.bones['DEF-head'].getWorldPosition(_hh).y + 0.07 * CH[O.c].sc / 100 : 1.6 * CH[O.c].sc / 100;
+            // (never below a standing guard's head: a high kick goes over a crouch, as the fight says it does)
+            const ko = 1.12 * CH[O.c].sc / 100, hy = Math.max(1.4 * ko, fo && fo.bones['DEF-head'] ? fo.bones['DEF-head'].getWorldPosition(_hh).y + 0.07 * CH[O.c].sc / 100 : 1.6 * ko);
             const y = Math.max(0.05, Math.min(0.55, (hy / k - 1.24) / 1.17)); leg([0, y, Math.sqrt(1 - y * y)], w); }
           else if (an === 'jkick' || an === 'fly') leg([0, -0.4, 0.92], Math.max(w, act));
           else if (an === 'knee') knee([0, 0.6, 0.8], [0, -0.95, 0.3], Math.max(w, act));
@@ -753,7 +758,7 @@ window.makeR3 = function (api) {
     if (hv && S.hs > (f.phs || 0)) f.fl = 1; // a new freeze just started: flash for ~80 ms of real time, even on slow phones
     f.phs = S.hs; const flash = f.fl || 0; f.fl = Math.max(0, flash - dt * 12);
     if (hv) { const a = (S.hs % 2 ? 1 : -1) * 0.045 * hk * (S.hsN >= 13 ? 1.6 : 1); f.root.position.x += camR.x * a; f.root.position.z += camR.z * a; }
-    const Fv = ph ? Object.assign({}, F, { mf: F.mv ? F.mf + ph : F.mf, sf: F.sf + ph }) : F, ch = choose(Fv, S, lt, fo);
+    const Fv = ph ? Object.assign({}, F, { mf: F.mv ? F.mf + ph : F.mf, sf: F.sf + ph }) : F, ch = choose(Fv, S, lt, fo, f);
     // the fighter who was hit holds the pose they were hit in for the whole hit freeze (limb aims, lean and turn
     // included), then the reaction snaps in
     const react = F.st === 'hit' || F.st === 'block' || F.st === 'air' || F.st === 'wall', hold = S.hs > 0 && S.hsv === idx && react;
@@ -765,13 +770,13 @@ window.makeR3 = function (api) {
        then (clips and limb aims), note that point relative to the fighter, then carry on as normal */
     if (newSeg) f.reachL = null;
     if (newSeg && F.mv && fo) {
-      const m = CM[F.c][F.mv], ci = choose(Object.assign({}, F, { mf: m.s + 1 }), S, lt, fo);
+      const m = CM[F.c][F.mv], ci = choose(Object.assign({}, F, { mf: m.s + 1 }), S, lt, fo, f);
       if (ci.limb) {
         for (const n in f.acts) f.acts[n].setEffectiveWeight(0);
         for (const [n, t, w] of ci.parts) { const a = f.act(n); a.time = Math.max(0, Math.min(t, dur(n) - 0.0005)); a.setEffectiveWeight(w); }
         f.mixer.update(0); f.model.updateMatrixWorld(true); for (const a of ci.aims) aim(f, ...a);
         f.strike = { side: ci.side === 'L' ? 'L' : 'R', kick: ci.kick, limb: ci.limb };
-        if (strikePt(f, _sp)) { f.yaw.updateWorldMatrix(true, false); f.reachL = f.yaw.worldToLocal(_sp.clone()); }
+        if (strikePt(f, _sp)) { f.yaw.updateWorldMatrix(true, false); f.reachL = f.yaw.worldToLocal(_sp.clone()); f.reachSpin = ci.spin || 0; }
       }
     }
     if (newSeg || !f.layers.length) { f.layers.forEach(l => l.frozen = true); f.layers.push({ w: f.layers.length ? 0 : 1, parts: ch.parts }); }
@@ -804,9 +809,13 @@ window.makeR3 = function (api) {
       if (newSeg) f.cRaw = 0;
       // how far the body still has to go forward for the strike to touch: measured up to the hit, then held, so the
       // fighters stay locked together through the hit freeze and part smoothly in the recovery
-      if (w > 0 && !hitter && !F.hit && t <= m.s + a && f.reachL) {
-        // (facing the way the strike will land: a spinning kick or backfist is mid-turn during its wind-up)
-        const yr = f.yaw.rotation.y; f.yaw.rotation.y = f.ya; f.yaw.updateWorldMatrix(true, false); const P = _rp.copy(f.reachL); f.yaw.localToWorld(P);
+      // a high strike passes over a crouching fighter: it whiffs, so no lunge
+      const ducked = m.lv === 'h' && O && (O.st === 'crouch' || (O.mv && CM[O.c][O.mv] && CM[O.c][O.mv].cr));
+      if (ducked && !F.hit) f.cRaw = 0;
+      else if (w > 0 && !hitter && !F.hit && t <= m.s + a && f.reachL) {
+        // (turned the way the body will be when it lands: a spinning kick or backfist is mid-turn during its wind-up,
+        // a lariat or sweep stays part-turned)
+        const yr = f.yaw.rotation.y; f.yaw.rotation.y = f.ya + (f.reachSpin || 0) * F.f; f.yaw.updateWorldMatrix(true, false); const P = _rp.copy(f.reachL); f.yaw.localToWorld(P);
         f.yaw.rotation.y = yr; f.yaw.updateWorldMatrix(true, false);
         const g = surface(fo, P), fw = (_hp.x - P.x) * ux + (_hp.z - P.z) * uz;
         f.cRaw = g + f.cOff < 1.4 ? Math.max(0, Math.min(1.1, (g > 0 ? Math.max(0, fw) : 0) + f.cOff)) : 0; }
