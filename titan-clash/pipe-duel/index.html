@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#0f2230">
+<title>Pipe Duel</title>
+<meta name="description" content="Two flows, one board. Lay pipe ahead of your flow, cut off your friend's, and keep yours running longest.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bowlby+One&family=Nunito:wght@700;800;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a quick, cheeky workshop duel
+   IDEA: two flows race across one board; the last one still running wins
+   COLOUR and TYPE: deep pipe-blue ink #0f2230, brass #d4a63a, cyan flow #22d3ee vs orange flow #ff8a1f; Bowlby One + Nunito */
+:root{color-scheme:dark;--ink:#0f2230;--brass:#d4a63a;--c0:#22d3ee;--c1:#ff8a1f;--dim:#bcd0da;--line:#2f5266;--panel:#132c3c}
+html,body{margin:0;height:100%;background:var(--ink);overflow:hidden;overscroll-behavior:none}
+body{font:800 17px/1.4 Nunito,system-ui,sans-serif;color:#f3fbff;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+#gl{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block}
+.scr{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;overflow:auto;padding:max(12px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));background:radial-gradient(circle at 50% 40%,#0f223088,#0f2230f0 75%)}
+.box{width:min(760px,100%);text-align:center;margin:auto}
+.logo{font:400 clamp(46px,11vw,100px)/.95 "Bowlby One",Impact,sans-serif;margin:0;color:var(--brass);letter-spacing:1px;text-shadow:0 5px 0 #6b4a0b,0 14px 30px #000b}
+.logo span{color:var(--c0);text-shadow:0 5px 0 #0e6170,0 14px 30px #000b}
+.tag{color:var(--dim);margin:10px auto 18px;max-width:540px;font-size:18px}
+.menu{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;max-width:620px;margin:0 auto}
+.b{font:900 19px/1.1 Nunito,sans-serif;color:#2a1c02;background:var(--brass);border:0;border-radius:12px;min-height:52px;padding:12px 16px;cursor:pointer;box-shadow:0 5px 0 #7a5a10;touch-action:manipulation}
+.b small{display:block;font:800 14px/1.25 Nunito,sans-serif;margin-top:4px;opacity:.85}
+.b.alt{background:#24485c;color:#f3fbff;box-shadow:0 5px 0 #0c2230}
+.b.cyan{background:var(--c0);color:#062a33;box-shadow:0 5px 0 #0e6170}
+.b.orange{background:var(--c1);color:#3a1800;box-shadow:0 5px 0 #8a3e00}
+.b:disabled{opacity:.45}
+.b:focus-visible,input:focus-visible,.pc:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.card{border:2px solid var(--line);border-radius:18px;padding:22px 20px}
+h2{font:400 30px/1.1 "Bowlby One",Impact,sans-serif;margin:0 0 8px;color:var(--brass)}
+p{margin:6px 0} .dim{color:var(--dim)}
+.row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:14px}
+label.nm{display:inline-flex;gap:8px;align-items:center;margin-top:16px;color:var(--dim)}
+input{font:800 19px Nunito,sans-serif;background:#0a1923;color:#fff;border:2px solid var(--line);border-radius:12px;padding:10px 12px;width:200px}
+input.code{text-transform:uppercase;letter-spacing:5px;text-align:center;width:180px}
+.big{font:400 42px/1 "Bowlby One",Impact,sans-serif;letter-spacing:6px;color:var(--brass);margin:8px 0}
+ol.how{text-align:left;max-width:600px;margin:10px auto;padding-left:22px;font-weight:700} ol.how li{margin:6px 0}
+.specials{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px;text-align:left;font-size:15px;font-weight:700;margin:10px 0}
+.specials div{background:#0004;border-radius:10px;padding:8px 10px;display:flex;gap:10px;align-items:center}
+.specials svg.pz{width:44px;height:44px;flex:none}
+/* HUD */
+#hud{position:fixed;inset:0;pointer-events:none}
+#top{position:absolute;left:0;right:0;top:0;display:flex;align-items:flex-start;justify-content:space-between;gap:8px;padding:max(8px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) 0 max(10px,env(safe-area-inset-left))}
+.pill{background:#0a1923cc;border:1px solid #ffffff22;border-radius:999px;padding:6px 12px;font:900 16px Nunito,sans-serif;white-space:nowrap}
+#score{display:flex;align-items:center;gap:7px;overflow:hidden;max-width:calc(100vw - 170px)}
+#score .nm{overflow:hidden;text-overflow:ellipsis;max-width:26vw}
+.dots{display:inline-flex;gap:3px}.dots i{width:10px;height:10px;border-radius:50%;border:2px solid currentColor;display:inline-block}.dots i.on{background:currentColor}
+#ph{min-width:84px;text-align:center}
+#menuBtn{pointer-events:auto;min-height:40px;font-size:16px;padding:8px 12px}
+#lines{position:absolute;left:0;right:0;top:calc(max(8px,env(safe-area-inset-top)) + 46px);display:flex;justify-content:center;gap:8px;padding:0 10px}
+.ln{background:#0a1923c4;border:1px solid #ffffff1f;border-radius:12px;padding:4px 10px;font-size:13px;min-width:132px}
+.ln b{font-size:16px}
+.ln .gauge{height:6px;background:#ffffff1c;border-radius:3px;margin-top:3px;overflow:hidden}.ln .gauge i{display:block;height:100%;background:currentColor;width:100%}
+.ln.warn{border-color:#ff5d5d;box-shadow:0 0 12px #ff3b3b88}
+#banner{position:absolute;left:0;right:0;top:24%;text-align:center;font:400 clamp(26px,5.6vw,48px)/1.1 "Bowlby One",Impact,sans-serif;color:var(--brass);text-shadow:0 4px 0 #000,0 0 24px #000;transition:opacity .3s;opacity:0;padding:0 10px}
+#banner.on{opacity:1}
+#bottom{position:absolute;left:0;right:0;bottom:0;padding:0 max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));pointer-events:none}
+#tip{text-align:center;font-size:14px;color:#fffd;text-shadow:0 1px 3px #000,0 0 8px #000;min-height:20px;margin-bottom:4px}
+#hand{display:flex;gap:8px;justify-content:center;align-items:flex-end;pointer-events:auto}
+.pc{position:relative;width:min(23vw,92px);aspect-ratio:1;border:3px solid #ffffff30;border-radius:16px;background:linear-gradient(#1d4257,#102a38);padding:6px;cursor:pointer;touch-action:none;transition:transform .12s,border-color .12s,box-shadow .12s}
+.pc svg{width:100%;height:100%;display:block}
+.pc.sel{border-color:var(--brass);box-shadow:0 0 0 2px var(--brass),0 0 18px var(--brass);transform:translateY(-6px)}
+.pc .cd{position:absolute;inset:0;border-radius:13px;background:#0a1923b0;transform-origin:bottom;pointer-events:none}
+.pc em{position:absolute;left:4px;top:2px;font:900 11px Nunito,sans-serif;font-style:normal;color:#ffffffa0}
+.pc .lab{position:absolute;left:0;right:0;bottom:-2px;text-align:center;font:900 11px/1 Nunito,sans-serif;color:#fff;text-shadow:0 1px 2px #000}
+#next{width:min(14vw,56px);aspect-ratio:1;border:2px dashed #ffffff3a;border-radius:12px;padding:5px;opacity:.85;position:relative}
+#next svg{width:100%;height:100%}
+#next:before{content:"next";position:absolute;top:-17px;left:0;right:0;text-align:center;font-size:11px;color:#ffffffb0}
+#net{position:absolute;right:10px;bottom:calc(max(8px,env(safe-area-inset-bottom)) + 130px);font-size:12px;color:#ffffffaa}
+#wait{position:absolute;left:0;right:0;top:46%;text-align:center;font-size:20px;text-shadow:0 2px 8px #000}
+@media (max-width:520px){#score .nm{display:none}}
+@media (max-height:520px){.tag{margin:6px auto 10px;font-size:16px}.logo{font-size:52px}.card{padding:14px}h2{font-size:24px}.pc{width:70px}#lines{top:auto;bottom:calc(max(8px,env(safe-area-inset-bottom)) + 4px);left:auto;right:6px;flex-direction:column;align-items:flex-end;padding:0}.ln{min-width:118px}#bottom{padding-right:150px}#net{bottom:auto;top:54px}}
+</style>
+<link rel="stylesheet" href="../common/ui.css">
+</head>
+<body>
+<canvas id="gl"></canvas>
+
+<div id="hud" hidden>
+  <div id="top">
+    <button class="b alt ic" id="menuBtn" aria-label="Pause and menu"><i data-ico="menu"></i></button>
+    <div class="pill" id="score"><span class="nm" id="nMe"></span><span class="dots" id="dMe"></span><span class="dim">–</span><span class="dots" id="dThem"></span><span class="nm" id="nThem"></span></div>
+    <div class="pill" id="ph">Build</div>
+  </div>
+  <div id="lines">
+    <div class="ln" id="lMe"><span>Your flow</span> <b id="sMe">–</b><div class="gauge" title="Back-up left"><i id="gMe"></i></div></div>
+    <div class="ln" id="lThem"><span id="tThem">Rival</span> <b id="sThem">–</b><div class="gauge" title="Back-up left"><i id="gThem"></i></div></div>
+  </div>
+  <div id="net"></div>
+  <div id="banner"></div>
+  <div id="wait" hidden>Waiting for your friend…</div>
+  <div id="bottom">
+    <div id="tip">Pick a piece, then tap a glowing tile</div>
+    <div id="hand"></div>
+  </div>
+</div>
+
+<section class="scr see" id="title">
+  <div class="box">
+    <h1 class="logo">Pipe <span>Duel</span></h1>
+    <p class="tag">Two flows, one board. Lay pipe ahead of your flow, cut off your friend's, and keep yours running the longest.</p>
+    <div class="menu">
+      <button class="b" id="goOnline"><i data-ico="duo"></i>Play with a friend<small>Two phones, online</small></button>
+      <button class="b cyan" id="goCpu"><i data-ico="bot"></i>Practise<small>Against the computer</small></button>
+      <button class="b alt" id="goHow"><i data-ico="help"></i>How to play</button>
+    </div>
+    <label class="nm">Your name <input id="name" maxlength="14" autocomplete="nickname" placeholder="Your name"></label>
+    <br><a class="lk-hub" href="../games/"><i data-ico="flag"></i>More two-phone games</a>
+  </div>
+</section>
+
+<section class="scr" id="how" hidden>
+  <div class="box card">
+    <h2>How to play</h2>
+    <ol class="how">
+      <li>Your tank sits in your corner. Pick a piece from your hand and tap a glowing tile next to your own pipe to lay it. You can swap any of your pipes that are still dry.</li>
+      <li>After 8 seconds both flows start, one tile at a time, and they speed up. Keep your line ahead of your flow. The ring shows where it needs pipe next.</li>
+      <li>Cut your friend off: lay your pipe where their line needs to go. The two tiles right in front of a flow are safe.</li>
+      <li>A flow that hits a dead end backs up. You get 5 seconds of back-up in each round to give it somewhere to go, then it bursts. The last flow running takes the round. First to 3 rounds wins.</li>
+    </ol>
+    <div class="specials" id="specials"></div>
+    <div class="row"><button class="b" id="howBack">Got it</button></div>
+  </div>
+</section>
+
+<section class="scr" id="level" hidden>
+  <div class="box card">
+    <h2>Practise</h2>
+    <p class="dim">Your flow is blue. Pick your opponent.</p>
+    <div class="menu" style="margin-top:12px">
+      <button class="b alt" data-lv="0">Relaxed<small>Slow and a bit careless</small></button>
+      <button class="b" data-lv="1">Normal<small>Builds steadily and blocks you</small></button>
+      <button class="b orange" data-lv="2">Sharp<small>Quick hands, looks ahead</small></button>
+    </div>
+    <div class="row"><button class="b alt" id="lvBack">Back</button></div>
+  </div>
+</section>
+
+<section class="scr" id="online" hidden>
+  <div class="box card">
+    <h2>Play with a friend</h2>
+    <div id="onStart">
+      <p class="dim">One of you makes a room and shares the code. The other types it in.</p>
+      <div class="row"><button class="b" id="mkRoom">Make a room</button></div>
+      <div class="row"><input class="code" id="codeIn" maxlength="6" placeholder="CODE" autocomplete="off" aria-label="Room code"><button class="b cyan" id="joinRoom">Join</button></div>
+    </div>
+    <div id="onWait" hidden>
+      <p class="dim">Room code</p>
+      <div class="big" id="codeOut"></div>
+      <div class="row" style="margin-top:4px"><button class="b alt" id="shareCode">Share code</button><button class="b cyan" id="onReady" hidden>I'm ready</button></div>
+    </div>
+    <p id="onStatus" style="min-height:1.4em;margin-top:12px"></p>
+    <p class="dim" id="onRec"></p>
+    <div class="row"><button class="b alt" id="onBack">Back</button></div>
+  </div>
+</section>
+
+<section class="scr" id="pause" hidden>
+  <div class="box card">
+    <h2>Paused</h2>
+    <p class="dim" id="pauseNote"></p>
+    <div class="row"><button class="b" id="resume">Back to the board</button><button class="b alt" id="sound">Sound: on</button><button class="b orange" id="quit">Leave</button></div>
+  </div>
+</section>
+
+<section class="scr" id="over" hidden>
+  <div class="box card">
+    <h2 id="ovHead"></h2>
+    <p id="ovWhy"></p>
+    <p class="big" id="ovScore" style="font-size:40px;letter-spacing:2px"></p>
+    <p class="dim" id="ovRec"></p>
+    <div class="row"><button class="b" id="ovAgain">Rematch</button><button class="b alt" id="ovMenu">Menu</button></div>
+    <p class="dim" id="ovWait" hidden>Waiting for your friend…</p>
+  </div>
+</section>
+
+<script src="../vendor/three-bundle.js"></script>
+<script src="../vendor/trystero.js"></script>
+<script src="../net.js"></script>
+<script src="../common/duel.js"></script>
+<script src="sim.js"></script>
+<script src="../common/look.js"></script>
+<script src="view.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

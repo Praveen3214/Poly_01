@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0d0a1f">
 <title>Two-Phone Games</title>
-<meta name="description" content="Four original games for two phones: a fighting game, a hidden-spy party, a bomb maze and a castle battle.">
+<meta name="description" content="Five original games for two phones: a fighting game, a hidden-spy party, a bomb maze, a castle battle and a pipe duel.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Luckiest+Guy&family=Bungee&family=Fredoka:wght@700&family=Cinzel+Decorative:wght@900&family=Nunito:wght@700;800;900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Luckiest+Guy&family=Bungee&family=Fredoka:wght@700&family=Cinzel+Decorative:wght@900&family=Bowlby+One&family=Nunito:wght@700;800;900&display=swap" rel="stylesheet">
 <style>
 /* VOICE: a friendly games night, one page to pick from
    COLOUR and TYPE: night #0d0a1f with soft colour glows; each game keeps its own logo face; Nunito for text */
@@ -31,7 +31,7 @@ h1 span{color:#7ee7ff;text-shadow:0 5px 0 #2b5ea8,0 14px 34px #000a}
 .steps b{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#ffd166;color:#1b1530;font-size:13px}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:20px}
 .game{position:relative;display:flex;flex-direction:column;border-radius:22px;overflow:hidden;background:var(--panel);border:2px solid #ffffff1c;box-shadow:0 18px 44px #0009;color:inherit;text-decoration:none;transition:transform .25s cubic-bezier(.3,1.5,.5,1),box-shadow .25s,border-color .25s;animation:lk-rise .6s cubic-bezier(.2,.9,.3,1.2) both}
-.game:nth-child(2){animation-delay:.08s}.game:nth-child(3){animation-delay:.16s}.game:nth-child(4){animation-delay:.24s}
+.game:nth-child(2){animation-delay:.08s}.game:nth-child(3){animation-delay:.16s}.game:nth-child(4){animation-delay:.24s}.game:nth-child(5){animation-delay:.32s}
 .game:hover,.game:focus-visible{transform:translateY(-6px) rotate(-.4deg);border-color:var(--c);box-shadow:0 26px 60px #000b,0 0 0 3px color-mix(in srgb,var(--c) 40%,transparent)}
 .game:focus-visible{outline:3px solid #fff;outline-offset:3px}
 .shot{position:relative;aspect-ratio:16/9;overflow:hidden;background:#000}
@@ -49,6 +49,7 @@ h1 span{color:#7ee7ff;text-shadow:0 5px 0 #2b5ea8,0 14px 34px #000a}
 .g-ps{--c:#ff5d8f}.g-ps .name{font-family:Fredoka,system-ui,sans-serif;font-weight:700}
 .g-bm{--c:#ffb703}.g-bm .name{font-family:"Luckiest Guy",Impact,sans-serif;font-weight:400}
 .g-sr{--c:#f4c542}.g-sr .name{font-family:"Cinzel Decorative",Georgia,serif;font-weight:900}
+.g-pd{--c:#22d3ee}.g-pd .name{font-family:"Bowlby One",Impact,sans-serif;font-weight:400}
 footer{text-align:center;color:#8f88b3;font-size:14px;margin-top:30px}
 @keyframes lk-drop{from{opacity:0;transform:translateY(-40px) scale(1.15)}}
 @keyframes lk-rise{from{opacity:0;transform:translateY(26px)}}
@@ -98,6 +99,14 @@ footer{text-align:center;color:#8f88b3;font-size:14px;margin-top:30px}
       <div class="body">
         <p>Two keeps, two roads, three minutes. Play troop cards, knock down your friend's towers and storm their keep.</p>
         <div class="chips"><span><i data-ico="duo"></i>2 phones</span><span><i data-ico="castle"></i>Strategy</span><span><i data-ico="cup"></i>3 min battles</span></div>
+        <span class="play">Play</span>
+      </div>
+    </a>
+    <a class="game g-pd" href="../pipe-duel/">
+      <div class="shot"><img src="img/pipe-duel.jpg" alt="A tiled board with a blue pipeline and an orange pipeline racing towards each other" width="800" height="450"><h2 class="name">Pipe Duel</h2></div>
+      <div class="body">
+        <p>Two flows, one board. Lay pipe ahead of your flow, cut off your friend's with pipe and valves, and keep yours running longest.</p>
+        <div class="chips"><span><i data-ico="duo"></i>2 phones</span><span><i data-ico="pipe"></i>Strategy</span><span><i data-ico="cup"></i>First to 3 rounds</span></div>
         <span class="play">Play</span>
       </div>
     </a>

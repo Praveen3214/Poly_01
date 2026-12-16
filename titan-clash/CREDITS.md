@@ -64,3 +64,6 @@ Checks done before use: both packs carry CC0 license text. Every file used is gl
 `party-spy/models/` is made by `tools/party-models.mjs` with glTF-Transform 4.5.1, meshoptimizer 1.2.0 and sharp 0.35 (Apache-2.0), all from npm. It simplifies each guest to about 5,000 triangles, turns the textures into 512 px WebP, keeps only the moves and pieces the game uses, and compresses everything with meshopt. The cigar on the action figure is left out. The stage, DJ booth, cake, flower arch, gift boxes, dance floor, walls and lights are still drawn by the game's own code.
 
 Checks done before use: every pack carries CC0 license text. All 261 model files were parsed and checked: valid glTF 2.0, no external links or URLs, only PNG textures, no unexpected extensions. Model files cannot contain runnable code. No scripts from those repositories were run.
+
+## Pipe Duel
+Pipe Duel (`pipe-duel/`) is an original game. It uses no third-party assets: the board, pipes, tanks, valves and effects are drawn by the game's own code with three.js (listed above), and the sounds are made in the browser.
