@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#0e1b2b">
+<title>Plumb Lines</title>
+<meta name="description" content="Join each pair of taps with pipe so every square is filled and no pipes cross. 125 puzzles, plus a two-phone race.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Titan+One&family=Nunito:wght@700;800;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, tidy, a little playful: a plumber's blueprint
+   IDEA: join every pair of taps and leave no square dry
+   COLOUR and TYPE: blueprint ink #0e1b2b, brass #e0b04a, bright pipe colours; Titan One + Nunito */
+:root{color-scheme:dark;--ink:#0e1b2b;--brass:#e0b04a;--dim:#b9c9d8;--line:#2b4660;--panel:#13263a;--good:#4ade80;--me:#7dd3fc;--them:#fdba74}
+html,body{margin:0;height:100%;background:var(--ink);overflow:hidden;overscroll-behavior:none}
+body{font:800 17px/1.4 Nunito,system-ui,sans-serif;color:#f3f8ff;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+#cv{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block}
+.scr{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;overflow:auto;padding:max(12px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));background:radial-gradient(circle at 50% 40%,#0e1b2b99,#0e1b2bf2 75%)}
+@media (orientation:landscape) and (max-height:560px){body .scr.see{background:radial-gradient(circle at 50% 45%,#0e1b2bc8,#0e1b2bf2 80%)}}
+.box{width:min(760px,100%);text-align:center;margin:auto}
+.logo{font:400 clamp(46px,11vw,96px)/.95 "Titan One",Impact,sans-serif;margin:0;color:var(--brass);letter-spacing:1px;text-shadow:0 5px 0 #7a5410,0 14px 30px #000b}
+.logo span{color:#7dd3fc;text-shadow:0 5px 0 #1e5a7a,0 14px 30px #000b}
+.tag{color:var(--dim);margin:10px auto 18px;max-width:540px;font-size:18px}
+.menu{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;max-width:640px;margin:0 auto}
+.b{font:900 19px/1.1 Nunito,sans-serif;color:#2a1c02;background:var(--brass);border:0;border-radius:12px;min-height:52px;padding:12px 16px;cursor:pointer;box-shadow:0 5px 0 #7a5410;touch-action:manipulation}
+.b small{display:block;font:800 14px/1.25 Nunito,sans-serif;margin-top:4px;opacity:.85}
+.b.alt{background:#23415c;color:#f3f8ff;box-shadow:0 5px 0 #0b1a28}
+.b.sky{background:#7dd3fc;color:#06283a;box-shadow:0 5px 0 #1e5a7a}
+.b.coral{background:#fb923c;color:#3a1500;box-shadow:0 5px 0 #8a3a06}
+.b.sm{min-height:42px;font-size:16px;padding:8px 12px}
+.b:disabled{opacity:.45}
+.b.on{outline:3px solid #fff;outline-offset:2px}
+.b:focus-visible,input:focus-visible,.lv:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.card{border:2px solid var(--line);border-radius:18px;padding:22px 20px}
+h2{font:400 30px/1.1 "Titan One",Impact,sans-serif;margin:0 0 8px;color:var(--brass)}
+p{margin:6px 0} .dim{color:var(--dim)}
+.row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:14px}
+label.nm{display:inline-flex;gap:8px;align-items:center;margin-top:16px;color:var(--dim)}
+input{font:800 19px Nunito,sans-serif;background:#09141f;color:#fff;border:2px solid var(--line);border-radius:12px;padding:10px 12px;width:200px}
+input.code{text-transform:uppercase;letter-spacing:5px;text-align:center;width:180px}
+.big{font:400 42px/1 "Titan One",Impact,sans-serif;letter-spacing:6px;color:var(--brass);margin:8px 0}
+ol.how{text-align:left;max-width:600px;margin:10px auto;padding-left:22px;font-weight:700} ol.how li{margin:6px 0}
+/* level picker */
+.tabs{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin:8px 0 12px}
+.tabs .b{min-height:40px;font-size:16px;padding:8px 12px}
+.lvs{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;max-width:420px;margin:0 auto}
+.lv{position:relative;aspect-ratio:1;border-radius:12px;border:2px solid #ffffff22;background:#1b3550;color:#fff;font:900 20px Nunito,sans-serif;cursor:pointer;touch-action:manipulation}
+.lv.done{background:#1f5136;border-color:#4ade8077}
+.lv small{position:absolute;left:0;right:0;bottom:3px;font-size:10px;color:#cfe;opacity:.85}
+.lv.next{border-color:var(--brass);box-shadow:0 0 0 2px var(--brass)}
+.packnote{color:var(--dim);font-size:14px;margin-top:8px}
+/* HUD */
+#hud{position:fixed;inset:0;pointer-events:none}
+#top{position:absolute;left:0;right:0;top:0;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:max(8px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) 0 max(10px,env(safe-area-inset-left))}
+#top .b{pointer-events:auto}
+.pill{background:#09141fcc;border:1px solid #ffffff22;border-radius:999px;padding:6px 14px;font:900 16px Nunito,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tools{display:flex;gap:6px}
+#stats{position:absolute;left:0;right:0;bottom:max(10px,env(safe-area-inset-bottom));text-align:center;font-size:15px;color:#ffffffd8;text-shadow:0 1px 3px #000}
+#stats b{color:#fff}
+#race{position:absolute;left:0;right:0;top:calc(max(8px,env(safe-area-inset-top)) + 50px);display:flex;flex-direction:column;align-items:center;gap:4px;padding:0 12px}
+.bar{width:min(420px,92vw);height:20px;border-radius:10px;background:#09141fcc;border:1px solid #ffffff26;position:relative;overflow:hidden}
+.bar>i{position:absolute;left:0;top:0;bottom:0;width:0;transition:width .25s}
+.bar span{position:absolute;inset:0;font:900 12px/18px Nunito,sans-serif;padding-left:10px;text-shadow:0 1px 2px #000;white-space:nowrap}
+#bMe>i{background:linear-gradient(#7dd3fc,#2b8fc4)} #bThem>i{background:linear-gradient(#fdba74,#e86a12)}
+.dots{display:inline-flex;gap:4px;vertical-align:middle}.dots i{width:11px;height:11px;border-radius:50%;border:2px solid currentColor;display:inline-block}.dots i.on{background:currentColor}
+#banner{position:absolute;left:0;right:0;top:40%;text-align:center;font:400 clamp(30px,7vw,60px)/1.1 "Titan One",Impact,sans-serif;color:var(--brass);text-shadow:0 4px 0 #000,0 0 24px #000;transition:opacity .3s;opacity:0;padding:0 10px}
+#banner.on{opacity:1}
+#tip{position:absolute;left:0;right:0;bottom:calc(max(10px,env(safe-area-inset-bottom)) + 26px);text-align:center;font-size:14px;color:#fde68a;text-shadow:0 1px 3px #000,0 0 8px #000;min-height:20px;padding:0 10px}
+#net{position:absolute;right:10px;bottom:max(10px,env(safe-area-inset-bottom));font-size:12px;color:#ffffffaa}
+#wait{position:absolute;left:0;right:0;top:46%;text-align:center;font-size:20px;text-shadow:0 2px 8px #000}
+.sizes{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:8px}
+@media (max-height:520px){.tag{margin:6px auto 10px;font-size:16px}.logo{font-size:52px}.card{padding:14px}h2{font-size:24px}.lvs{max-width:330px;gap:6px}.lv{font-size:16px}}
+</style>
+<link rel="stylesheet" href="../common/ui.css">
+</head>
+<body>
+<canvas id="cv"></canvas>
+
+<div id="hud" hidden>
+  <div id="top">
+    <button class="b alt ic sm" id="menuBtn" aria-label="Pause and menu"><i data-ico="menu"></i></button>
+    <div class="pill" id="title"></div>
+    <div class="tools">
+      <button class="b alt sm" id="undoBtn" aria-label="Undo">↶</button>
+      <button class="b alt sm" id="hintBtn">Hint</button>
+      <button class="b alt sm" id="resetBtn" aria-label="Clear the board">⟲</button>
+    </div>
+  </div>
+  <div id="race" hidden>
+    <div class="bar" id="bMe"><i></i><span></span></div>
+    <div class="bar" id="bThem"><i></i><span></span></div>
+  </div>
+  <div id="banner"></div>
+  <div id="wait" hidden>Waiting for your friend…</div>
+  <div id="tip"></div>
+  <div id="stats"></div>
+  <div id="net"></div>
+</div>
+
+<section class="scr see" id="home">
+  <div class="box">
+    <h1 class="logo">Plumb <span>Lines</span></h1>
+    <p class="tag">Join each pair of taps with pipe. Fill every square, and don't let pipes cross.</p>
+    <div class="menu">
+      <button class="b" id="goLevels"><i data-ico="pipe"></i>Puzzles<small>125 boards, 5×5 to 9×9</small></button>
+      <button class="b sky" id="goOnline"><i data-ico="duo"></i>Race a friend<small>Two phones, same puzzle</small></button>
+      <button class="b alt" id="goCpu"><i data-ico="bot"></i>Race the computer</button>
+      <button class="b alt" id="goHow"><i data-ico="help"></i>How to play</button>
+    </div>
+    <label class="nm">Your name <input id="name" maxlength="14" autocomplete="nickname" placeholder="Your name"></label>
+    <br><a class="lk-hub" href="../games/"><i data-ico="flag"></i>More two-phone games</a>
+  </div>
+</section>
+
+<section class="scr" id="how" hidden>
+  <div class="box card">
+    <h2>How to play</h2>
+    <ol class="how">
+      <li>Each colour has two taps. Drag from one tap to the other to lay a pipe between them.</li>
+      <li>Pipes can't cross. Drag through another pipe to cut it, and drag back to undo the cut.</li>
+      <li>The puzzle is solved when every pair is joined and every square has pipe in it.</li>
+      <li>Tap a pipe to pick it up from that point. Stuck? Use a hint to lay one pipe for you.</li>
+      <li>In a race you both get the same board. The first to solve it takes the round; best of 3 wins.</li>
+    </ol>
+    <div class="row"><button class="b" id="howBack">Got it</button></div>
+  </div>
+</section>
+
+<section class="scr" id="levels" hidden>
+  <div class="box card">
+    <h2>Puzzles</h2>
+    <div class="tabs" id="tabs"></div>
+    <div class="lvs" id="lvs"></div>
+    <p class="packnote" id="packNote"></p>
+    <div class="row"><button class="b alt" id="lvBack">Back</button></div>
+  </div>
+</section>
+
+<section class="scr" id="cpuSet" hidden>
+  <div class="box card">
+    <h2>Race the computer</h2>
+    <p class="dim">Board size</p>
+    <div class="sizes" id="cpuSizes"></div>
+    <p class="dim" style="margin-top:14px">Opponent</p>
+    <div class="menu" style="margin-top:6px">
+      <button class="b alt" data-lv="0">Relaxed<small>Takes its time</small></button>
+      <button class="b" data-lv="1">Normal<small>A steady solver</small></button>
+      <button class="b coral" data-lv="2">Sharp<small>Very quick</small></button>
+    </div>
+    <div class="row"><button class="b alt" id="cpuBack">Back</button></div>
+  </div>
+</section>
+
+<section class="scr" id="online" hidden>
+  <div class="box card">
+    <h2>Race a friend</h2>
+    <div id="onStart">
+      <p class="dim">One of you makes a room and shares the code. The other types it in.</p>
+      <div class="row"><button class="b" id="mkRoom">Make a room</button></div>
+      <div class="row"><input class="code" id="codeIn" maxlength="6" placeholder="CODE" autocomplete="off" aria-label="Room code"><button class="b sky" id="joinRoom">Join</button></div>
+    </div>
+    <div id="onWait" hidden>
+      <p class="dim">Room code</p>
+      <div class="big" id="codeOut"></div>
+      <p class="dim" id="sizeNote">Board size (the room maker's choice is used)</p>
+      <div class="sizes" id="onSizes"></div>
+      <div class="row" style="margin-top:10px"><button class="b alt" id="shareCode">Share code</button><button class="b sky" id="onReady" hidden>I'm ready</button></div>
+    </div>
+    <p id="onStatus" style="min-height:1.4em;margin-top:12px"></p>
+    <p class="dim" id="onRec"></p>
+    <div class="row"><button class="b alt" id="onBack">Back</button></div>
+  </div>
+</section>
+
+<section class="scr" id="pause" hidden>
+  <div class="box card">
+    <h2>Paused</h2>
+    <p class="dim" id="pauseNote"></p>
+    <div class="row"><button class="b" id="resume">Back to the board</button><button class="b alt" id="sound">Sound: on</button><button class="b coral" id="quit">Leave</button></div>
+  </div>
+</section>
+
+<section class="scr" id="solved" hidden>
+  <div class="box card">
+    <h2>Solved!</h2>
+    <p id="svLine"></p>
+    <p class="dim" id="svBest"></p>
+    <div class="row"><button class="b" id="svNext">Next puzzle</button><button class="b alt" id="svLevels">All puzzles</button></div>
+  </div>
+</section>
+
+<section class="scr" id="over" hidden>
+  <div class="box card">
+    <h2 id="ovHead"></h2>
+    <p class="big" id="ovScore" style="font-size:40px;letter-spacing:2px"></p>
+    <p class="dim" id="ovRec"></p>
+    <div class="row"><button class="b" id="ovAgain">Rematch</button><button class="b alt" id="ovMenu">Menu</button></div>
+    <p class="dim" id="ovWait" hidden>Waiting for your friend…</p>
+  </div>
+</section>
+
+<script src="../vendor/trystero.js"></script>
+<script src="../net.js"></script>
+<script src="../common/duel.js"></script>
+<script src="../common/look.js"></script>
+<script src="levels.js"></script>
+<script src="race.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

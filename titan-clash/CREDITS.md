@@ -67,3 +67,6 @@ Checks done before use: every pack carries CC0 license text. All 261 model files
 
 ## Pipe Duel
 Pipe Duel (`pipe-duel/`) is an original game. It uses no third-party assets: the board, pipes, tanks, valves and effects are drawn by the game's own code with three.js (listed above), and the sounds are made in the browser.
+
+## Plumb Lines
+Plumb Lines (`plumb-lines/`) is an original puzzle game in the path-joining genre. It uses no third-party art or sound: the board, pipes and taps are drawn by the game's own code on a 2D canvas, and the sounds are made in the browser. Every puzzle was made by `tools/plumb-levels.mjs`, which builds a random board and keeps it only if a solver finds exactly one solution. Fonts: Titan One and Nunito from Google Fonts (SIL Open Font License).
