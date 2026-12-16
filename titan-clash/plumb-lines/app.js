@@ -216,6 +216,7 @@
 
   /* ---------- races ---------- */
   const them = () => G.mode === 'online' ? (N.them && N.them.name || 'Friend') : 'Computer';
+  const esc = t => String(t).replace(/[&<>"']/g, '');   // names go into HTML in the race bars
   function sizeButtons(el, get, set) { const draw = () => { el.innerHTML = [6, 7, 8].map(n => `<button class="b sm ${get() === n ? '' : 'alt'}" data-n="${n}">${n}×${n}</button>`).join(''); el.querySelectorAll('[data-n]').forEach(b => b.onclick = () => { SFX.ui(); set(+b.dataset.n); draw(); }); }; draw(); }
   sizeButtons($('#cpuSizes'), () => G.size, v => { G.size = v; });
   sizeButtons($('#onSizes'), () => G.onSize, v => { G.onSize = v; });
@@ -315,8 +316,8 @@
     if (race && S) {
       const mine = G.roundLoaded === S.round ? progress(B) : 0, theirs = S.prog[1 - G.me];
       const dots = n => '<span class="dots">' + '<i class="on"></i>'.repeat(n) + '<i></i>'.repeat(R.WIN - n) + '</span>';
-      $('#bMe>i').style.width = mine + '%'; $('#bMe span').innerHTML = `${D.prof.name || 'You'} ${dots(S.score[G.me])} ${mine}%`;
-      $('#bThem>i').style.width = theirs + '%'; $('#bThem span').innerHTML = `${them()} ${dots(S.score[1 - G.me])} ${theirs}%`;
+      $('#bMe>i').style.width = mine + '%'; $('#bMe span').innerHTML = `${esc(D.prof.name || 'You')} ${dots(S.score[G.me])} ${mine}%`;
+      $('#bThem>i').style.width = theirs + '%'; $('#bThem span').innerHTML = `${esc(them())} ${dots(S.score[1 - G.me])} ${theirs}%`;
       if (S.ph === 'ready') { const s = Math.ceil((R.READY - S.pt) / 60); if (s !== G.cnt) { G.cnt = s; if (s > 0 && scr === null) { banner(String(s), 700); SFX.tick(); } } } else G.cnt = 0;
       $('#wait').hidden = !(G.mode === 'online' && N.stallT > 20);
       $('#net').textContent = G.mode === 'online' ? N.netLine() : '';

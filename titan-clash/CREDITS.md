@@ -70,3 +70,12 @@ Pipe Duel (`pipe-duel/`) is an original game. It uses no third-party assets: the
 
 ## Plumb Lines
 Plumb Lines (`plumb-lines/`) is an original puzzle game in the path-joining genre. It uses no third-party art or sound: the board, pipes and taps are drawn by the game's own code on a 2D canvas, and the sounds are made in the browser. Every puzzle was made by `tools/plumb-levels.mjs`, which builds a random board and keeps it only if a solver finds exactly one solution. Fonts: Titan One and Nunito from Google Fonts (SIL Open Font License).
+
+## Depth Charge
+Depth Charge (`depth-charge/`) is an original game in the old pencil-and-paper hidden-fleet genre, with its own rules (both players fire at the same time, sonar, one depth charge). It uses no third-party art or sound: the seas, subs and effects are drawn by the game's own code on a 2D canvas, and the sounds are made in the browser. Fonts: Black Ops One and Nunito from Google Fonts (SIL Open Font License).
+
+## Light Trails
+Light Trails (`light-trails/`) is an original game in the trail-wall arena genre. It uses no third-party art or sound: the sparklers, trails and lanterns are drawn by the game's own code on a 2D canvas, and the sounds are made in the browser. Fonts: Righteous and Nunito from Google Fonts (SIL Open Font License).
+
+## Bridgeworks
+Bridgeworks (`bridgeworks/`) is an original presentation of the classic hex connection game, whose rules are in the public domain. It uses no third-party art or sound: the river, pilings and banks are drawn by the game's own code on a 2D canvas, and the sounds are made in the browser. The computer opponent is the game's own code. Fonts: Alfa Slab One and Nunito from Google Fonts (SIL Open Font License).

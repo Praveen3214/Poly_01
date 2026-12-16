@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#0d0a24">
+<title>Light Trails</title>
+<meta name="description" content="Two sparklers paint trails of light in the dark. Steer, boost and hop, and don't touch any light. A quick two-phone game, first to 5 rounds.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Righteous&family=Nunito:wght@700;800;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a warm summer night, sparklers and a camera on a long exposure
+   IDEA: paint with light, and never cross a painted line
+   COLOUR and TYPE: night indigo #0d0a24, sparkler gold #ffc233 (you), neon rose #ff4fa3 (rival), lantern teal; Righteous + Nunito */
+:root{color-scheme:dark;--ink:#0d0a24;--gold:#ffc233;--rose:#ff4fa3;--dim:#c3bfe6;--line:#3a3470;--panel:#19143c}
+html,body{margin:0;height:100%;background:var(--ink);overflow:hidden;overscroll-behavior:none}
+body{font:800 17px/1.4 Nunito,system-ui,sans-serif;color:#f6f3ff;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+#cv{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block}
+#safe{position:fixed;inset:0;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.scr{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;overflow:auto;padding:max(12px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));background:radial-gradient(circle at 50% 40%,#0d0a24b0,#0d0a24f2 75%)}
+body .scr.see{background:radial-gradient(circle at 50% 42%,#0d0a2490,#0d0a24e6 78%)}
+.box{width:min(760px,100%);text-align:center;margin:auto}
+.logo{font:400 clamp(46px,12vw,100px)/.95 Righteous,Impact,sans-serif;margin:0;color:var(--gold);letter-spacing:1px;text-shadow:0 0 18px #ffb30099,0 0 60px #ff8a0066,0 4px 0 #6b4300}
+.logo span{color:var(--rose);text-shadow:0 0 18px #ff4fa399,0 0 60px #ff2d8a66,0 4px 0 #6b0d3c}
+.tag{color:var(--dim);margin:12px auto 18px;max-width:540px;font-size:18px}
+.menu{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;max-width:640px;margin:0 auto}
+.b{font:900 19px/1.1 Nunito,sans-serif;color:#2b1b00;background:var(--gold);border:0;border-radius:14px;min-height:52px;padding:12px 16px;cursor:pointer;box-shadow:0 5px 0 #8a5a00;touch-action:manipulation}
+.b small{display:block;font:800 14px/1.25 Nunito,sans-serif;margin-top:4px;opacity:.85}
+.b.alt{background:#2c2660;color:#f6f3ff;box-shadow:0 5px 0 #120e30}
+.b.rose{background:var(--rose);color:#36001a;box-shadow:0 5px 0 #8a1450}
+.b.teal{background:#5eead4;color:#04302b;box-shadow:0 5px 0 #14776a}
+.b.sm{min-height:42px;font-size:16px;padding:8px 12px}
+.b:disabled{opacity:.45}
+.b:focus-visible,input:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.card{border:2px solid var(--line);border-radius:18px;padding:22px 20px}
+h2{font:400 30px/1.1 Righteous,Impact,sans-serif;margin:0 0 8px;color:var(--gold)}
+p{margin:6px 0} .dim{color:var(--dim)}
+.row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:14px}
+label.nm{display:inline-flex;gap:8px;align-items:center;margin-top:16px;color:var(--dim)}
+input{font:800 19px Nunito,sans-serif;background:#080618;color:#fff;border:2px solid var(--line);border-radius:12px;padding:10px 12px;width:200px}
+input.code{text-transform:uppercase;letter-spacing:5px;text-align:center;width:180px}
+.big{font:400 42px/1 Righteous,Impact,sans-serif;letter-spacing:6px;color:var(--gold);margin:8px 0}
+ol.how{text-align:left;max-width:600px;margin:10px auto;padding-left:22px;font-weight:700} ol.how li{margin:6px 0}
+/* HUD */
+#hud{position:fixed;inset:0;pointer-events:none}
+#top{position:absolute;left:0;right:0;top:0;display:flex;align-items:center;gap:8px;padding:max(8px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) 0 max(10px,env(safe-area-inset-left))}
+#top .b{pointer-events:auto;flex:none}
+.pill{background:#080618cc;border:1px solid #ffffff22;border-radius:999px;padding:7px 12px;font:900 15px/1.2 Nunito,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:0 1 auto}
+#sMe{color:var(--gold);flex:none} #sThem{color:var(--rose);margin-left:auto}
+.dots{display:inline-flex;gap:3px;vertical-align:middle;margin-left:4px}.dots i{width:10px;height:10px;border-radius:50%;border:2px solid currentColor;display:inline-block}.dots i.on{background:currentColor;box-shadow:0 0 6px currentColor}
+.pad{position:absolute;bottom:max(14px,env(safe-area-inset-bottom));width:104px;height:104px;border-radius:28px;border:3px solid #ffffff30;background:#1b1646e6;color:#fff;font:900 19px/1.1 Nunito,sans-serif;pointer-events:auto;touch-action:none;cursor:pointer;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;-webkit-user-select:none;user-select:none}
+.pad small{font:800 12px/1.1 Nunito,sans-serif;opacity:.85}
+.pad svg{width:34px;height:34px;display:block}
+.pad>*{position:relative}
+#boostBtn{left:max(14px,env(safe-area-inset-left));border-color:#ffc23370}
+#boostBtn .fill{position:absolute;left:0;right:0;bottom:0;height:100%;background:linear-gradient(#ffc23388,#ff8a0066);transition:height .08s linear}
+#boostBtn.on{border-color:#ffe08a;box-shadow:0 0 22px #ffc233aa}
+#boostBtn.low .fill{background:#ff5d5d77}
+#hopBtn{right:max(14px,env(safe-area-inset-right));border-color:#5eead470;background:#123a48e6}
+#hopBtn.used{opacity:.4;background:#1b1646e6;border-color:#ffffff22}
+#banner{position:absolute;left:0;right:0;top:38%;text-align:center;font:400 clamp(30px,8vw,64px)/1.1 Righteous,Impact,sans-serif;color:var(--gold);text-shadow:0 3px 0 #000,0 0 24px #000,0 0 30px currentColor;transition:opacity .3s;opacity:0;padding:0 10px}
+#banner.on{opacity:1}
+#tip{position:absolute;left:130px;right:130px;bottom:calc(max(14px,env(safe-area-inset-bottom)) + 30px);text-align:center;font-size:14px;line-height:1.3;color:#fde68a;text-shadow:0 1px 3px #000,0 0 8px #000;padding:0 4px}
+#net{position:absolute;left:130px;right:130px;bottom:max(10px,env(safe-area-inset-bottom));text-align:center;font-size:12px;color:#ffffffaa}
+#wait{position:absolute;left:0;right:0;top:52%;text-align:center;font-size:20px;text-shadow:0 2px 8px #000}
+@media (orientation:landscape){
+  #top{right:auto;flex-direction:column;align-items:flex-start;max-width:calc((100vw - 100vh)/2 + 4px);min-width:150px}
+  #sThem{margin-left:0}
+  .pill{max-width:100%}
+  #tip{left:auto;right:max(10px,env(safe-area-inset-right));bottom:calc(max(14px,env(safe-area-inset-bottom)) + 116px);width:min(200px,calc((100vw - 100vh)/2 - 10px));min-width:130px;text-align:right}
+  #net{left:auto;right:max(10px,env(safe-area-inset-right));top:max(10px,env(safe-area-inset-top));bottom:auto;text-align:right}
+}
+@media (max-height:520px){.tag{margin:6px auto 10px;font-size:16px}.logo{font-size:52px}.card{padding:14px}h2{font-size:24px}.pad{width:92px;height:92px}ol.how li{margin:3px 0}ol.how{font-size:15px}}
+@media (orientation:landscape) and (max-width:760px){#sThem{white-space:normal;border-radius:14px}#sThem .who{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}
+@media (max-width:480px),(max-height:520px){.pill{font-size:13.5px;padding:6px 10px}.dots{gap:2px}.dots i{width:8px;height:8px;border-width:1.5px}}
+</style>
+<link rel="stylesheet" href="../common/ui.css">
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="safe"></div>
+
+<div id="hud" hidden>
+  <div id="top">
+    <button class="b alt ic sm" id="menuBtn" aria-label="Pause and menu"><i data-ico="menu"></i></button>
+    <div class="pill" id="sMe"></div>
+    <div class="pill" id="sThem"></div>
+  </div>
+  <div id="banner"></div>
+  <div id="wait" hidden>Waiting for your friend…</div>
+  <div id="tip"></div>
+  <div id="net"></div>
+  <button class="pad" id="boostBtn" aria-label="Boost: hold to go faster"><span class="fill"></span>
+    <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M19 1.5 6 18h8l-2.5 12.5L26 12.5h-8.5L21 1.5Z" fill="#ffd60a" stroke="#1b1530" stroke-width="2" stroke-linejoin="round"/></svg>
+    <span>Boost</span><small>hold</small></button>
+  <button class="pad" id="hopBtn" aria-label="Hop over one square, once a round">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M4 24C6 8 20 6 25 17" fill="none" stroke="#5eead4" stroke-width="4" stroke-linecap="round" stroke-dasharray="1 7"/><path d="M19.5 17.5 26 19l1.5-6.5" fill="none" stroke="#5eead4" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/><rect x="12" y="22" width="7" height="7" rx="1.5" fill="#ff4fa3"/></svg>
+    <span>Hop</span><small id="hopNote">1 left</small></button>
+</div>
+
+<section class="scr see" id="home">
+  <div class="box">
+    <h1 class="logo">Light <span>Trails</span></h1>
+    <p class="tag">Two sparklers paint the night. Steer yours, and don't touch any light.</p>
+    <div class="menu">
+      <button class="b" id="goOnline"><i data-ico="duo"></i>Play a friend<small>Two phones, first to 5</small></button>
+      <button class="b rose" id="goCpu"><i data-ico="bot"></i>Play the computer</button>
+      <button class="b alt" id="goHow"><i data-ico="help"></i>How to play</button>
+    </div>
+    <label class="nm">Your name <input id="name" maxlength="14" autocomplete="nickname" placeholder="Type it here"></label>
+    <br><a class="lk-hub" href="../games/"><i data-ico="flag"></i>More two-phone games</a>
+  </div>
+</section>
+
+<section class="scr" id="how" hidden>
+  <div class="box card">
+    <h2>How to play</h2>
+    <ol class="how">
+      <li>Your sparkler never stops. Swipe up, down, left or right to steer it. It paints a trail of light behind it.</li>
+      <li>Don't touch the frame, a lantern or any trail, yours or your rival's. If you do, you fizzle out and the other player takes the round.</li>
+      <li>Hold <b>Boost</b> to go twice as fast while the meter lasts. It fills up again when you let go.</li>
+      <li>Once a round you can <b>Hop</b> over one square, a trail for example. The square you land on must be empty.</li>
+      <li>The first to win 5 rounds wins the match.</li>
+    </ol>
+    <p class="dim" id="howKeys">On a keyboard: arrow keys steer, Space boosts, X hops.</p>
+    <div class="row"><button class="b" id="howBack">Got it</button></div>
+  </div>
+</section>
+
+<section class="scr" id="cpuSet" hidden>
+  <div class="box card">
+    <h2>Play the computer</h2>
+    <p class="dim">Pick an opponent</p>
+    <div class="menu" style="margin-top:6px">
+      <button class="b teal" data-lv="0">Easy<small>Still learning</small></button>
+      <button class="b" data-lv="1">Normal<small>Keeps to open space</small></button>
+      <button class="b rose" data-lv="2">Sharp<small>Fights for every square</small></button>
+    </div>
+    <p class="dim" id="cpuRec" style="margin-top:12px"></p>
+    <div class="row"><button class="b alt" id="cpuBack">Back</button></div>
+  </div>
+</section>
+
+<section class="scr" id="online" hidden>
+  <div class="box card">
+    <h2>Play a friend</h2>
+    <div id="onStart">
+      <p class="dim">One of you makes a room and shares the code. The other types it in.</p>
+      <div class="row"><button class="b" id="mkRoom">Make a room</button></div>
+      <div class="row"><input class="code" id="codeIn" maxlength="6" placeholder="CODE" autocomplete="off" aria-label="Room code"><button class="b rose" id="joinRoom">Join</button></div>
+    </div>
+    <div id="onWait" hidden>
+      <p class="dim">Room code</p>
+      <div class="big" id="codeOut"></div>
+      <div class="row" style="margin-top:10px"><button class="b alt" id="shareCode">Share code</button><button class="b" id="onReady" hidden>I'm ready</button></div>
+    </div>
+    <p id="onStatus" style="min-height:1.4em;margin-top:12px"></p>
+    <p class="dim" id="onRec"></p>
+    <div class="row"><button class="b alt" id="onBack">Back</button></div>
+  </div>
+</section>
+
+<section class="scr" id="pause" hidden>
+  <div class="box card">
+    <h2>Paused</h2>
+    <p class="dim" id="pauseNote"></p>
+    <div class="row"><button class="b" id="resume">Back to the game</button><button class="b alt" id="sound">Sound: on</button><button class="b rose" id="quit">Leave</button></div>
+  </div>
+</section>
+
+<section class="scr" id="over" hidden>
+  <div class="box card">
+    <h2 id="ovHead"></h2>
+    <p class="big" id="ovScore" style="font-size:44px;letter-spacing:2px"></p>
+    <p class="dim" id="ovRec"></p>
+    <div class="row"><button class="b" id="ovAgain">Rematch</button><button class="b alt" id="ovMenu">Menu</button></div>
+    <p class="dim" id="ovWait" hidden>Waiting for your friend…</p>
+  </div>
+</section>
+
+<script src="../vendor/trystero.js"></script>
+<script src="../net.js"></script>
+<script src="../common/duel.js"></script>
+<script src="../common/look.js"></script>
+<script src="sim.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
