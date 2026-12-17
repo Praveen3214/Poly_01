@@ -16,11 +16,13 @@ Online play does not work inside the Claude artifact viewer, which blocks WebRTC
 ## Party Spy
 Party Spy (`party-spy/`) uses the same `/api/turn` relay and the same two Vercel environment variables. Nothing extra to set up. It keeps its own rooms (`party-spy-v1`), so Titan Clash and Party Spy codes never meet.
 
-## Blast Maze, Siege Rush, Pipe Duel, Plumb Lines, Depth Charge, Light Trails and Bridgeworks
-All seven use the same relay and keys, with their own rooms (`blast-maze-v1`, `siege-rush-v1`, `pipe-duel-v1`, `plumb-lines-v1`, `depth-charge-v1`, `light-trails-v1`, `bridgeworks-v1`). They share `common/duel.js`, which wraps the rollback engine from `net.js`: each game supplies a deterministic `step(S, [in0, in1])` with integer maths only, so both phones compute the same thing.
+## Blast Maze, Siege Rush, Pipe Duel, Plumb Lines, Depth Charge, Light Trails, Bridgeworks and Blind Pilot
+All eight use the same relay and keys, with their own rooms (`blast-maze-v1`, `siege-rush-v1`, `pipe-duel-v1`, `plumb-lines-v1`, `depth-charge-v1`, `light-trails-v1`, `bridgeworks-v1`, `blind-pilot-v1`). They share `common/duel.js`, which wraps the rollback engine from `net.js`: each game supplies a deterministic `step(S, [in0, in1])` with integer maths only, so both phones compute the same thing.
 
 In a Plumb Lines race each phone solves the puzzle on its own; only the progress and the solved moment go through the rollback engine, so both phones agree on who finished first.
 
 Bridgeworks is turn-based but runs on the same engine: a move is an input that the phone holds until the board shows it, so a lost packet can never drop a move, and both clocks count in game ticks.
+
+Blind Pilot is the one co-operative game. Both phones run the same cave from the same seed; the pilot's phone simply does not draw what the lamp and the navigator's lights have not reached. As with Depth Charge, that keeps the cave dark between friends, not against someone who opens the browser's developer tools. The navigator's taps and gate holds are inputs that the phone keeps sending until the game shows them applied, so a lost packet cannot drop a light.
 
 In Depth Charge each phone sends its own sub layout through its inputs once the player is ready. Both phones then hold both layouts, because the shared simulation needs them to agree on every hit. The game never draws the other player's subs before they are sunk, but the layout is in the page's memory, so this is secrecy between friends, not protection against someone who opens the browser's developer tools.

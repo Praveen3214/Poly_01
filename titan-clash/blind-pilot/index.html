@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#0b0920">
+<title>Blind Pilot</title>
+<meta name="description" content="A two-phone team game. One of you flies a craft through a dark cave. The other holds the map and lights the way.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@700;800;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: hushed and warm, two friends with one torch
+   IDEA: one of you can steer, the other can see
+   COLOUR and TYPE: cave indigo #0b0920, lamp amber #ffb347, crystal cyan #5ee7ff, glow-worm green #9bff8a; Lilita One + Nunito */
+:root{color-scheme:dark;--ink:#0b0920;--amber:#ffb347;--cyan:#5ee7ff;--green:#9bff8a;--dim:#c3bde6;--line:#3a2f73;--panel:#17123a;--bad:#ff8a8a}
+html,body{margin:0;height:100%;background:var(--ink);overflow:hidden;overscroll-behavior:none}
+body{font:800 17px/1.4 Nunito,system-ui,sans-serif;color:#f6f3ff;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+#cv{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block}
+.scr{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;overflow:auto;padding:max(12px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));background:radial-gradient(circle at 50% 40%,#0b0920b0,#0b0920f2 75%)}
+body .scr.see{background:radial-gradient(circle at 50% 42%,#0b092099,#0b0920ee 80%)}
+.box{width:min(720px,100%);text-align:center;margin:auto}
+.logo{font:400 clamp(48px,12vw,100px)/.92 "Lilita One",Impact,sans-serif;margin:0;color:var(--amber);letter-spacing:1px;text-shadow:0 5px 0 #8a4b08,0 0 40px #ffb34766,0 14px 30px #000b}
+.logo span{color:var(--cyan);text-shadow:0 5px 0 #14627a,0 0 40px #5ee7ff55,0 14px 30px #000b}
+.tag{color:var(--dim);margin:10px auto 18px;max-width:520px;font-size:18px}
+.menu{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px;max-width:620px;margin:0 auto}
+.b{font:900 19px/1.1 Nunito,sans-serif;color:#2c1600;background:var(--amber);border:0;border-radius:14px;min-height:52px;padding:12px 16px;cursor:pointer;box-shadow:0 5px 0 #8a4b08;touch-action:manipulation}
+.b small{display:block;font:800 14px/1.25 Nunito,sans-serif;margin-top:4px;opacity:.85}
+.b.alt{background:#2c2360;color:#f6f3ff;box-shadow:0 5px 0 #120d30}
+.b.cy{background:var(--cyan);color:#06242e;box-shadow:0 5px 0 #14627a}
+.b.red{background:#ff8a8a;color:#3a0808;box-shadow:0 5px 0 #8a2626}
+.b.sm{min-height:42px;font-size:16px;padding:8px 12px}
+.b:disabled{opacity:.45}
+.b:focus-visible,input:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.card{border:2px solid var(--line);border-radius:18px;padding:22px 20px}
+h2{font:400 32px/1.1 "Lilita One",Impact,sans-serif;margin:0 0 8px;color:var(--amber)}
+p{margin:6px 0} .dim{color:var(--dim)}
+.row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:14px}
+label.nm{display:inline-flex;gap:8px;align-items:center;margin-top:16px;color:var(--dim)}
+input{font:800 19px Nunito,sans-serif;background:#070516;color:#fff;border:2px solid var(--line);border-radius:12px;padding:10px 12px;width:200px}
+input.code{text-transform:uppercase;letter-spacing:5px;text-align:center;width:180px}
+.big{font:400 42px/1 "Lilita One",Impact,sans-serif;letter-spacing:6px;color:var(--amber);margin:8px 0}
+ol.how{text-align:left;max-width:600px;margin:10px auto;padding-left:22px;font-weight:700} ol.how li{margin:6px 0}
+ol.how b{color:var(--amber)} ol.how i{font-style:normal;color:var(--cyan);font-weight:900}
+.sizes{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:8px}
+/* HUD */
+#hud{position:fixed;inset:0;pointer-events:none}
+#top{position:absolute;left:0;right:0;top:0;display:flex;align-items:center;gap:8px;padding:max(8px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) 0 max(10px,env(safe-area-inset-left))}
+#top .b{pointer-events:auto;flex:none}
+.pill{background:#070516d9;border:1px solid #ffffff26;border-radius:999px;padding:6px 12px;font:900 15px Nunito,sans-serif;white-space:nowrap;display:flex;align-items:center;gap:6px}
+#role{color:var(--amber);text-transform:uppercase;letter-spacing:.5px}
+#role.nav{color:var(--cyan)}
+#hull{gap:4px}
+#hull i{width:14px;height:14px;border-radius:4px;background:var(--green);box-shadow:0 0 8px #9bff8a88;display:inline-block}
+#hull i.off{background:#ffffff22;box-shadow:none}
+#bat{flex:1;max-width:260px;position:relative;height:30px;border-radius:999px;background:#070516d9;border:1px solid #ffffff26;overflow:hidden}
+#bat>i{position:absolute;left:0;top:0;bottom:0;width:100%;background:linear-gradient(#ffd08a,#f59a1b);transition:width .2s linear}
+#bat.low>i{background:linear-gradient(#ff9a9a,#e23b3b)}
+#bat span{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:900 14px Nunito,sans-serif;text-shadow:0 1px 3px #000,0 0 6px #000}
+#cry{color:var(--cyan)}
+#banner{position:absolute;left:0;right:0;top:30%;text-align:center;font:400 clamp(30px,8vw,64px)/1.05 "Lilita One",Impact,sans-serif;color:var(--amber);text-shadow:0 4px 0 #000,0 0 24px #000;transition:opacity .3s;opacity:0;padding:0 12px}
+#banner.on{opacity:1}
+#banner small{display:block;font:800 clamp(15px,3.6vw,20px)/1.3 Nunito,sans-serif;color:#fff;margin-top:8px;text-shadow:0 2px 6px #000,0 0 12px #000}
+#tip{position:absolute;left:0;right:0;bottom:max(10px,env(safe-area-inset-bottom));text-align:center;font-size:14px;color:#ffe7bd;text-shadow:0 1px 3px #000,0 0 8px #000;min-height:20px;padding:0 14px}
+#net{position:absolute;right:max(10px,env(safe-area-inset-right));top:calc(max(8px,env(safe-area-inset-top)) + 46px);font-size:12px;color:#ffffffaa;text-shadow:0 1px 3px #000}
+#wait{position:absolute;left:0;right:0;top:54%;text-align:center;font-size:20px;text-shadow:0 2px 8px #000}
+#ovStars{font-size:46px;line-height:1;letter-spacing:6px;margin:4px 0;color:#ffffff2e}
+#ovStars b{color:var(--amber);text-shadow:0 0 18px #ffb34788;font-weight:400}
+@media (max-width:420px){.pill{padding:6px 9px;font-size:13px}#top{gap:5px}#hull i{width:12px;height:12px}}
+@media (max-height:520px){.tag{margin:6px auto 10px;font-size:16px}.logo{font-size:54px}.card{padding:14px}h2{font-size:26px}ol.how li{margin:3px 0}#ovStars{font-size:34px}}
+</style>
+<link rel="stylesheet" href="../common/ui.css">
+</head>
+<body>
+<canvas id="cv"></canvas>
+
+<div id="hud" hidden>
+  <div id="top">
+    <button class="b alt ic sm" id="menuBtn" aria-label="Pause and menu"><i data-ico="menu"></i></button>
+    <div class="pill" id="role"></div>
+    <div class="pill" id="hull" aria-label="Hull"><i></i><i></i><i></i></div>
+    <div id="bat" aria-label="Battery"><i></i><span></span></div>
+    <div class="pill" id="cry" aria-label="Crystals"></div>
+  </div>
+  <div id="banner"></div>
+  <div id="wait" hidden>Waiting for your friend…</div>
+  <div id="tip"></div>
+  <div id="net"></div>
+</div>
+
+<section class="scr see" id="home">
+  <div class="box">
+    <h1 class="logo">Blind <span>Pilot</span></h1>
+    <p class="tag">A team game for two. One of you flies through the dark. The other holds the map and lights the way.</p>
+    <div class="menu">
+      <button class="b cy" id="goOnline"><i data-ico="duo"></i>Play with a friend<small>Two phones, one team</small></button>
+      <button class="b" id="goFly"><i data-ico="bot"></i>Fly<small>The computer navigates</small></button>
+      <button class="b" id="goGuide"><i data-ico="bot"></i>Guide<small>The computer flies</small></button>
+      <button class="b alt" id="goHow"><i data-ico="help"></i>How to play</button>
+    </div>
+    <label class="nm">Your name <input id="name" maxlength="14" autocomplete="nickname" placeholder="Type it here"></label>
+    <br><a class="lk-hub" href="../games/"><i data-ico="flag"></i>More two-phone games</a>
+  </div>
+</section>
+
+<section class="scr" id="how" hidden>
+  <div class="box card">
+    <h2>How to play</h2>
+    <ol class="how">
+      <li>You are one team. Get the craft to the cave's exit before the battery runs out.</li>
+      <li>The <b>pilot</b> steers, but sees only a small circle of lamplight. <span id="howKeys">Drag anywhere to steer.</span></li>
+      <li>The <i>navigator</i> sees the whole map but cannot steer. Tap the map to drop a light the pilot can see. Up to 3 lights; tap one to take it away.</li>
+      <li>Only the navigator can open a stone gate: press and hold its switch on the map.</li>
+      <li>Hitting rock fast, a mine or a cave drifter costs 1 hull. You have 3. Creeping into rock is safe.</li>
+      <li>Crystals add battery time. After each cave you swap roles.</li>
+    </ol>
+    <div class="row"><button class="b" id="howBack">Got it</button></div>
+  </div>
+</section>
+
+<section class="scr" id="cpuSet" hidden>
+  <div class="box card">
+    <h2 id="soloHead">Fly</h2>
+    <p class="dim" id="soloNote"></p>
+    <div class="menu" style="margin-top:10px">
+      <button class="b alt" data-diff="0">Calm<small>Wide passages, one gate</small></button>
+      <button class="b" data-diff="1">Tricky<small>Narrow, two gates</small></button>
+      <button class="b red" data-diff="2">Wild<small>Drifters, three gates, less battery</small></button>
+    </div>
+    <p class="dim" id="soloRec" style="min-height:1.4em;margin-top:12px;font-size:15px"></p>
+    <div class="row"><button class="b alt" id="cpuBack">Back</button></div>
+  </div>
+</section>
+
+<section class="scr" id="online" hidden>
+  <div class="box card">
+    <h2>Play with a friend</h2>
+    <div id="onStart">
+      <p class="dim">One of you makes a room and shares the code. The other types it in.</p>
+      <div class="row"><button class="b" id="mkRoom">Make a room</button></div>
+      <div class="row"><input class="code" id="codeIn" maxlength="6" placeholder="CODE" autocomplete="off" aria-label="Room code"><button class="b cy" id="joinRoom">Join</button></div>
+    </div>
+    <div id="onWait" hidden>
+      <p class="dim">Room code</p>
+      <div class="big" id="codeOut"></div>
+      <p class="dim" id="diffNote">Cave</p>
+      <div class="sizes" id="onDiffs"></div>
+      <p class="dim" style="font-size:15px;margin-top:10px">Talk to each other if you can. It's more fun.</p>
+      <div class="row" style="margin-top:10px"><button class="b alt" id="shareCode">Share code</button><button class="b cy" id="onReady" hidden>I'm ready</button></div>
+    </div>
+    <p id="onStatus" style="min-height:1.4em;margin-top:12px"></p>
+    <p class="dim" id="onRec"></p>
+    <div class="row"><button class="b alt" id="onBack">Back</button></div>
+  </div>
+</section>
+
+<section class="scr" id="pause" hidden>
+  <div class="box card">
+    <h2>Paused</h2>
+    <p class="dim" id="pauseNote"></p>
+    <div class="row"><button class="b" id="resume">Back to the cave</button><button class="b alt" id="sound">Sound: on</button><button class="b red" id="quit">Leave</button></div>
+  </div>
+</section>
+
+<section class="scr" id="over" hidden>
+  <div class="box card">
+    <h2 id="ovHead"></h2>
+    <div id="ovStars" aria-hidden="true"></div>
+    <p id="ovStats"></p>
+    <p class="dim" id="ovHint"></p>
+    <p class="dim" id="ovBest"></p>
+    <p class="dim" id="ovRec"></p>
+    <div class="row"><button class="b" id="ovAgain">Next cave</button><button class="b alt" id="ovMenu">Menu</button></div>
+    <p class="dim" id="ovWait" hidden>Waiting for your friend…</p>
+  </div>
+</section>
+
+<script src="../vendor/trystero.js"></script>
+<script src="../net.js"></script>
+<script src="../common/duel.js"></script>
+<script src="../common/look.js"></script>
+<script src="sim.js"></script>
+<script src="cpu.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
