@@ -7,6 +7,11 @@
   Snd.init('ggp-sound');
   const rec = D.records('ggp-rec');
   const best = D.ls.get('ggp-best', {}) || {};
+  const MU = window.GGPM, TT = window.GGPT, CN = SIM.CN, NK = SIM.NK;
+  const obj = k => { const v = D.ls.get(k, {}); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; };
+  const stars = obj('ggp-stars'), board = obj('ggp-board'), ghosts = obj('ggp-ghost'), daily = obj('ggp-daily');
+  const today = () => { const d = new Date(); return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate(); };
+  const dailySeed = day => { let h = Math.imul(day, 2654435761) >>> 0; h ^= h >>> 15; h = Math.imul(h, 2246822519) >>> 0; h ^= h >>> 13; return SIM.seedFor(day % NK, h); };
   $('#name').value = D.prof.name;
   $('#name').addEventListener('change', () => { D.prof.name = D.cleanName($('#name').value); $('#name').value = D.prof.name; D.saveProf(); N.sendMe(); });
   const coarse = window.matchMedia && window.matchMedia('(pointer:coarse)').matches;
@@ -34,10 +39,12 @@
   };
   const ico = k => `<svg viewBox="0 0 32 32" aria-hidden="true">${IC[k]}</svg>`;
   const ITN = ['', 'Horn Blast', 'Turbo', 'Garland Shield', 'Oil Slick', 'Smoke Puff', 'Magnet'], ITI = ['', 'horn', 'turbo', 'shield', 'oil', 'smoke', 'magnet'];
+  const ITS = ['', 'Horn', 'Turbo', 'Garland', 'Oil', 'Smoke', 'Magnet'];
   const ITD = ['', 'stuns the auto ahead of you', 'a burst of top speed', 'blocks the next hit', 'drop it behind you', 'blinds the auto ahead', 'pulls in chai and crates'];
   $('#howG').innerHTML = [
     ['h', 'The race'],
-    ['flag', `<b>One dash across town.</b> Your auto drives itself forward. ${coarse ? 'Use the arrows to steer, and Brake and Boost.' : 'Steer with the arrow keys or A and D. Down or S brakes, Space boosts, Shift or Enter uses your item.'}`],
+    ['flag', `<b>One dash across town.</b> Your auto drives itself forward. ${coarse ? 'Steer with the arrows: a tap is a nudge, holding turns harder. You can switch to a slide pad or tilt in Controls and graphics.' : 'Steer with the arrow keys or A and D: a tap is a nudge, holding turns harder. Down or S brakes, Space boosts, Shift or Enter uses your item.'}`],
+    ['brk', '<b>Brake</b> slows you and lets you turn in tighter.'],
     ['chai', '<b>Boost.</b> Chai glasses fill the meter. So do close shaves past traffic and tucking in behind another auto. Hold Boost to burn it.'],
     ['crate', '<b>Mystery crates</b> give one item. The further back you are, the better the item.'],
     ['h', 'Items'],
@@ -76,27 +83,46 @@
     stall() { Snd.tone(110, 0, 0.5, 'sawtooth', 0.14, 40); },
     fin() { [523, 659, 784, 1047].forEach((f, i) => Snd.tone(f, i * 0.09, 0.26, 'triangle', 0.14)); },
     win() { [523, 659, 784, 1047, 1319, 1568].forEach((f, i) => Snd.tone(f, i * 0.1, 0.3, 'triangle', 0.14)); },
-    lose() { [392, 349, 294, 262].forEach((f, i) => Snd.tone(f, i * 0.16, 0.3, 'sawtooth', 0.07)); }
+    lose() { [392, 349, 294, 262].forEach((f, i) => Snd.tone(f, i * 0.16, 0.3, 'sawtooth', 0.07)); },
+    crowd() { Snd.noise(0, 2.4, 0.16, 1100, 'bandpass'); Snd.noise(0.15, 2.0, 0.1, 2400, 'bandpass'); for (let i = 0; i < 6; i++) Snd.tone(600 + ((i * 137) % 400), i * 0.12, 0.3, 'triangle', 0.035, 1000 + i * 60); },
+    bell() { Snd.tone(1568, 0, 0.3, 'sine', 0.1); Snd.tone(2093, 0.02, 0.4, 'sine', 0.06); },
+    star() { [988, 1319, 1760].forEach((f, i) => Snd.tone(f, i * 0.12, 0.3, 'sine', 0.1)); },
+    beep() { Snd.tone(700, 0, 0.1, 'square', 0.07); Snd.tone(700, 0.16, 0.1, 'square', 0.07); }
   };
   // the engine: a putt-putt that rises with speed
-  const ENG = { o: null, o2: null, g: null, f: null };
+  /* the engine: two voices through a filter, a put-put that slows as you speed up, and a whine while boosting */
+  const ENG = { o: null, o2: null, g: null, f: null, l: null, lg: null, w: null, wg: null };
   function engine(v, boost, on) {
-    const c = Snd.ctx; if (!c || !Snd.on) { if (ENG.g) ENG.g.gain.value = 0; return; }
-    if (!ENG.o) { ENG.o = c.createOscillator(); ENG.o.type = 'sawtooth'; ENG.o2 = c.createOscillator(); ENG.o2.type = 'square'; ENG.f = c.createBiquadFilter(); ENG.f.type = 'lowpass'; ENG.g = c.createGain(); ENG.g.gain.value = 0; ENG.o.connect(ENG.f); ENG.o2.connect(ENG.f); ENG.f.connect(ENG.g); ENG.g.connect(Snd.bus); ENG.o.start(); ENG.o2.start(); }
-    const t = c.currentTime, k = v / SIM.TOP, f = 48 + k * 78 + (boost ? 26 : 0);
+    const c = Snd.ctx; if (!c || !Snd.on) { if (ENG.g) { ENG.g.gain.value = 0; ENG.lg.gain.value = 0; ENG.wg.gain.value = 0; } return; }
+    if (!ENG.o) {
+      const osc = t => { const o = c.createOscillator(); o.type = t; return o; };
+      ENG.o = osc('sawtooth'); ENG.o2 = osc('square'); ENG.f = c.createBiquadFilter(); ENG.f.type = 'lowpass'; ENG.g = c.createGain(); ENG.g.gain.value = 0;
+      ENG.o.connect(ENG.f); ENG.o2.connect(ENG.f); ENG.f.connect(ENG.g); ENG.g.connect(Snd.bus);
+      ENG.l = osc('sawtooth'); ENG.lg = c.createGain(); ENG.lg.gain.value = 0; ENG.l.connect(ENG.lg); ENG.lg.connect(ENG.g.gain);
+      ENG.w = osc('triangle'); ENG.wg = c.createGain(); ENG.wg.gain.value = 0; ENG.w.connect(ENG.wg); ENG.wg.connect(Snd.bus);
+      for (const o of [ENG.o, ENG.o2, ENG.l, ENG.w]) o.start();
+    }
+    const t = c.currentTime, k = Math.min(1.3, v / SIM.TOP), f = 48 + k * 78 + (boost ? 26 : 0);
     ENG.o.frequency.setTargetAtTime(f, t, 0.05); ENG.o2.frequency.setTargetAtTime(f / 2 + 1.5, t, 0.05); ENG.f.frequency.setTargetAtTime(300 + k * 900 + (boost ? 700 : 0), t, 0.05);
     ENG.g.gain.setTargetAtTime(on ? 0.035 + k * 0.03 : 0, t, 0.08);
+    ENG.l.frequency.setTargetAtTime(8 + k * 24, t, 0.06); ENG.lg.gain.setTargetAtTime(on ? 0.024 - Math.min(1, k) * 0.012 : 0, t, 0.08);
+    ENG.w.frequency.setTargetAtTime(f * 6, t, 0.12); ENG.wg.gain.setTargetAtTime(on && boost ? 0.014 : 0, t, 0.1);
   }
-  function setSound(on) { Snd.set(on); $('#sound').innerHTML = window.Look.icon(on ? 'sound' : 'mute') + 'Sound: ' + (on ? 'on' : 'off'); }
+  function setSound(on) { Snd.set(on); $('#sound').innerHTML = window.Look.icon(on ? 'sound' : 'mute') + 'Sound: ' + (on ? 'on' : 'off'); if (!on) engine(0, 0, false); }
+  function setMusic(on) { MU.set(on); $('#music').innerHTML = window.Look.icon(on ? 'sound' : 'mute') + 'Music: ' + (on ? 'on' : 'off'); }
+  const tune = () => MU.play(G.mode && G.S && !G.ended ? 'race' : 'menu');
+  addEventListener('pointerdown', () => { Snd.audio(); MU.kick(); }, { once: true });
+  let coachT = 0;
+  function coach(html, ms = 3600) { const b = $('#coach'); b.innerHTML = html; b.classList.add('on'); clearTimeout(coachT); coachT = setTimeout(() => b.classList.remove('on'), ms); G.coachUntil = performance.now() + ms + 500; }
   let bannerT = 0, toastT = 0;
   function banner(t, ms = 1500, color, sub) { const b = $('#banner'); b.textContent = t; if (sub) { const s = document.createElement('small'); s.textContent = sub; b.appendChild(s); } b.style.color = color || ''; b.classList.remove('on'); void b.offsetWidth; b.classList.add('on'); clearTimeout(bannerT); bannerT = setTimeout(() => b.classList.remove('on'), ms); }
   function toast(t, ms = 1100) { const b = $('#toast'); b.textContent = t; b.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => b.classList.remove('on'), ms); }
 
   /* ---------- state ---------- */
   const G = { mode: '', S: null, me: 0, lv: 1, onLv: 1, paused: false, ended: false, shake: 0, took: new Set(), w: [0, 0], races: 0, demo: null, auto: false, amem: {}, names: [], raceId: 0, finShown: false, redFlash: 0 };
-  const SCREENS = ['home', 'how', 'cpuSet', 'online', 'pause', 'over'];
+  const SCREENS = ['home', 'how', 'cpuSet', 'board', 'online', 'opts', 'pause', 'over'];
   let scr = 'home';
-  function show(id) { scr = id; for (const s of SCREENS) $('#' + s).hidden = s !== id; $('#hud').hidden = !(id === null || id === 'pause'); if (id !== null) resetInput(); }
+  function show(id) { scr = id; for (const s of SCREENS) $('#' + s).hidden = s !== id; $('#hud').hidden = !(id === null || id === 'pause'); if (id !== null) resetInput(); TT.show(id === 'home'); tune(); }
   const them = () => G.mode === 'online' ? (N.them && N.them.name || 'Your friend') : 'the computer';
   const newSeed = () => (crypto.getRandomValues(new Uint32Array(1))[0] % 2000000000) + 1;
   const fmt = t => { const cs = Math.round(t * 100 / 60), s = Math.floor(cs / 100); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') + '.' + String(cs % 100).padStart(2, '0'); };
@@ -104,23 +130,50 @@
   const hexc = i => '#' + VW.RC[i][0].toString(16).padStart(6, '0');
 
   /* ---------- controls ---------- */
-  const IN = { l: 0, r: 0, brake: 0, boost: 0, keys: new Set(), seq: 0, tilt: false, ts: 0, tiltBase: null, tiltSeen: 0 };
-  function resetInput() { IN.l = IN.r = IN.brake = IN.boost = 0; IN.keys.clear(); document.querySelectorAll('.pad.on').forEach(b => b.classList.remove('on')); }
-  function pressItem() { const S = G.S; if (!S || scr !== null) return; const r = S.r[G.me]; if (r.it && r.sq === IN.seq) IN.seq = IN.seq % 3 + 1; }
+  /* settings: how to steer (buttons, slide pad, tilt), how sharp, which hand, graphics */
+  const SET = Object.assign({ ctl: 'btn', sens: 1, left: false, gfx: 'auto' }, D.ls.get('ggp-set', null) || (D.ls.get('ggp-tilt', false) ? { ctl: 'tilt' } : {}));
+  if (!['btn', 'pad', 'tilt'].includes(SET.ctl)) SET.ctl = 'btn'; if (![0, 1, 2].includes(SET.sens)) SET.sens = 1; if (!['auto', 'high', 'low'].includes(SET.gfx)) SET.gfx = 'auto'; SET.left = !!SET.left;
+  const saveSet = () => D.ls.set('ggp-set', SET);
+  const RAMP = [2.4, 4.2, 8], PADR = [86, 62, 44], TILTR = [24, 17, 12];   // lock per second on buttons, pixels and degrees to full lock
+  const IN = { l: 0, r: 0, brake: 0, boost: 0, keys: new Set(), seq: 0, dig: 0, was: 0, pad: 0, padOn: false, padId: -1, padX: 0, tilt: 0, tiltOk: false, tiltBase: null, tiltSeen: 0, a: 0 };
+  function resetInput() { IN.l = IN.r = IN.brake = IN.boost = 0; IN.dig = IN.was = IN.pad = IN.a = 0; IN.padOn = false; IN.padId = -1; IN.keys.clear(); document.querySelectorAll('.pad.on').forEach(b => b.classList.remove('on')); $('#slide').classList.remove('on'); knob(0); }
+  function knob(a) { const w = $('#track').clientWidth || 214; $('#knob').style.transform = `translateX(${(a * (w / 2 - 34)).toFixed(1)}px)`; }
+  function pressItem() { const S = G.S; if (!S || scr !== null) return; const r = S.r[G.me]; if (r.it && r.sq === IN.seq) { IN.seq = IN.seq % 3 + 1; if (coarse) D.vib(12); } }
+  /* steering, once a tick: a number from -1 to 1, then one of seven levels.
+     Buttons and keys ramp up while held (a tap is a nudge) and centre themselves; the slide pad and tilt are direct. */
+  function steerNow() {
+    const k = IN.keys, L = IN.l || k.has('ArrowLeft') || k.has('KeyA'), R = IN.r || k.has('ArrowRight') || k.has('KeyD'), want = L && !R ? -1 : R && !L ? 1 : 0;
+    if (want) { if (IN.dig * want <= 0) IN.dig = want * 0.34; IN.dig = want * Math.min(1, Math.abs(IN.dig) + RAMP[SET.sens] / 60); }
+    else IN.dig = Math.abs(IN.dig) < 0.2 ? 0 : IN.dig - Math.sign(IN.dig) * 0.2;
+    let a = IN.dig;
+    if (!want) { if (IN.padOn) a = IN.pad; else if (SET.ctl === 'tilt' && IN.tiltOk) a = IN.tilt; }
+    IN.a = a;
+    if (SET.ctl !== 'btn' && scr === null) knob(a);
+    const m = Math.abs(a); return (a < 0 ? -1 : 1) * (m < 0.12 ? 0 : m < 0.5 ? 1 : m < 0.84 ? 2 : 3);
+  }
   function myInput() {
-    const k = IN.keys; let s = IN.tilt ? IN.ts : 0;
-    const L = IN.l || k.has('ArrowLeft') || k.has('KeyA'), R = IN.r || k.has('ArrowRight') || k.has('KeyD');
-    if (L && !R) s = -2; else if (R && !L) s = 2; else if (L && R) s = 0;
-    return SIM.enc(s, IN.brake || k.has('ArrowDown') || k.has('KeyS'), IN.boost || k.has('Space') || k.has('ArrowUp') || k.has('KeyW'), IN.seq);
+    const k = IN.keys;
+    return SIM.enc(steerNow(), IN.brake || k.has('ArrowDown') || k.has('KeyS'), IN.boost || k.has('Space') || k.has('ArrowUp') || k.has('KeyW'), IN.seq);
   }
   function autoInput() {   // the test hook: the computer's own driving logic decides for my auto
     const S = G.S, m = SIM.think(S, G.me, G.autoLv == null ? 2 : G.autoLv, G.amem);
     if (m & 128) pressItem();
     return (m & 31) | (IN.seq << 5);
   }
-  const hold = (id, key) => { const el = $(id); const dn = e => { e.preventDefault(); Snd.audio(); IN[key] = 1; el.classList.add('on'); try { el.setPointerCapture(e.pointerId); } catch (x) {} }, up = () => { IN[key] = 0; el.classList.remove('on'); }; el.addEventListener('pointerdown', dn); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('lostpointercapture', up); el.addEventListener('contextmenu', e => e.preventDefault()); };
+  const hold = (id, key) => { const el = $(id); const dn = e => { e.preventDefault(); Snd.audio(); IN[key] = 1; el.classList.add('on'); if (coarse) D.vib(8); try { el.setPointerCapture(e.pointerId); } catch (x) {} }, up = () => { IN[key] = 0; el.classList.remove('on'); }; el.addEventListener('pointerdown', dn); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('lostpointercapture', up); };
   hold('#bL', 'l'); hold('#bR', 'r'); hold('#bBrake', 'brake'); hold('#bBoost', 'boost');
   $('#bItem').addEventListener('pointerdown', e => { e.preventDefault(); Snd.audio(); pressItem(); });
+  // the slide pad: put a thumb down anywhere on the steering half and slide it left or right
+  { const el = $('#slide');
+    const mv = e => { if (e.pointerId !== IN.padId) return; const a = (e.clientX - IN.padX) / PADR[SET.sens]; IN.pad = a < -1 ? -1 : a > 1 ? 1 : a; if (a > 1) IN.padX = e.clientX - PADR[SET.sens]; else if (a < -1) IN.padX = e.clientX + PADR[SET.sens]; };
+    const up = e => { if (e.pointerId !== IN.padId) return; IN.padOn = false; IN.padId = -1; IN.pad = 0; el.classList.remove('on'); };
+    el.addEventListener('pointerdown', e => { e.preventDefault(); Snd.audio(); if (IN.padOn) return; IN.padOn = true; IN.padId = e.pointerId; IN.padX = e.clientX; IN.pad = 0; el.classList.add('on'); try { el.setPointerCapture(e.pointerId); } catch (x) {} });
+    el.addEventListener('pointermove', mv); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('lostpointercapture', up);
+  }
+  // nothing on the race screen should scroll, zoom, select or open a menu
+  for (const ev of ['contextmenu', 'gesturestart', 'gesturechange', 'dblclick', 'selectstart']) $('#hud').addEventListener(ev, e => e.preventDefault());
+  $('#hud').addEventListener('touchmove', e => e.preventDefault(), { passive: false });
+  $('#cv').addEventListener('touchmove', e => e.preventDefault(), { passive: false });
   addEventListener('keydown', e => {
     if (e.target && e.target.tagName === 'INPUT') return;
     if (e.code === 'Escape' || e.code === 'KeyP') { if (scr === null) openMenu(); else if (scr === 'pause') $('#resume').click(); return; }
@@ -131,42 +184,80 @@
   });
   addEventListener('keyup', e => IN.keys.delete(e.code));
   addEventListener('blur', resetInput);
-  // tilt steering
+  // tilt steering: the angle the phone is held at when the race starts is "straight"
   function onTilt(e) {
-    if (e.beta == null || e.gamma == null) return; IN.tiltSeen = performance.now();
+    if (e.beta == null || e.gamma == null) return; IN.tiltSeen = performance.now(); IN.tiltOk = true;
     const ang = (screen.orientation && screen.orientation.angle) || window.orientation || 0;
     let a = ang === 90 ? e.beta : ang === 270 || ang === -90 ? -e.beta : e.gamma;
-    if (IN.tiltBase == null) IN.tiltBase = 0;
-    a -= IN.tiltBase; const m = Math.abs(a);
-    IN.ts = m < 4 ? 0 : (a < 0 ? -1 : 1) * (m < 13 ? 1 : 2);
+    if (IN.tiltBase == null) IN.tiltBase = Math.abs(a) < 35 ? a : 0;
+    a -= IN.tiltBase; const m = Math.abs(a), v = m < 2.5 ? 0 : Math.min(1, (m - 2.5) / (TILTR[SET.sens] - 2.5));
+    IN.tilt = a < 0 ? -v : v;
   }
-  function tiltLabel(note) { for (const id of ['#tilt', '#tilt2']) $(id).textContent = 'Steering: ' + (IN.tilt ? 'tilt' : 'buttons'); $('#tiltNote').textContent = note || ''; if (note && scr === 'pause') $('#pauseNote').textContent = note; }
-  async function toggleTilt() {
-    SFX.ui();
-    if (IN.tilt) { IN.tilt = false; IN.ts = 0; removeEventListener('deviceorientation', onTilt); D.ls.set('ggp-tilt', false); tiltLabel(''); return; }
+  function tiltOff() { IN.tiltOk = false; IN.tilt = 0; removeEventListener('deviceorientation', onTilt); }
+  /* turn tilt on: resolves to '' when it works, or to the reason it cannot */
+  async function tiltOn() {
     const DO = window.DeviceOrientationEvent;
-    if (!DO || !window.isSecureContext) { tiltLabel('This phone or browser has no tilt sensor to use. Steering stays on the buttons.'); return; }
-    try { if (typeof DO.requestPermission === 'function') { const p = await DO.requestPermission(); if (p !== 'granted') { tiltLabel('Tilt was not allowed. Steering stays on the buttons.'); return; } } } catch (e) { tiltLabel('Tilt was not allowed. Steering stays on the buttons.'); return; }
-    IN.tilt = true; IN.tiltSeen = 0; IN.ts = 0; addEventListener('deviceorientation', onTilt); tiltLabel('Tilt the phone like a steering wheel. The arrows still work.');
-    setTimeout(() => { if (IN.tilt && !IN.tiltSeen) { IN.tilt = false; removeEventListener('deviceorientation', onTilt); tiltLabel('No tilt sensor answered. Steering stays on the buttons.'); } else if (IN.tilt) D.ls.set('ggp-tilt', true); }, 2200);
+    if (!DO || !window.isSecureContext) return 'This phone or browser has no tilt sensor to use.';
+    // an iPhone asks the player first. Whatever the answer, listen: if the sensor speaks, tilt works.
+    let refused = false;
+    try { if (typeof DO.requestPermission === 'function') { const p = await DO.requestPermission(); if (p !== 'granted') refused = true; } } catch (e) { refused = true; }
+    IN.tiltSeen = 0; IN.tiltBase = null; removeEventListener('deviceorientation', onTilt); addEventListener('deviceorientation', onTilt);
+    await new Promise(r => setTimeout(r, refused ? 400 : 1500));
+    if (!IN.tiltSeen) { tiltOff(); return refused ? 'Tilt was not allowed.' : 'No tilt sensor answered.'; }
+    return '';
   }
-  $('#tilt').onclick = toggleTilt; $('#tilt2').onclick = toggleTilt;
+  function applySet() {
+    document.body.classList.toggle('lefty', SET.left);
+    for (const c of ['btn', 'pad', 'tilt']) document.body.classList.toggle('ctl-' + c, SET.ctl === c);
+    $('#trackNote').textContent = SET.ctl === 'tilt' ? 'Tilt to steer (or slide here)' : 'Slide to steer';
+    VW.setQuality(SET.gfx);
+  }
+  const OPT = {
+    oCtl: [['btn', 'Arrows'], ['pad', 'Slide pad'], ['tilt', 'Tilt']], oSens: [[0, 'Gentle'], [1, 'Normal'], [2, 'Sharp']],
+    oHand: [[false, 'Right hand boosts'], [true, 'Left hand boosts']], oGfx: [['auto', 'Auto'], ['high', 'Best'], ['low', 'Fastest']]
+  }, OKEY = { oCtl: 'ctl', oSens: 'sens', oHand: 'left', oGfx: 'gfx' };
+  const ONOTE = { btn: 'Arrows: a tap nudges, holding turns harder.', pad: 'Slide pad: put a thumb down on the steering side and slide it left or right.', tilt: 'Tilt: hold the phone how you like, then lean it like a steering wheel. Sliding still works.' };
+  function optButtons(note) {
+    for (const id in OPT) {
+      const el = $('#' + id); el.textContent = '';
+      OPT[id].forEach(([v, label]) => { const b = document.createElement('button'); b.className = 'b sm ' + (SET[OKEY[id]] === v ? '' : 'alt'); b.textContent = label; b.setAttribute('aria-pressed', SET[OKEY[id]] === v); b.onclick = () => pick(id, v); el.appendChild(b); });
+    }
+    for (const [id, cur, fn] of [['oMus', MU.on, setMusic], ['oSnd', Snd.on, setSound]]) {
+      const el = $('#' + id); el.textContent = '';
+      for (const v of [true, false]) { const b = document.createElement('button'); b.className = 'b sm ' + (cur === v ? '' : 'alt'); b.textContent = v ? 'On' : 'Off'; b.setAttribute('aria-pressed', cur === v); b.onclick = () => { fn(v); SFX.ui(); optButtons(); }; el.appendChild(b); }
+    }
+    $('#optNote').textContent = note || ONOTE[SET.ctl] + (coarse ? '' : ' On a keyboard the arrow keys always steer.');
+  }
+  async function pick(id, v) {
+    SFX.ui(); let note = '';
+    if (id === 'oCtl' && v === 'tilt') { $('#optNote').textContent = 'Checking the tilt sensor…'; const why = await tiltOn(); if (why) { note = why + ' Steering stays as it was.'; v = SET.ctl === 'tilt' ? 'btn' : SET.ctl; } }
+    else if (id === 'oCtl') tiltOff();
+    SET[OKEY[id]] = v; saveSet(); applySet(); optButtons(note);
+  }
+  let optFrom = 'home';
+  const openOpts = from => { SFX.ui(); optFrom = from; optButtons(); show('opts'); };
+  $('#goOpts').onclick = () => openOpts('home'); $('#goOpts2').onclick = () => openOpts('pause');
+  $('#optBack').onclick = () => { SFX.ui(); IN.tiltBase = null; show(optFrom); };
 
   /* ---------- races ---------- */
   function startRace(mode, S) {
-    G.mode = mode; G.S = S; G.paused = false; G.ended = false; G.shake = 0; G.took = new Set(); G.amem = {}; G.raceId++; G.finShown = false; IN.seq = 0; resetInput();
+    G.mode = mode; G.S = S; G.paused = false; G.ended = false; G.shake = 0; G.took = new Set(); G.amem = {}; G.raceId++; G.finShown = false; IN.seq = 0; IN.tiltBase = null; resetInput();
     G.names = [];
+    { const C0 = SIM.course(S.seed), gh = mode === 'solo' ? ghosts['k' + C0.kind] : null; G.rec = []; G.t0 = -1; G.ghost = gh && Array.isArray(gh.p) && gh.p.length > 20 ? gh : null; $('#ghostTag').hidden = !G.ghost;
+      G.coach = mode === 'solo' && !G.auto && !D.ls.get('ggp-coached', false) ? {} : null; G.coachUntil = 0; $('#coach').classList.remove('on'); }
     for (let i = 0; i < NR; i++) G.names.push(i < S.hm ? (i === G.me ? (D.prof.name || 'You') : them()) : CPUN[i]);
     for (let i = 0; i < NR; i++) VW.tagFor(i, mode === 'online' && i < 2 && i !== G.me ? G.names[i] : '', '#7fe9f5');
     $('#strip').innerHTML = '<b></b>' + Array.from({ length: NR }, (_, i) => `<i style="background:${hexc(i)}"${i === G.me ? ' class="me"' : mode === 'online' && i < 2 ? ' class="fr"' : ''}></i>`).join('');
     const C = SIM.course(S.seed), u = document.createElement('u'); u.style.left = (C.sig.d / C.L * 96 + 1) + '%'; $('#strip').appendChild(u);
     hudKey = ''; $('#count').hidden = true; $('#lights').hidden = true; $('#banner').classList.remove('on'); $('#toast').classList.remove('on');
     show(null);
-    banner('Get set!', 900, '#fff3d6', mode === 'online' ? `You against ${them()}. Race ${G.races + 1}.` : `${LVN[S.lv]} drivers. Do not boost before GO.`);
+    banner(CN[C.kind], 1100, '#fff3d6', mode === 'online' ? `You against ${them()}. Race ${G.races + 1}.` : G.daily ? `Daily dash. ${LVN[S.lv]} drivers.` : `${LVN[S.lv]} drivers. Do not boost before GO.`);
+    tune();
   }
-  function startSolo(lv, seed) { G.me = 0; G.lv = lv; startRace('solo', SIM.newRace(seed || newSeed(), { humans: 1, lv })); }
+  function startSolo(lv, seed, isDaily) { G.me = 0; G.lv = lv; G.daily = !!isDaily; startRace('solo', SIM.newRace(seed || SIM.seedFor(G.ck, newSeed()), { humans: 1, lv })); }
+  const startDaily = () => startSolo(1, dailySeed(today()), true);
   function newDemo() { G.demo = SIM.newRace(newSeed(), { humans: 0 }); for (let i = 0; i < NR; i++) VW.tagFor(i, ''); }
-  function toMenu() { if (G.mode === 'online') N.leave(); G.mode = ''; G.S = null; engine(0, 0, false); newDemo(); show('home'); }
+  function toMenu() { if (G.mode === 'online') N.leave(); G.mode = ''; G.S = null; engine(0, 0, false); newDemo(); dailyNote(); show('home'); }
   function openMenu() {
     SFX.ui(); if (G.mode === 'solo') G.paused = true;
     $('#pauseHead').textContent = G.mode === 'online' ? 'Menu' : 'Paused';
@@ -174,8 +265,9 @@
     show('pause');
   }
   $('#menuBtn').onclick = openMenu;
-  $('#resume').onclick = () => { SFX.ui(); G.paused = false; show(null); };
+  $('#resume').onclick = () => { SFX.ui(); G.paused = false; IN.tiltBase = null; show(null); };
   $('#sound').onclick = () => { setSound(!Snd.on); SFX.ui(); };
+  $('#music').onclick = () => { setMusic(!MU.on); SFX.ui(); };
   $('#quit').onclick = () => { SFX.ui(); toMenu(); };
 
   function onEvents(evs) {
@@ -186,10 +278,11 @@
       else if (t === 'go') { SFX.go(); $('#lights').classList.add('go'); const c = $('#count'); c.textContent = 'GO!'; c.hidden = false; c.classList.remove('pop'); void c.offsetWidth; c.classList.add('pop'); const id = G.raceId; setTimeout(() => { if (G.raceId === id) { c.hidden = true; $('#lights').hidden = true; } }, 900); if (S.r[G.me].fs) { banner('Engine stalled!', 1500, '#ff8a7a', 'You boosted before GO.'); SFX.stall(); } }
       else if (t === 'false') { if (mine) toast('Too early! You will stall at GO.', 1600); }
       else if (t === 'perfect') { if (mine) { banner('Flying start!', 1000, '#7fe9f5'); SFX.turbo(); } }
-      else if (t === 'chai') { if (mine) SFX.chai(); }
-      else if (t === 'pick') { if (mine) { SFX.pick(); toast(ITN[e.a] + ': ' + ITD[e.a]); const r = S.r[G.me], C = SIM.course(S.seed); let bestC = null, bd = 1e9; for (const o of C.ob) { if (o.k !== SIM.OB.CRATE) continue; const q = Math.abs(o.d - r.d) + Math.abs(o.x - r.x); if (q < bd) { bd = q; bestC = o; } } if (bestC) G.took.add(bestC); } }
+      else if (t === 'chai') { VW.fx(S, e.i, 'chai', 4, 0, 0.9); if (mine) SFX.chai(); }
+      else if (t === 'pick') { VW.fx(S, e.i, 'crate', 14, 0, 1.1); if (mine) { SFX.pick(); toast(ITN[e.a] + ': ' + ITD[e.a]); const r = S.r[G.me], C = SIM.course(S.seed); let bestC = null, bd = 1e9; for (const o of C.ob) { if (o.k !== SIM.OB.CRATE) continue; const q = Math.abs(o.d - r.d) + Math.abs(o.x - r.x); if (q < bd) { bd = q; bestC = o; } } if (bestC) G.took.add(bestC); } }
       else if (t === 'use') {
         const it = e.a & 7, tg = (e.a >> 3) - 1;
+        if (it === IT.SMOKE) VW.fx(S, e.i, 'smoke', 10, 0, 1); else if (it === IT.SHIELD) VW.fx(S, e.i, 'garland', 14, 0, 1.2); else if (it === IT.MAGNET) VW.fx(S, e.i, 'gold', 10, 0, 1.2);
         if (mine) { SFX[ITI[it]](); if ((it === IT.HORN || it === IT.SMOKE) && tg < 0) toast('Nobody close enough ahead.'); else if (it === IT.HORN || it === IT.SMOKE) toast(ITN[it] + ' on ' + G.names[tg] + '!'); }
         else if (it === IT.HORN && tg === G.me) SFX.horn();
       }
@@ -197,26 +290,26 @@
       else if (t === 'smoked') { if (mine) { banner('Smoke!', 1300, '#d9d4e0', G.names[S.r[G.me].by] + ' puffed smoke at you.'); SFX.smoke(); } }
       else if (t === 'oil') { if (mine) { banner('Oil slick!', 1300, '#ff8a7a', 'Left by ' + G.names[S.r[G.me].by] + '.'); SFX.crash(); G.shake = 0.7; D.vib(120); } }
       else if (t === 'spin') {
-        VW.sparkAt(S, e.i, 14, 0xffd35a);
+        VW.sparkAt(S, e.i, 14, 0xffd35a); VW.fx(S, e.i, 'squash', 1); VW.fx(S, e.i, 'dust', 8, 0, 0.3);
         if (mine) { const k = e.a & 15, on = e.a & 16; if (k === SIM.TK.COW) SFX.moo(); SFX.crash(); G.shake = 0.9; G.redFlash = 0.5; D.vib([80, 40, 140]);
           banner(on ? 'Head-on!' : k === SIM.TK.COW ? 'Moo!' : 'Crash!', 1400, '#ff8a7a', on ? 'Half your boost is gone.' : k === SIM.TK.COW ? 'You hit a cow. It is fine. You are not.' : k === SIM.TK.BUS ? 'You hit a bus.' : k === SIM.TK.CART ? 'You hit a fruit cart.' : 'You hit a car.'); }
       }
-      else if (t === 'bump') { VW.sparkAt(S, e.i, 6, 0xffd35a); if (mine) { SFX.bump(); G.shake = 0.4; toast('Bumped a scooter!'); D.vib(50); } }
-      else if (t === 'jinx') { if (mine) { banner('Jinxed!', 1500, '#d9a8ff', 'Steering is reversed for 4 seconds.'); SFX.jinx(); D.vib([30, 30, 30, 30, 30]); } }
+      else if (t === 'bump') { VW.sparkAt(S, e.i, 6, 0xffd35a); VW.fx(S, e.i, 'squash', 0.7); if (mine) { SFX.bump(); G.shake = 0.4; toast('Bumped a scooter!'); D.vib(50); } }
+      else if (t === 'jinx') { VW.fx(S, e.i, 'jinx', 16, 0, 1.2); if (mine) { banner('Jinxed!', 1500, '#d9a8ff', 'Steering is reversed for 4 seconds.'); SFX.jinx(); D.vib([30, 30, 30, 30, 30]); } }
       else if (t === 'block') { VW.sparkAt(S, e.i, 12, 0xff9a1a); if (mine) { banner('Garland saved you!', 1100, '#ffb84a'); SFX.block(); } }
-      else if (t === 'pot') { if (mine) { toast('Pothole!'); SFX.pot(); G.shake = 0.45; D.vib(60); } }
-      else if (t === 'puddle') { if (mine) { toast('Puddle! Slippery.'); SFX.splash(); } }
-      else if (t === 'breaker') { if (mine) { banner('Speed breaker!', 1100, '#ffd35a', 'Brake before the next one.'); SFX.pot(); G.shake = 0.6; D.vib(90); } }
+      else if (t === 'pot') { VW.fx(S, e.i, 'hop', 0.6); VW.fx(S, e.i, 'dust', 6, 0, 0.2); if (mine) { toast('Pothole!'); SFX.pot(); G.shake = 0.45; D.vib(60); } }
+      else if (t === 'puddle') { VW.fx(S, e.i, 'splash', 16, 0, 0.2); if (mine) { toast('Puddle! Slippery.'); SFX.splash(); } }
+      else if (t === 'breaker') { VW.fx(S, e.i, 'hop', 1); if (mine) { banner('Speed breaker!', 1100, '#ffd35a', 'Brake before the next one.'); SFX.pot(); G.shake = 0.6; D.vib(90); } }
       else if (t === 'challan') { if (mine) { banner('Challan!', 1700, '#ff8a7a', 'You jumped a red light. Slow for 3.5 seconds.'); SFX.challan(); } }
-      else if (t === 'wall') { VW.sparkAt(S, e.i, 8, 0xffd35a, S.r[e.i].x < 0 ? -0.7 : 0.7); if (mine) { toast('Hit the wall!'); SFX.bump(); G.shake = 0.4; } }
-      else if (t === 'scrape') { VW.sparkAt(S, e.i, 3, 0xffd35a, S.r[e.i].x < 0 ? -0.7 : 0.7); if (mine) SFX.scrape(); }
+      else if (t === 'wall') { VW.sparkAt(S, e.i, 8, 0xffd35a, S.r[e.i].x < 0 ? -0.7 : 0.7); VW.fx(S, e.i, 'dust', 5, S.r[e.i].x < 0 ? -0.7 : 0.7, 0.3); VW.fx(S, e.i, 'squash', 0.5); if (mine) { toast('Hit the wall!'); SFX.bump(); G.shake = 0.4; } }
+      else if (t === 'scrape') { VW.sparkAt(S, e.i, 3, 0xffd35a, S.r[e.i].x < 0 ? -0.7 : 0.7); VW.fx(S, e.i, 'dust', 2, S.r[e.i].x < 0 ? -0.7 : 0.7, 0.2); if (mine) SFX.scrape(); }
       else if (t === 'near') { if (mine) { SFX.near(); toast(e.a ? 'Daredevil! +1 boost' : 'Close shave! +boost', 700); } }
-      else if (t === 'fin') { if (mine) { SFX.fin(); banner('Finished ' + ord(e.a) + '!', 2200, e.a <= 3 ? '' : '#fff3d6', G.mode === 'online' && !S.r[1 - G.me].fin ? `Waiting for ${them()} to finish…` : ''); } else if (G.mode === 'online' && e.i < 2) toast(them() + ' has finished!', 1600); }
+      else if (t === 'fin') { if (mine) { SFX.fin(); SFX.crowd(); VW.confettiAt(S.r[e.i].d / U + 8); banner('Finished ' + ord(e.a) + '!', 2200, e.a <= 3 ? '' : '#fff3d6', G.mode === 'online' && !S.r[1 - G.me].fin ? `Waiting for ${them()} to finish…` : ''); } else if (G.mode === 'online' && e.i < 2) toast(them() + ' has finished!', 1600); }
     }
   }
 
   function raceOver() {
-    const S = G.S; G.ended = true; engine(0, 0, false);
+    const S = G.S; G.ended = true; engine(0, 0, false); $('#ovStars').hidden = true; $('#coach').classList.remove('on');
     const me = S.r[G.me], order = [...S.r.keys()].sort((a, b) => S.r[a].pl - S.r[b].pl), first = S.r[order[0]];
     const tb = $('#resT tbody'); tb.textContent = '';
     for (const i of order) {
@@ -247,8 +340,20 @@
       won = me.pl === 1;
       $('#ovHead').textContent = me.pl === 1 ? 'You won the race!' : me.pl <= 3 ? 'On the podium: ' + ord(me.pl) : 'You came ' + ord(me.pl);
       $('#ovLine').textContent = done ? 'Your time: ' + fmt(me.fin) + (me.pl > 1 && first.fin ? '.  Winner: ' + fmt(first.fin) + '.' : '') : '';
-      const k = 'lv' + S.lv, was = best[k]; let bl = '';
-      if (done) { if (!was || me.fin < was) { best[k] = me.fin; D.ls.set('ggp-best', best); bl = was ? `New best time against ${LVN[S.lv]} drivers! (was ${fmt(was)})` : `Your first time against ${LVN[S.lv]} drivers.`; } else bl = `Your best against ${LVN[S.lv]} drivers: ${fmt(was)}.`; }
+      const C = SIM.course(S.seed), kk = 'k' + C.kind, k = 'lv' + S.lv, bk = kk + k, was = best[bk]; let bl = '';
+      if (done) { if (!was || me.fin < was) { best[bk] = me.fin; D.ls.set('ggp-best', best); bl = was ? `New best on ${CN[C.kind]} against ${LVN[S.lv]} drivers! (was ${fmt(was)})` : `Your first time on ${CN[C.kind]} against ${LVN[S.lv]} drivers.`; } else bl = `Your best here against ${LVN[S.lv]} drivers: ${fmt(was)}.`; }
+      // stars: 3 for a win, 2 for the podium, 1 for finishing
+      const st = done ? (me.pl === 1 ? 3 : me.pl <= 3 ? 2 : 1) : 0, sk = kk + 'l' + S.lv; if (st > (stars[sk] || 0)) { stars[sk] = st; D.ls.set('ggp-stars', stars); }
+      { const el = $('#ovStars'); el.hidden = false; el.textContent = '★'.repeat(st); const off = document.createElement('i'); off.textContent = '★'.repeat(3 - st); el.appendChild(off); el.setAttribute('aria-label', st + ' of 3 stars'); if (st) SFX.star(); }
+      if (done) {
+        // this phone's ten best times on the course
+        const arr = Array.isArray(board[kk]) ? board[kk] : [], ent = { n: D.prof.name || 'You', t: me.fin, lv: S.lv, d: today() }; arr.push(ent); arr.sort((a, b) => a.t - b.t); board[kk] = arr.slice(0, 10); D.ls.set('ggp-board', board);
+        const rank = board[kk].indexOf(ent); if (rank >= 0) bl += ` Number ${rank + 1} on this phone's best times.`;
+        // the ghost is the fastest run so far on the course
+        if (!G.auto && G.rec.length > 20 && (!ghosts[kk] || !(ghosts[kk].t <= me.fin))) { ghosts[kk] = { t: me.fin, p: G.rec }; try { D.ls.set('ggp-ghost', ghosts); } catch (e) {} bl += ' This run is your new ghost.'; }
+        if (G.daily) { const day = today(); if (daily.day !== day || !(daily.t <= me.fin)) { daily.day = day; daily.t = me.fin; daily.pl = me.pl; D.ls.set('ggp-daily', daily); } bl += ` Today's best: ${fmt(daily.t)}.`; }
+      }
+      if (G.coach) D.ls.set('ggp-coached', true);
       $('#ovBest').textContent = bl;
       const r = rec.solo(k, won); $('#ovRec').textContent = `Against ${LVN[S.lv]} drivers: ${r.w} won of ${r.w + r.l} races.`;
       $('#ovAgain').textContent = 'Race again';
@@ -258,14 +363,14 @@
     show('over');
   }
   document.querySelectorAll('[data-lv]').forEach(b => b.onclick = () => { SFX.ui(); startSolo(+b.dataset.lv); });
-  $('#ovAgain').onclick = () => { SFX.ui(); if (G.mode === 'online') { $('#ovAgain').disabled = true; $('#ovWait').textContent = 'Waiting for your friend…'; $('#ovWait').hidden = false; N.ready(); } else if (G.mode) startSolo(G.S.lv); };
+  $('#ovAgain').onclick = () => { SFX.ui(); if (G.mode === 'online') { $('#ovAgain').disabled = true; $('#ovWait').textContent = 'Waiting for your friend…'; $('#ovWait').hidden = false; N.ready(); } else if (G.mode) startSolo(G.S.lv, G.daily ? G.S.seed : 0, G.daily); };
   $('#ovMenu').onclick = () => { SFX.ui(); toMenu(); };
 
   /* ---------- online ---------- */
   const N = D.Online({
-    app: 'gully-gp-v1', proto: 1, game: 'Gully Grand Prix', invite: 'Race me across Mirchipur in Gully Grand Prix!',
-    makeStart: () => { if (G.matchOver) { G.w = [0, 0]; G.races = 0; G.matchOver = false; } return { lv: G.onLv, w0: G.w[0], w1: G.w[1], n: G.races }; },
-    onPeer(side) { G.w = [0, 0]; G.races = 0; G.matchOver = false; $('#onReady').hidden = false; $('#onReady').disabled = false; $('#onLvs').style.display = side === 0 ? '' : 'none'; $('#lvNote').textContent = side === 0 ? 'The other six drivers' : 'Your friend picks the other drivers'; lobbyNote(); },
+    app: 'gully-gp-v1', proto: 2, game: 'Gully Grand Prix', invite: 'Race me across Mirchipur in Gully Grand Prix!',
+    makeStart: () => { if (G.matchOver) { G.w = [0, 0]; G.races = 0; G.matchOver = false; } return { lv: G.onLv, ck: G.onCk, w0: G.w[0], w1: G.w[1], n: G.races }; },
+    onPeer(side) { G.w = [0, 0]; G.races = 0; G.matchOver = false; $('#onReady').hidden = false; $('#onReady').disabled = false; $('#onLvs').style.display = side === 0 ? '' : 'none'; $('#lvNote').textContent = side === 0 ? 'The other six drivers' : 'Your friend picks the other drivers'; $('#onCks').style.display = side === 0 ? '' : 'none'; $('#ckNote').textContent = side === 0 ? 'The course' : 'Your friend picks the course'; lobbyNote(); },
     onMsg(m) {
       if (m.t === 'them' || m.t === 'ready') lobbyNote();
       if (m.t === 'ready' && scr === 'over' && G.mode === 'online' && !N.readyMe) { $('#ovWait').textContent = them() + ' is ready for the next race.'; $('#ovWait').hidden = false; }
@@ -275,7 +380,8 @@
       const lv = [0, 1, 2].includes(m.lv) ? m.lv : 1; G.me = N.side;
       const ok = n => Number.isInteger(n) && n >= 0 && n < 2;
       if (ok(m.w0) && ok(m.w1)) { G.w = [m.w0, m.w1]; G.races = Number.isInteger(m.n) && m.n >= 0 && m.n < 9 ? m.n : m.w0 + m.w1; G.matchOver = false; }
-      startRace('online', SIM.newRace(m.seed, { humans: 2, lv }));
+      const ck = Number.isInteger(m.ck) && m.ck >= 0 && m.ck < NK ? m.ck : 0; G.daily = false;
+      startRace('online', SIM.newRace(SIM.seedFor(ck, m.seed | 0), { humans: 2, lv }));
       return { state: G.S, step: SIM.step, onEvents };
     }
   });
@@ -288,13 +394,35 @@
   $('#onBack').onclick = () => { SFX.ui(); N.leave(); G.mode = ''; $('#onReady').hidden = true; show('home'); };
   function lvButtons() { const el = $('#onLvs'); el.innerHTML = LVN.map((n, i) => `<button class="b sm ${G.onLv === i ? '' : 'alt'}" data-d="${i}">${n}</button>`).join(''); el.querySelectorAll('[data-d]').forEach(b => b.onclick = () => { SFX.ui(); G.onLv = +b.dataset.d; lvButtons(); }); }
   lvButtons();
+  function ckButtons() { const el = $('#onCks'); el.textContent = ''; CN.forEach((n, i) => { const b = document.createElement('button'); b.className = 'b sm ' + (G.onCk === i ? '' : 'alt'); b.textContent = n; b.dataset.ck = i; b.onclick = () => { SFX.ui(); G.onCk = i; ckButtons(); }; el.appendChild(b); }); }
+  ckButtons();
 
   /* ---------- menus ---------- */
-  $('#goSolo').onclick = () => {
-    SFX.ui(); const parts = [];
-    for (let i = 0; i < 3; i++) { const r = rec.r.solo['lv' + i], b = best['lv' + i]; if (r && (r.w || r.l)) parts.push(`${LVN[i]}: ${r.w} won of ${r.w + r.l}${b ? ', best ' + fmt(b) : ''}`); }
-    $('#soloRec').textContent = parts.join(' · '); show('cpuSet');
-  };
+  const SW = ['linear-gradient(90deg,#1f8fb8,#ffe9c2)', 'linear-gradient(90deg,#27245f,#f0785a,#ffc27a)', 'linear-gradient(90deg,#56687a,#b4bec2)'];
+  function courseCards() {
+    const el = $('#cks'); el.textContent = '';
+    CN.forEach((n, i) => {
+      const b = document.createElement('button'); b.className = 'ck' + (G.ck === i ? ' on' : ''); b.dataset.ck = i; b.setAttribute('aria-pressed', G.ck === i);
+      let sum = 0, bt = 0; for (let l = 0; l < 3; l++) { sum += stars['k' + i + 'l' + l] || 0; const t = best['k' + i + 'lv' + l]; if (t && (!bt || t < bt)) bt = t; }
+      const sw = document.createElement('div'); sw.className = 'sw'; sw.style.background = SW[i]; const nm = document.createElement('b'); nm.textContent = n; const ds = document.createElement('small'); ds.textContent = SIM.CD[i]; const st = document.createElement('span'); st.className = 'st'; st.textContent = '★ ' + sum + '/9' + (bt ? ' · ' + fmt(bt) : '');
+      b.append(sw, nm, ds, st); b.onclick = () => { SFX.ui(); G.ck = i; D.ls.set('ggp-ck', i); courseCards(); }; el.appendChild(b);
+    });
+    const parts = []; for (let l = 0; l < 3; l++) { const r = rec.r.solo['lv' + l], s2 = stars['k' + G.ck + 'l' + l] || 0; parts.push(`${LVN[l]} ${'★'.repeat(s2)}${'☆'.repeat(3 - s2)}${r && (r.w || r.l) ? ` (${r.w} won of ${r.w + r.l})` : ''}`); }
+    $('#soloRec').textContent = parts.join(' · ');
+  }
+  $('#goSolo').onclick = () => { SFX.ui(); courseCards(); show('cpuSet'); };
+  let brdK = 0;
+  function showBoard() {
+    const tabs = $('#brdCk'); tabs.textContent = ''; CN.forEach((n, i) => { const b = document.createElement('button'); b.className = 'b sm ' + (brdK === i ? '' : 'alt'); b.textContent = n; b.onclick = () => { SFX.ui(); brdK = i; showBoard(); }; tabs.appendChild(b); });
+    const tb = $('#brd tbody'); tb.textContent = ''; const arr = Array.isArray(board['k' + brdK]) ? board['k' + brdK] : [];
+    arr.slice(0, 10).forEach((e, i) => { const tr = document.createElement('tr'), a = document.createElement('td'), b = document.createElement('td'), c = document.createElement('td'); a.textContent = i + 1; b.textContent = String(e.n || 'You').slice(0, 14) + ' · ' + (LVN[e.lv] || ''); c.textContent = fmt(+e.t || 0); if (i === 0) tr.className = 'me'; tr.append(a, b, c); tb.appendChild(tr); });
+    const fr = Object.values(rec.r.f || {}).filter(f => f && (f.w || f.l)).slice(0, 4).map(f => `${String(f.n || 'Friend').slice(0, 14)}: ${f.w} won, ${f.l} lost`);
+    $('#brdNote').textContent = (arr.length ? 'Kept on this phone only. Share the phone to add more names.' : 'No finished races on this course yet.') + (fr.length ? ' Two-phone matches: ' + fr.join(' · ') + '.' : '');
+  }
+  $('#goBoard').onclick = () => { SFX.ui(); showBoard(); show('board'); };
+  $('#brdBack').onclick = () => { SFX.ui(); show('home'); };
+  function dailyNote() { const day = today(), k = day % NK; $('#dailyNote').textContent = daily.day === day ? `${CN[k]} · best ${fmt(daily.t)}` : `Today: ${CN[k]}`; }
+  $('#goDaily').onclick = () => { SFX.ui(); startDaily(); };
   $('#cpuBack').onclick = () => { SFX.ui(); show('home'); };
   $('#goOnline').onclick = () => { SFX.ui(); show('online'); N.screen(); $('#onReady').hidden = !N.peer; lobbyNote(); };
   let howFrom = 'home';
@@ -310,17 +438,33 @@
     if (G.mode === 'online') { if (N.eng) { const S = N.tick(G.auto ? autoInput() : myInput()); if (S) G.S = S; } }
     else if (G.S && !G.paused) { SIM.step(G.S, [G.auto ? autoInput() : myInput(), 0]); onEvents(G.S.ev); }
     const S = G.S; if (!S) return;
+    if (S.ph === 'race') {
+      if (G.t0 < 0) G.t0 = S.t;
+      if (G.mode === 'solo' && !G.paused) { const me = S.r[G.me], n = S.t - G.t0; if (!me.fin && n % 6 === 0 && G.rec.length < 6000) G.rec.push(me.d >> 5, me.x >> 4); }
+    }
     if (S.ph === 'over' && S.pt >= 110 && !G.ended) raceOver();   // well past any rollback, so the result is final
   }
   let last = performance.now(), hudKey = '', slow = 0, frames = 0, ftSum = 0;
   const meterEls = [...document.querySelectorAll('#meter i b')], stripEls = () => $('#strip').querySelectorAll('i');
   function render(now, frac) {
     const dt = Math.min(0.1, (now - last) / 1000); last = now;
-    frames++; ftSum += dt; if (frames === 240) { if (ftSum / frames > 1 / 28 && ++slow === 1) VW.lowQuality(); G.ft = ftSum / frames; frames = 0; ftSum = 0; }
-    if (!G.mode || !G.S) { if (G.demo) VW.frame(G.demo, { me: 3, frac, dt }); return; }
+    frames++; ftSum += dt; if (frames === 240) { if (ftSum / frames > 1 / 28 && ++slow === 1 && SET.gfx === 'auto') VW.lowQuality(); G.ft = ftSum / frames; frames = 0; ftSum = 0; }
+    if (!G.mode || !G.S) { if (G.demo && scr !== 'home') VW.frame(G.demo, { me: 3, frac, dt, orbit: true }); return; }
     const S = G.S, me = S.r[G.me], C = SIM.course(S.seed);
     if (G.shake > 0) G.shake = Math.max(0, G.shake - dt * 1.6);
-    VW.frame(S, { me: G.me, frac: G.paused ? 0 : frac, dt, shake: G.shake, took: G.took, frozen: G.paused });
+    let gho = null;
+    if (G.ghost && S.ph === 'race' && G.t0 >= 0) { const p = G.ghost.p, f = (S.t - G.t0 + (G.paused ? 0 : frac)) / 6, i = Math.floor(f), u = f - i; if (i >= 0 && i * 2 + 3 < p.length) gho = { d: (p[i * 2] + (p[i * 2 + 2] - p[i * 2]) * u) * 32, x: (p[i * 2 + 1] + (p[i * 2 + 3] - p[i * 2 + 1]) * u) * 16 }; }
+    VW.frame(S, { me: G.me, frac: G.paused ? 0 : frac, dt, shake: G.shake, took: G.took, frozen: G.paused, ghost: gho });
+    MU.setFinal(S.ph === 'race' && !me.fin && me.d > C.za[SIM.Z.MELA]);
+    if (G.coach && S.ph === 'race' && scr === null && now > G.coachUntil) {   // first race: a few tips, each shown once
+      const q = G.coach, n = S.t - G.t0, tip = (k, html, ms) => { q[k] = 1; coach(html, ms); };
+      if (!q.go && n > 20) tip('go', coarse ? 'Hold <b>BOOST</b> to go faster. Chai glasses refill it.' : 'Hold <b>Space</b> to boost. Chai glasses refill it.');
+      else if (!q.item && me.it) tip('item', coarse ? 'You picked up an item. Tap the <b>item button</b> to use it.' : 'You picked up an item. Press <b>Shift</b> to use it.');
+      else if (!q.sig && C.sig.d - me.d > 0 && C.sig.d - me.d < 100 * U && SIM.signal(C, S.t) === 2) tip('sig', 'Red light! <b>Brake</b> and stop at the line, or pay a challan.');
+      else if (!q.steer && n > 420) tip('steer', 'Steer round traffic. <b>Brake</b> tightens a turn.');
+      else if (!q.full && me.bo >= SIM.BMAX && !me.bn && n > 600) tip('full', 'Boost is full. <b>Use it now!</b>');
+      else if (!q.slip && me.sp && n > 900) tip('slip', 'Tuck in behind an auto: the <b>slipstream</b> pulls you along.');
+    }
     engine(me.v, me.bn, scr === null && S.ph !== 'ready' && !G.ended && !G.paused);
     // HUD
     const pl = SIM.place(S, G.me), bo = me.bo, sg = SIM.signal(C, S.t), ds = C.sig.d - me.d, sigOn = ds > 0 && ds < 130 * U && S.ph === 'race';
@@ -332,8 +476,8 @@
       $('#kmh').firstChild.nodeValue = SIM.kmh(me.v);
       meterEls.forEach((el, i) => { el.style.width = Math.max(0, Math.min(100, (bo - i * SIM.BSEG) / SIM.BSEG * 100)) + '%'; });
       $('#speed').classList.toggle('full', bo >= SIM.BMAX);
-      $('#bBoost').classList.toggle('empty', bo <= 0 && me.tb <= 0);
-      const ib = $('#bItem'); if ((ib.dataset.it | 0) !== me.it) { ib.dataset.it = me.it; ib.classList.toggle('has', !!me.it); ib.innerHTML = me.it ? ico(ITI[me.it]) : '<span>Item</span>'; ib.setAttribute('aria-label', me.it ? 'Use ' + ITN[me.it] : 'No item'); }
+      { const bb = $('#bBoost'); bb.classList.toggle('empty', bo <= 0 && me.tb <= 0); bb.classList.toggle('charged', bo >= SIM.BSEG && bo < SIM.BMAX); bb.classList.toggle('full', bo >= SIM.BMAX); }
+      const ib = $('#bItem'); if ((ib.dataset.it | 0) !== me.it) { ib.dataset.it = me.it; ib.classList.toggle('has', !!me.it); ib.innerHTML = me.it ? ico(ITI[me.it]) + '<span>' + ITS[me.it] + '</span>' : '<span>Item</span>'; ib.setAttribute('aria-label', me.it ? 'Use ' + ITN[me.it] : 'No item'); }
       const chips = [];
       if (me.jx > 0) chips.push(['jx', 'jinx', 'Reversed ' + (me.jx / 60).toFixed(1) + 's']);
       if (me.ch > 0) chips.push(['bad', 'sig', 'Challan ' + (me.ch / 60).toFixed(1) + 's']);
@@ -357,11 +501,17 @@
     $('#wait').hidden = !(G.mode === 'online' && N.stallT > 20);
     const nl = G.mode === 'online' ? N.netLine() : ''; if ($('#net').textContent !== nl) $('#net').textContent = nl;
   }
-  window.__ggp = { G, SIM, VW, IN, get scr() { return scr; }, get N() { return N; }, myInput, pressItem, startSolo, setAuto(on, lv) { G.auto = !!on; G.autoLv = lv; G.amem = {}; } };
-  setSound(Snd.on);
+  window.__ggp = { G, SIM, VW, IN, SET, MU, TT, stars, board, ghosts, daily, today, dailySeed, startDaily, tiltOn, steerNow, get scr() { return scr; }, get N() { return N; }, myInput, pressItem, startSolo, setAuto(on, lv) { G.auto = !!on; G.autoLv = lv; G.amem = {}; } };
+  G.ck = [0, 1, 2].includes(D.ls.get('ggp-ck', 0)) ? D.ls.get('ggp-ck', 0) : 0; G.onCk = 0;
+  TT.init($('#title'));
+  setSound(Snd.on); setMusic(MU.on); dailyNote();
   newDemo();
   D.loop(tick, render);
   window.Look.icons();
-  if (D.ls.get('ggp-tilt', false)) tiltLabel('');
+  applySet();
+  if (SET.ctl === 'tilt') {   // an iPhone only lets a page ask for the tilt sensor from a tap, so wait for the first one there
+    const begin = () => tiltOn().then(why => { if (why) { SET.ctl = 'btn'; applySet(); toast(why + ' Using the arrows.', 2600); } });
+    if (window.DeviceOrientationEvent && typeof window.DeviceOrientationEvent.requestPermission === 'function') addEventListener('pointerup', begin, { once: true }); else begin();
+  }
   const code = N.fromLink(); if (code) { show('online'); N.join(code, false); } else show('home');
 })();

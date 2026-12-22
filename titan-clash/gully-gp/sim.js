@@ -37,14 +37,46 @@
     [10, 10, 8, 6], [24, 0, 8, 6],
     [18, 0, 9, 6]
   ];
+  /* two more ways round town. Every course has every stretch once; the road works always follow the flyover. */
+  const SECT1 = [
+    [14, 0, 0, 5.5],
+    [10, 0, 3, 5.5], [8, 30, 3, 5.5], [10, 0, 3, 5.5], [8, -26, 3, 5.5],
+    [6, 0, 5, 4.7], [14, -36, 5, 4.7], [6, 0, 5, 4.7],
+    [14, 16, 6, 4.7],
+    [10, -22, 1, 5.5], [6, 0, 1, 5.5], [10, 34, 1, 5.5], [4, 0, 1, 5.5], [8, -28, 1, 5.5],
+    [10, 0, 2, 5.5],
+    [10, 44, 7, 5.5], [6, 0, 7, 5.5], [12, -40, 7, 5.5], [6, 0, 7, 5.5], [8, 30, 7, 5.5],
+    [8, 64, 4, 3.9], [6, 0, 4, 3.9], [6, -50, 4, 3.9], [4, 0, 4, 3.9], [6, 50, 4, 3.9], [6, 0, 4, 3.9],
+    [10, -10, 8, 6], [24, 0, 8, 6],
+    [18, 0, 9, 6]
+  ];
+  const SECT2 = [
+    [14, 0, 0, 5.5],
+    [10, 40, 7, 5.5], [6, 0, 7, 5.5], [12, -44, 7, 5.5], [6, 0, 7, 5.5], [8, 26, 7, 5.5],
+    [8, 58, 4, 3.9], [6, 0, 4, 3.9], [6, -54, 4, 3.9], [4, 0, 4, 3.9], [6, 46, 4, 3.9], [6, 0, 4, 3.9],
+    [10, 0, 2, 5.5],
+    [10, -26, 1, 5.5], [6, 0, 1, 5.5], [10, 30, 1, 5.5], [4, 0, 1, 5.5], [8, -32, 1, 5.5],
+    [10, 0, 3, 5.5], [8, 28, 3, 5.5], [10, 0, 3, 5.5], [8, -30, 3, 5.5],
+    [6, 0, 5, 4.7], [14, 34, 5, 4.7], [6, 0, 5, 4.7],
+    [14, -18, 6, 4.7],
+    [10, 12, 8, 6], [24, 0, 8, 6],
+    [18, 0, 9, 6]
+  ];
+  const SECTS = [SECT, SECT1, SECT2], NK = 3;
+  const CN = ['Mirchipur Darshan', 'Shaam ki Sawari', 'Baarish Express'], CD = ['The town tour by day', 'The long way round at dusk', 'Monsoon run: puddles everywhere'];
+  /* which course a seed gives, and a seed that gives the course you want */
+  const kindOf = seed => (((seed | 0) % NK) + NK) % NK;
+  const seedFor = (kind, raw) => { raw = (raw >>> 0) % 600000000 + 1; return raw * NK + kind; };
   /* computer drivers: how far they look (m), top speed (of 256), stops at red (of 100), slows for breakers (of 100),
      ticks to adapt to reversed steering, lane noise, boost they save up before using, item delay */
   const LV = [
-    { look: 20, top: 204, obey: 55, brk: 30, react: 150, err: 620, bmin: 600, idl: 420, miss: 14 },
-    { look: 32, top: 240, obey: 85, brk: 70, react: 80, err: 300, bmin: 360, idl: 200, miss: 6 },
-    { look: 46, top: 254, obey: 97, brk: 95, react: 30, err: 110, bmin: 240, idl: 90, miss: 2 }
+    { look: 20, top: 190, obey: 55, brk: 30, react: 150, err: 680, bmin: 640, idl: 460, miss: 16 },
+    { look: 32, top: 228, obey: 85, brk: 70, react: 80, err: 300, bmin: 360, idl: 200, miss: 6 },
+    { look: 46, top: 251, obey: 97, brk: 95, react: 30, err: 110, bmin: 240, idl: 90, miss: 2 }
   ];
   const LVN = ['Learner', 'Regular', 'Ustad'];
+  /* computer drivers ease off when they lead the front player: [most they slow (of 256), lead in metres where it starts, metres over which it grows] */
+  const BAND = [[84, 8, 70], [42, 30, 100], [13, 150, 1]];
 
   /* ---------- the course ---------- */
   const cache = new Map();
@@ -53,7 +85,8 @@
     let rs = (seed | 0) || 1;
     const rn = n => { rs ^= rs << 13; rs ^= rs >>> 17; rs ^= rs << 5; rs |= 0; return (rs >>> 0) % n; };
     const cv = [], xl = [], xr = [], zn = [], za = [], zb = [];
-    for (const [n, c, z, w] of SECT) for (let k = 0; k < n; k++) { cv.push(c); xr.push(Math.round(w * U)); zn.push(z); }
+    const kind = kindOf(seed), wet = kind === 2;
+    for (const [n, c, z, w] of SECTS[kind]) for (let k = 0; k < n; k++) { cv.push(c); xr.push(Math.round(w * U)); zn.push(z); }
     const n = cv.length;
     for (let p = 0; p < 3; p++) { const o = cv.slice(); for (let i = 1; i < n - 1; i++) cv[i] = (o[i - 1] + 2 * o[i] + o[i + 1] + 2) >> 2; }
     for (let p = 0; p < 2; p++) { const o = xr.slice(); for (let i = 1; i < n - 1; i++) xr[i] = (o[i - 1] + 2 * o[i] + o[i + 1] + 2) >> 2; }
@@ -62,7 +95,7 @@
     // road works close the right half of the road, with a taper at each end
     { const a = zn.indexOf(Z.WORKS), b = zn.lastIndexOf(Z.WORKS); for (let i = a; i <= b + 1; i++) { const f = Math.min(i - a, b + 1 - i), w = xr[i]; xr[i] = f >= 4 ? 400 : w - (((w - 400) * f / 4) | 0); } }
     const L = za[Z.OUT], END = n * SEG - 2 * SEG;
-    C = { seed, n, cv, xl, xr, zn, za, zb, L, END, ob: [], tr: [], nchai: 0 };
+    C = { seed, kind, wet: wet ? 1 : 0, n, cv, xl, xr, zn, za, zb, L, END, ob: [], tr: [], nchai: 0 };
     C.sig = { d: za[Z.SIGNAL] + 5 * SEG, off: rn(SIGP) };
     const lo = d => wallLo(C, d) + CW + 250, hi = d => wallHi(C, d) - CW - 250;
     const lane = (d, li) => { const a = lo(d), b = hi(d); return a + (((b - a) * li / 4) | 0); };
@@ -81,6 +114,7 @@
       [[0, 4], [OB.CHAI, 2], [OB.POT, 1]],
       [[0, 3], [OB.POT, 2], [OB.PUD, 3], [OB.JINX, 2], [OB.CHAI, 3]],
       [[0, 6], [OB.CHAI, 3]]];
+    if (wet) for (const z of [1, 3, 4, 7, 8]) { W[z] = W[z].filter(w => w[0] !== OB.PUD && w[0] !== OB.POT).concat([[OB.PUD, 3], [OB.POT, 1]]); }
     const brk = [za[4] + 44 * U, za[4] + 150 * U, za[8] + 12 * U];
     C.brk = brk;
     for (const d of brk) put(OB.BRK, d, 0, 0);
@@ -171,9 +205,12 @@
     return S;
   }
   function rnd(S, n) { let x = S.rs | 0; x ^= x << 13; x ^= x >>> 17; x ^= x << 5; S.rs = x | 0; return (x >>> 0) % n; }
-  /* input: bits 0-2 steer (0 none, 1 left, 2 hard left, 3 right, 4 hard right), bit 3 brake, bit 4 boost, bits 5-6 item counter */
-  const enc = (steer, brake, boost, seq) => (steer < 0 ? (steer < -1 ? 2 : 1) : steer > 0 ? (steer > 1 ? 4 : 3) : 0) | (brake ? 8 : 0) | (boost ? 16 : 0) | ((seq & 3) << 5);
-  const STEER = [0, -1, -2, 1, 2, 0, 0, 0];
+  /* input: bits 0-2 steer (0 straight, 1-3 left: a touch, half, full lock; 4-6 the same to the right), bit 3 brake, bit 4 boost,
+     bits 5-6 item counter. steer is -3..3. Inside the race steering is counted in sixths of full lock, so the computer
+     drivers (bits 8-11 of what they press) can use half lock as well. */
+  const enc = (steer, brake, boost, seq) => { steer = steer < -3 ? -3 : steer > 3 ? 3 : steer | 0; return (steer < 0 ? -steer : steer > 0 ? steer + 3 : 0) | (brake ? 8 : 0) | (boost ? 16 : 0) | ((seq & 3) << 5); };
+  const STEER = [0, -2, -4, -6, 2, 4, 6, 0];
+  const aiEnc = (s, brake, boost) => enc(s < 0 ? (s < -1 ? -3 : -2) : s > 0 ? (s > 1 ? 3 : 2) : 0, brake, boost, 0) | ((s * 3 + 6) << 8);
   function place(S, i) { const a = S.r[i]; let p = 1; for (let j = 0; j < NR; j++) { if (j === i) continue; const b = S.r[j]; if (a.fin ? (b.fin && (b.pl < a.pl)) : (b.fin || b.d > a.d || (b.d === a.d && j < i))) p++; } return p; }
 
   const TP = { d0: new Int32Array(128), d1: new Int32Array(128), x: new Int32Array(128), on: new Uint8Array(128) }, tmp = { d: 0, x: 0, on: 0 };
@@ -246,7 +283,7 @@
     r.tx = bx;
     if (smoke) r.tx += ((S.t >> 5) + i) & 1 ? 900 : -900;
     // steer towards the lane, leading a little
-    const ml = (r.v * 59 >> 8) + 1, dr = (curveAt(C, d) * r.v >> 6) * r.v >> 12, e = r.tx - r.x;
+    const ml = ((r.v > TOP ? TOP + ((r.v - TOP) >> 1) : r.v) * 59 >> 8) + 1, dr = (curveAt(C, d) * r.v >> 6) * r.v >> 12, e = r.tx - r.x;
     const wantv = (e > 900 ? 900 : e < -900 ? -900 : e) / 7 + dr | 0;     // sideways speed that gets there, plus what the bend takes away
     let s = wantv * 4 > ml * 3 ? 2 : wantv * 4 > ml ? 1 : wantv * 4 < -ml * 3 ? -2 : wantv * 4 < -ml ? -1 : 0;
     if (r.jx > 0 && JINX - r.jx >= P.react) s = -s;     // has worked out that left is right
@@ -280,7 +317,7 @@
         else use = ahead || (it === IT.SMOKE && behind) || r.au < -600 ? 1 : 0;
       }
     }
-    r.ao = enc(s, brake, boost, 0) | (use ? 128 : 0);
+    r.ao = aiEnc(s, brake, boost) | (use ? 128 : 0);
     return r.ao;
   }
 
@@ -309,13 +346,13 @@
     for (let i = 0; i < NR; i++) {
       const r = S.r[i];
       let m = r.fin ? (r.v > 60 ? 8 : 0) : r.cpu ? ai(S, C, r, i) : (inp[i] | 0);
-      let s = STEER[m & 7]; const brake = (m >> 3) & 1; let boost = (m >> 4) & 1;
+      let s = r.cpu && !r.fin ? ((m >> 8) & 15) - 6 : STEER[m & 7]; const brake = (m >> 3) & 1; let boost = (m >> 4) & 1;
       if (!r.cpu) { const sq = (m >> 5) & 3; if (sq !== r.sq) { r.sq = sq; if (sq) useItem(S, C, r, i); } if (boost && !r.bz && S.pt <= 15 && !over && !r.fs && !r.ps) { r.ps = 1; r.tb = 45; S.ev.push({ t: 'perfect', i }); } r.bz = boost; }
-      else if (m & 128) { useItem(S, C, r, i); r.ao &= 127; }
+      else if (m & 128) { useItem(S, C, r, i); r.ao &= ~128; }
       if (r.sh > 0) r.sh--; if (r.jx > 0) r.jx--; if (r.sm > 0) r.sm--; if (r.mg > 0) r.mg--; if (r.ch > 0) r.ch--; if (r.sl > 0) r.sl--; if (r.tb > 0) r.tb--; if (r.gh > 0) r.gh--;
       if (r.jx > 0) s = -s;
       let top = TOP, acc = ACC; r.sp = 0;
-      if (r.cpu && !r.fin) { top = TOP * LV[r.lv].top >> 8; top += (i % 3) * 4 - 4; if (S.hm) { if (r.d < hb - 150 * U) top += 13; else if (r.d > hf + 150 * U) top -= 13; } }
+      if (r.cpu && !r.fin) { top = TOP * LV[r.lv].top >> 8; top += (i % 3) * 4 - 4; if (S.hm) { const E = BAND[r.lv], gap = r.d - hf - E[1] * U; if (r.d < hb - 150 * U) top += 13; else if (gap > 0) top -= Math.min(E[0], (gap * E[0] / (E[2] * U)) | 0); } }
       // slipstream: tucked in behind another racer
       for (let j = 0; j < NR; j++) { if (j === i) continue; const q = S.r[j], g = q.d - r.d; if (g > 3 * U && g < 13 * U && Math.abs(q.x - r.x) < 1200 && q.v > 200 && !q.fin) { r.sp = 1; break; } }
       if (r.sp && !r.fin) { top += 26; if (t & 1) r.bo = Math.min(BMAX, r.bo + 1); }
@@ -327,7 +364,7 @@
         if (r.sk === SK.STALL) { r.v = 0; s = 0; }
         else if (r.sk === SK.SPIN) { r.v = Math.max(70, r.v - 14); s = 0; }
         else if (r.sk === SK.BUMP) s = 0;
-        else { top = TOP * 2 / 5 | 0; if (s > 1) s = 1; if (s < -1) s = -1; }
+        else { top = TOP * 2 / 5 | 0; if (s > 3) s = 3; if (s < -3) s = -3; }
         if (r.st === 0) r.sk = 0;
       }
       if (r.ch > 0) { top = Math.min(top, TOP * 45 / 100 | 0); boost = 0; }
@@ -340,7 +377,9 @@
       else if (r.v < top) r.v = Math.min(top, r.v + acc);
       else if (r.v > top) r.v = Math.max(top, r.v - 4);
       // sideways
-      const maxLat = r.v * 59 >> 8, target = (s * maxLat) >> 1, grip = r.sl > 0 ? 2 : 9;
+      // sideways speed grows with road speed, but only half as fast above normal top speed, so a boost is not twitchy;
+      // braking lets the auto turn in a little tighter
+      const lv = r.v > TOP ? TOP + ((r.v - TOP) >> 1) : r.v, maxLat = (lv * 59 >> 8) + (brake && r.v > 80 ? 24 : 0), target = (s * maxLat / 6) | 0, grip = r.sl > 0 ? 2 : 9;
       if (r.vx < target) r.vx = Math.min(target, r.vx + grip); else if (r.vx > target) r.vx = Math.max(target, r.vx - grip);
       let drift = (curveAt(C, r.d) * r.v >> 6) * r.v >> 12; if (r.sl > 0) drift += drift >> 1;
       const d0 = r.d;
@@ -420,11 +459,11 @@
     for (let j = 0; j < C.tr.length; j++) { trafficAt(C, j, S.t, tmp); TP.d0[j] = TP.d1[j] = tmp.d; TP.x[j] = tmp.x; TP.on[j] = tmp.on; }
     const r = Object.assign({}, S.r[i], mem); r.lv = lv; r.cpu = 1; if (!S.r[i].it) r.au = 30;
     const keep = S.rs, m = S.ph === 'race' ? ai(S, C, r, i) : 0; S.rs = keep;
-    mem.tx = r.tx; mem.ao = r.ao & 127; mem.au = r.au; mem.ar = 0;
+    mem.tx = r.tx; mem.ao = r.ao & 0xf7f; mem.au = r.au; mem.ar = 0;
     return m;
   }
   const api = { U, NR, SEG, TOP, BTOP, TTOP, BMAX, BSEG, CW, CL, READY, CD0, JINX, SMOKE, SHIELD, MAGNET, TURBO, CHALLAN, HORN, SLIDE, BRKV, SIGP, SIGA, SIGR,
-    IT, OB, TK, TBOX, SK, Z, ZN, SECT, LV, LVN, course, wallLo, wallHi, curveAt, zoneAt, signal, trafficAt, newRace, step, enc, place, think, kmh: v => Math.round(v * 60 * 3.6 / U) };
+    IT, OB, TK, TBOX, SK, Z, ZN, SECT, SECTS, NK, CN, CD, kindOf, seedFor, LV, LVN, course, wallLo, wallHi, curveAt, zoneAt, signal, trafficAt, newRace, step, enc, place, think, kmh: v => Math.round(v * 60 * 3.6 / U) };
   if (typeof window !== 'undefined') window.GGP = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })();
