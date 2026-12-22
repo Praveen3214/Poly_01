@@ -7,7 +7,9 @@
   Snd.init('ggp-sound');
   const rec = D.records('ggp-rec');
   const best = D.ls.get('ggp-best', {}) || {};
-  const MU = window.GGPM, TT = window.GGPT, CN = SIM.CN, NK = SIM.NK;
+  const MU = window.GGPM, TT = window.GGPT, CN = SIM.CN, NK = SIM.NK, NEAR = window.GGPNear;
+  /* a course made from a real map has its own number; its times, stars and ghost are kept under 'n' + that number */
+  const ckey = C => C.cc ? 'n' + C.cc : 'k' + C.kind, cname = C => C.sp ? C.sp.nm : CN[C.kind];
   const obj = k => { const v = D.ls.get(k, {}); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; };
   const stars = obj('ggp-stars'), board = obj('ggp-board'), ghosts = obj('ggp-ghost'), daily = obj('ggp-daily');
   const today = () => { const d = new Date(); return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate(); };
@@ -120,7 +122,7 @@
 
   /* ---------- state ---------- */
   const G = { mode: '', S: null, me: 0, lv: 1, onLv: 1, paused: false, ended: false, shake: 0, took: new Set(), w: [0, 0], races: 0, demo: null, auto: false, amem: {}, names: [], raceId: 0, finShown: false, redFlash: 0 };
-  const SCREENS = ['home', 'how', 'cpuSet', 'board', 'online', 'opts', 'steer', 'pause', 'over'];
+  const SCREENS = ['home', 'how', 'cpuSet', 'board', 'online', 'opts', 'steer', 'pause', 'over', 'near'];
   let scr = 'home';
   function show(id) { scr = id; for (const s of SCREENS) $('#' + s).hidden = s !== id; $('#hud').hidden = !(id === null || id === 'pause'); if (id !== null) resetInput(); if (id === 'home') awake(false); TT.show(id === 'home'); tune(); }
   const them = () => G.mode === 'online' ? (N.them && N.them.name || 'Your friend') : 'the computer';
@@ -275,15 +277,15 @@
   function startRace(mode, S) {
     G.mode = mode; G.S = S; G.paused = false; G.ended = false; G.shake = 0; G.took = new Set(); G.amem = {}; G.raceId++; G.finShown = false; IN.seq = 0; recentre(); if (IN.tiltLost) tiltLost(false); IN.tiltSeen = performance.now(); awake(true); resetInput();
     G.names = [];
-    { const C0 = SIM.course(S.seed), gh = mode === 'solo' ? ghosts['k' + C0.kind] : null; G.rec = []; G.t0 = -1; G.ghost = gh && Array.isArray(gh.p) && gh.p.length > 20 ? gh : null; $('#ghostTag').hidden = !G.ghost;
+    { const C0 = SIM.courseOf(S), gh = mode === 'solo' ? ghosts[ckey(C0)] : null; G.rec = []; G.t0 = -1; G.ghost = gh && Array.isArray(gh.p) && gh.p.length > 20 ? gh : null; $('#ghostTag').hidden = !G.ghost;
       G.coach = mode === 'solo' && !G.auto && !D.ls.get('ggp-coached', false) ? {} : null; G.coachUntil = 0; $('#coach').classList.remove('on'); }
     for (let i = 0; i < NR; i++) G.names.push(i < S.hm ? (i === G.me ? (D.prof.name || 'You') : them()) : CPUN[i]);
     for (let i = 0; i < NR; i++) VW.tagFor(i, mode === 'online' && i < 2 && i !== G.me ? G.names[i] : '', '#7fe9f5');
     $('#strip').innerHTML = '<b></b>' + Array.from({ length: NR }, (_, i) => `<i style="background:${hexc(i)}"${i === G.me ? ' class="me"' : mode === 'online' && i < 2 ? ' class="fr"' : ''}></i>`).join('');
-    const C = SIM.course(S.seed), u = document.createElement('u'); u.style.left = (C.sig.d / C.L * 96 + 1) + '%'; $('#strip').appendChild(u);
+    const C = SIM.courseOf(S), u = document.createElement('u'); u.style.left = (C.sig.d / C.L * 96 + 1) + '%'; $('#strip').appendChild(u);
     hudKey = ''; $('#count').hidden = true; $('#lights').hidden = true; $('#banner').classList.remove('on'); $('#toast').classList.remove('on');
     show(null);
-    banner(CN[C.kind], 1100, '#fff3d6', mode === 'online' ? `You against ${them()}. Race ${G.races + 1}.` : G.daily ? `Daily dash. ${LVN[S.lv]} drivers.` : `${LVN[S.lv]} drivers. Do not boost before GO.`);
+    banner(cname(C), 1100, '#fff3d6', mode === 'online' ? `You against ${them()}. Race ${G.races + 1}.` : G.daily ? `Daily dash. ${LVN[S.lv]} drivers.` : `${LVN[S.lv]} drivers. Do not boost before GO.`);
     tune();
   }
   function startSolo(lv, seed, isDaily) { G.me = 0; G.lv = lv; G.daily = !!isDaily; startRace('solo', SIM.newRace(seed || SIM.seedFor(G.ck, newSeed()), { humans: 1, lv })); }
@@ -311,7 +313,7 @@
       else if (t === 'false') { if (mine) toast('Too early! You will stall at GO.', 1600); }
       else if (t === 'perfect') { if (mine) { banner('Flying start!', 1000, '#7fe9f5'); SFX.turbo(); } }
       else if (t === 'chai') { VW.fx(S, e.i, 'chai', 4, 0, 0.9); if (mine) SFX.chai(); }
-      else if (t === 'pick') { VW.fx(S, e.i, 'crate', 14, 0, 1.1); if (mine) { SFX.pick(); toast(ITN[e.a] + ': ' + ITD[e.a]); const r = S.r[G.me], C = SIM.course(S.seed); let bestC = null, bd = 1e9; for (const o of C.ob) { if (o.k !== SIM.OB.CRATE) continue; const q = Math.abs(o.d - r.d) + Math.abs(o.x - r.x); if (q < bd) { bd = q; bestC = o; } } if (bestC) G.took.add(bestC); } }
+      else if (t === 'pick') { VW.fx(S, e.i, 'crate', 14, 0, 1.1); if (mine) { SFX.pick(); toast(ITN[e.a] + ': ' + ITD[e.a]); const r = S.r[G.me], C = SIM.courseOf(S); let bestC = null, bd = 1e9; for (const o of C.ob) { if (o.k !== SIM.OB.CRATE) continue; const q = Math.abs(o.d - r.d) + Math.abs(o.x - r.x); if (q < bd) { bd = q; bestC = o; } } if (bestC) G.took.add(bestC); } }
       else if (t === 'use') {
         const it = e.a & 7, tg = (e.a >> 3) - 1;
         if (it === IT.SMOKE) VW.fx(S, e.i, 'smoke', 10, 0, 1); else if (it === IT.SHIELD) VW.fx(S, e.i, 'garland', 14, 0, 1.2); else if (it === IT.MAGNET) VW.fx(S, e.i, 'gold', 10, 0, 1.2);
@@ -349,7 +351,7 @@
       const a = document.createElement('td'), b = document.createElement('td'), c = document.createElement('td');
       if (r.pl <= 3) { const m = document.createElement('span'); m.className = 'medal m' + r.pl; m.textContent = r.pl; a.appendChild(m); } else a.textContent = r.pl;
       const dot = document.createElement('span'); dot.className = 'dot'; dot.style.background = hexc(i); b.appendChild(dot); b.appendChild(document.createTextNode(G.names[i] + (i === G.me ? ' (you)' : '')));
-      c.textContent = r.fin && r.fin <= S.ot ? fmt(r.fin) : Math.max(1, Math.round((SIM.course(S.seed).L - r.d) / U)) + ' m to go';
+      c.textContent = r.fin && r.fin <= S.ot ? fmt(r.fin) : Math.max(1, Math.round((SIM.courseOf(S).L - r.d) / U)) + ' m to go';
       tr.append(a, b, c); tb.appendChild(tr);
     }
     let head, line = '', won;
@@ -372,8 +374,8 @@
       won = me.pl === 1;
       $('#ovHead').textContent = me.pl === 1 ? 'You won the race!' : me.pl <= 3 ? 'On the podium: ' + ord(me.pl) : 'You came ' + ord(me.pl);
       $('#ovLine').textContent = done ? 'Your time: ' + fmt(me.fin) + (me.pl > 1 && first.fin ? '.  Winner: ' + fmt(first.fin) + '.' : '') : '';
-      const C = SIM.course(S.seed), kk = 'k' + C.kind, k = 'lv' + S.lv, bk = kk + k, was = best[bk]; let bl = '';
-      if (done) { if (!was || me.fin < was) { best[bk] = me.fin; D.ls.set('ggp-best', best); bl = was ? `New best on ${CN[C.kind]} against ${LVN[S.lv]} drivers! (was ${fmt(was)})` : `Your first time on ${CN[C.kind]} against ${LVN[S.lv]} drivers.`; } else bl = `Your best here against ${LVN[S.lv]} drivers: ${fmt(was)}.`; }
+      const C = SIM.courseOf(S), kk = ckey(C), k = 'lv' + S.lv, bk = kk + k, was = best[bk]; let bl = '';
+      if (done) { if (!was || me.fin < was) { best[bk] = me.fin; D.ls.set('ggp-best', best); bl = was ? `New best on ${cname(C)} against ${LVN[S.lv]} drivers! (was ${fmt(was)})` : `Your first time on ${cname(C)} against ${LVN[S.lv]} drivers.`; } else bl = `Your best here against ${LVN[S.lv]} drivers: ${fmt(was)}.`; }
       // stars: 3 for a win, 2 for the podium, 1 for finishing
       const st = done ? (me.pl === 1 ? 3 : me.pl <= 3 ? 2 : 1) : 0, sk = kk + 'l' + S.lv; if (st > (stars[sk] || 0)) { stars[sk] = st; D.ls.set('ggp-stars', stars); }
       { const el = $('#ovStars'); el.hidden = false; el.textContent = '★'.repeat(st); const off = document.createElement('i'); off.textContent = '★'.repeat(3 - st); el.appendChild(off); el.setAttribute('aria-label', st + ' of 3 stars'); if (st) SFX.star(); }
@@ -382,7 +384,7 @@
         const arr = Array.isArray(board[kk]) ? board[kk] : [], ent = { n: D.prof.name || 'You', t: me.fin, lv: S.lv, d: today() }; arr.push(ent); arr.sort((a, b) => a.t - b.t); board[kk] = arr.slice(0, 10); D.ls.set('ggp-board', board);
         const rank = board[kk].indexOf(ent); if (rank >= 0) bl += ` Number ${rank + 1} on this phone's best times.`;
         // the ghost is the fastest run so far on the course
-        if (!G.auto && G.rec.length > 20 && (!ghosts[kk] || !(ghosts[kk].t <= me.fin))) { ghosts[kk] = { t: me.fin, p: G.rec }; try { D.ls.set('ggp-ghost', ghosts); } catch (e) {} bl += ' This run is your new ghost.'; }
+        if (!G.auto && G.rec.length > 20 && (!ghosts[kk] || !(ghosts[kk].t <= me.fin))) { ghosts[kk] = { t: me.fin, p: G.rec }; pruneNear(); try { D.ls.set('ggp-ghost', ghosts); } catch (e) {} bl += ' This run is your new ghost.'; }
         if (G.daily) { const day = today(); if (daily.day !== day || !(daily.t <= me.fin)) { daily.day = day; daily.t = me.fin; daily.pl = me.pl; D.ls.set('ggp-daily', daily); } bl += ` Today's best: ${fmt(daily.t)}.`; }
       }
       if (G.coach) D.ls.set('ggp-coached', true);
@@ -395,13 +397,13 @@
     show('over');
   }
   document.querySelectorAll('[data-lv]').forEach(b => b.onclick = () => { SFX.ui(); startSolo(+b.dataset.lv); });
-  $('#ovAgain').onclick = () => { SFX.ui(); if (G.mode === 'online') { $('#ovAgain').disabled = true; $('#ovWait').textContent = 'Waiting for your friend…'; $('#ovWait').hidden = false; N.ready(); } else if (G.mode) startSolo(G.S.lv, G.daily ? G.S.seed : 0, G.daily); };
+  $('#ovAgain').onclick = () => { SFX.ui(); if (G.mode === 'online') { $('#ovAgain').disabled = true; $('#ovWait').textContent = 'Waiting for your friend…'; $('#ovWait').hidden = false; N.ready(); } else if (G.mode && G.S.cc) startNear(G.S.lv); else if (G.mode) startSolo(G.S.lv, G.daily ? G.S.seed : 0, G.daily); };
   $('#ovMenu').onclick = () => { SFX.ui(); toMenu(); };
 
   /* ---------- online ---------- */
   const N = D.Online({
-    app: 'gully-gp-v1', proto: 2, game: 'Gully Grand Prix', invite: 'Race me across Mirchipur in Gully Grand Prix!',
-    makeStart: () => { if (G.matchOver) { G.w = [0, 0]; G.races = 0; G.matchOver = false; } return { lv: G.onLv, ck: G.onCk, w0: G.w[0], w1: G.w[1], n: G.races }; },
+    app: 'gully-gp-v1', proto: 3, game: 'Gully Grand Prix', invite: 'Race me across Mirchipur in Gully Grand Prix!',
+    makeStart: () => { if (G.matchOver) { G.w = [0, 0]; G.races = 0; G.matchOver = false; } const m = { lv: G.onLv, ck: G.onCk, w0: G.w[0], w1: G.w[1], n: G.races }; if (G.onCk === 3 && NR_.spec) { m.spec = NR_.spec; m.cc = SIM.hashCourse(NR_.spec); } else if (G.onCk === 3) m.ck = 0; return m; },
     onPeer(side) { G.w = [0, 0]; G.races = 0; G.matchOver = false; $('#onReady').hidden = false; $('#onReady').disabled = false; $('#onLvs').style.display = side === 0 ? '' : 'none'; $('#lvNote').textContent = side === 0 ? 'The other six drivers' : 'Your friend picks the other drivers'; $('#onCks').style.display = side === 0 ? '' : 'none'; $('#ckNote').textContent = side === 0 ? 'The course' : 'Your friend picks the course'; lobbyNote(); },
     onMsg(m) {
       if (m.t === 'them' || m.t === 'ready') lobbyNote();
@@ -412,8 +414,11 @@
       const lv = [0, 1, 2].includes(m.lv) ? m.lv : 1; G.me = N.side;
       const ok = n => Number.isInteger(n) && n >= 0 && n < 2;
       if (ok(m.w0) && ok(m.w1)) { G.w = [m.w0, m.w1]; G.races = Number.isInteger(m.n) && m.n >= 0 && m.n < 9 ? m.n : m.w0 + m.w1; G.matchOver = false; }
-      const ck = Number.isInteger(m.ck) && m.ck >= 0 && m.ck < NK ? m.ck : 0; G.daily = false;
-      startRace('online', SIM.newRace(SIM.seedFor(ck, m.seed | 0), { humans: 2, lv }));
+      let ck = Number.isInteger(m.ck) && m.ck >= 0 && m.ck < NK ? m.ck : 0, cc = 0, bad = false; G.daily = false;
+      // a track made from a real map comes with the start message; both phones check it the same way, and fall back to Mirchipur together if it is no good
+      if (m.ck === 3) { cc = SIM.setCustom(m.spec); if (!cc || cc !== m.cc) { cc = 0; ck = 0; bad = true; } }
+      startRace('online', SIM.newRace(cc ? (m.seed | 0) || 1 : SIM.seedFor(ck, m.seed | 0), { humans: 2, lv, course: cc }));
+      if (bad) toast('That track could not be used. Racing in Mirchipur.', 2600);
       return { state: G.S, step: SIM.step, onEvents };
     }
   });
@@ -426,8 +431,82 @@
   $('#onBack').onclick = () => { SFX.ui(); N.leave(); G.mode = ''; $('#onReady').hidden = true; show('home'); };
   function lvButtons() { const el = $('#onLvs'); el.innerHTML = LVN.map((n, i) => `<button class="b sm ${G.onLv === i ? '' : 'alt'}" data-d="${i}">${n}</button>`).join(''); el.querySelectorAll('[data-d]').forEach(b => b.onclick = () => { SFX.ui(); G.onLv = +b.dataset.d; lvButtons(); }); }
   lvButtons();
-  function ckButtons() { const el = $('#onCks'); el.textContent = ''; CN.forEach((n, i) => { const b = document.createElement('button'); b.className = 'b sm ' + (G.onCk === i ? '' : 'alt'); b.textContent = n; b.dataset.ck = i; b.onclick = () => { SFX.ui(); G.onCk = i; ckButtons(); }; el.appendChild(b); }); }
+  function ckButtons() { const el = $('#onCks'); el.textContent = ''; CN.concat(NEAR ? [NR_.spec ? 'Your area: ' + NR_.spec.nm : 'Your area…'] : []).forEach((n, i) => { const b = document.createElement('button'); b.className = 'b sm ' + (G.onCk === i ? '' : 'alt'); b.textContent = n; b.dataset.ck = i; b.onclick = () => { SFX.ui(); if (i === 3 && (!NR_.spec || G.onCk === 3)) { openNear('online'); return; } G.onCk = i; ckButtons(); }; el.appendChild(b); }); }
+
+  /* ---------- Race near me: a track made from the roads around the player (near.js) ---------- */
+  const NR_ = { spec: null, data: null, origin: null, seed: 1, route: null, from: 'solo', state: 'explain', ac: null, run: 0 };
+  { const c = D.ls.get('ggp-near', null); if (c && typeof c === 'object' && SIM.validCourse(c.spec)) { NR_.spec = SIM.validCourse(c.spec); NR_.seed = c.seed | 0 || 1; if (c.origin && isFinite(c.origin.lat) && isFinite(c.origin.lon)) NR_.origin = { lat: +c.origin.lat, lon: +c.origin.lon }; if (NEAR && NEAR.validData(c.data)) NR_.data = c.data; } }
   ckButtons();
+  function saveNear() { const o = { spec: NR_.spec, seed: NR_.seed, origin: NR_.origin, data: NR_.data }; try { const t = JSON.stringify(o); if (t.length > 1500000) o.data = null; localStorage.setItem('ggp-near', JSON.stringify(o)); } catch (e) { try { o.data = null; localStorage.setItem('ggp-near', JSON.stringify(o)); } catch (e2) {} } }
+  /* old real-map tracks are forgotten so the phone's storage does not fill up: the newest four keep their records */
+  function pruneNear() {
+    const keepK = NR_.spec ? 'n' + SIM.hashCourse(NR_.spec) : '', seen = D.ls.get('ggp-near-seen', []), list = Array.isArray(seen) ? seen.filter(k => typeof k === 'string' && k !== keepK) : [];
+    if (keepK) list.push(keepK); const keep = new Set(list.slice(-4)); D.ls.set('ggp-near-seen', list.slice(-4));
+    for (const [o, name] of [[best, 'ggp-best'], [stars, 'ggp-stars'], [board, 'ggp-board'], [ghosts, 'ggp-ghost']]) { let ch = false; for (const k of Object.keys(o)) { const m = /^n\d+/.exec(k); if (m && !keep.has(m[0])) { delete o[k]; ch = true; } } if (ch) { try { D.ls.set(name, o); } catch (e) {} } }
+  }
+  const NEARMSG = { denied: 'Location is switched off for this page. Allow it in your browser settings, or race in Mirchipur.', unavailable: 'Your phone could not find its location just now.', timeout: 'Finding your location took too long.', insecure: 'Location only works on a secure (https) page.',
+    'few-roads': 'There are not enough mapped roads near you to build a track.', 'no-roads': 'The map has no roads near you yet.', 'bad-data': 'The map server sent something we could not read.', network: 'Could not reach the map servers. Check your connection.', server: 'The map servers are not answering properly right now.', busy: 'The map servers are busy. Try again in a minute.', slow: 'The map servers took too long to answer.', 'too-big': 'There is too much map here to load on a phone.' };
+  function nearState(st, msg) {
+    NR_.state = st; for (const k of ['explain', 'busy', 'fail', 'preview']) $('#nr-' + k).hidden = k !== st;
+    if (st === 'busy') $('#nrBusy').textContent = msg || 'Working…';
+    if (st === 'fail') $('#nrFail').textContent = msg || 'Something went wrong.';
+    if (st === 'explain') { $('#nrLast').hidden = !NR_.spec; if (NR_.spec) $('#nrLast').textContent = 'Use my last track: ' + NR_.spec.nm; }
+    if (st === 'preview') drawNear();
+  }
+  function openNear(from) { if (!NEAR) return; NR_.from = from; $('#nrSolo').hidden = from !== 'solo'; $('#nrUse').hidden = from !== 'online'; show('near'); nearState(NR_.spec && from === 'online' ? 'preview' : 'explain'); }
+  const nearLook = () => { const h = new Date().getHours(); return h >= 6 && h < 18 ? 0 : 1; };
+  function nearGot(R, data, origin) {
+    NR_.spec = SIM.validCourse(R.spec); if (!NR_.spec) { nearState('fail', NEARMSG['bad-data']); return; }
+    NR_.route = R.route; if (data) NR_.data = data; if (origin) NR_.origin = origin; saveNear(); pruneNear(); ckButtons(); nearState('preview');
+  }
+  async function nearFind() {
+    const run = ++NR_.run; NR_.ac = new AbortController(); nearState('busy', 'Asking your phone where you are…');
+    let origin; try { origin = await NEAR.locate(); } catch (e) { if (run === NR_.run) nearState('fail', NEARMSG[e.kind] || NEARMSG.unavailable); return; }
+    if (run !== NR_.run) return; nearState('busy', 'Looking up the roads near you…');
+    let P; try { P = await NEAR.plan(origin, NR_.seed = newSeed(), { signal: NR_.ac.signal, look: nearLook(), onProgress: p => { if (run !== NR_.run) return; $('#nrBusy').textContent = p.step === 'build' ? 'Building your track…' : p.wide ? 'Looking a little further out…' : p.host ? 'Trying another map server…' : 'Looking up the roads near you…'; } }); } catch (e) { return; }
+    if (run !== NR_.run) return;
+    if (!P.ok) { nearState('fail', NEARMSG[P.why] || NEARMSG.network); return; }
+    nearGot(P, P.data, origin);
+  }
+  function nearAgain() {   // another route from the map already on the phone
+    if (!NR_.data || !NR_.origin) { nearFind(); return; }
+    const R = NEAR.fromData(NR_.data, NR_.origin, NR_.seed = newSeed(), { look: nearLook() });
+    if (R.ok) nearGot(R); else nearFind();
+  }
+  const KINDN = ['', 'Mall', 'Hospital', 'School', 'College', 'Station', 'Park', 'Society', 'Place of worship', 'Cinema', 'Market', 'Hotel', 'Fuel', '', 'Area', 'Sports'];
+  function drawNear() {
+    const sp = NR_.spec; if (!sp) return;
+    $('#nrName').textContent = sp.nm;
+    const roads = []; for (const n of sp.zn.slice(0, 9)) if (!roads.includes(n)) roads.push(n);
+    $('#nrRoads').textContent = 'Roads: ' + roads.join(' · ');
+    const ul = $('#nrPlaces'); ul.textContent = ''; for (const q of sp.pl) { const li = document.createElement('li'); li.textContent = q[3] + (KINDN[q[2]] ? ' (' + KINDN[q[2]] + ')' : ''); ul.appendChild(li); }
+    $('#nrNoPl').hidden = sp.pl.length > 0;
+    $('#nrThin').hidden = !(NR_.route && NR_.route.quality === 0);
+    const cv = $('#nrMap'), dpr = Math.min(2, window.devicePixelRatio || 1), W = cv.clientWidth || 280, H = cv.clientHeight || 180; cv.width = W * dpr; cv.height = H * dpr;
+    const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = '#f4ead2'; g.fillRect(0, 0, W, H);
+    let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (let i = 0; i < sp.mp.length; i += 2) { x0 = Math.min(x0, sp.mp[i]); x1 = Math.max(x1, sp.mp[i]); y0 = Math.min(y0, sp.mp[i + 1]); y1 = Math.max(y1, sp.mp[i + 1]); }
+    const sc = Math.min((W - 36) / Math.max(60, x1 - x0), (H - 36) / Math.max(60, y1 - y0)), X = x => W / 2 + (x - (x0 + x1) / 2) * sc, Y = y => H / 2 - (y - (y0 + y1) / 2) * sc;
+    g.strokeStyle = '#d9cdb0'; g.lineWidth = 1; for (let q = 0; q < W; q += 24) { g.beginPath(); g.moveTo(q, 0); g.lineTo(q, H); g.stroke(); } for (let q = 0; q < H; q += 24) { g.beginPath(); g.moveTo(0, q); g.lineTo(W, q); g.stroke(); }
+    const path = () => { g.beginPath(); for (let i = 0; i < sp.mp.length; i += 2) { if (i) g.lineTo(X(sp.mp[i]), Y(sp.mp[i + 1])); else g.moveTo(X(sp.mp[i]), Y(sp.mp[i + 1])); } };
+    g.lineJoin = g.lineCap = 'round'; g.strokeStyle = '#2a1533'; g.lineWidth = 9; path(); g.stroke(); g.strokeStyle = '#f5b301'; g.lineWidth = 5; path(); g.stroke();
+    const n = sp.mp.length, dot = (i, c, t) => { g.fillStyle = c; g.strokeStyle = '#2a1533'; g.lineWidth = 2; g.beginPath(); g.arc(X(sp.mp[i]), Y(sp.mp[i + 1]), 7, 0, 6.3); g.fill(); g.stroke(); g.fillStyle = '#2a1533'; g.font = '800 12px Nunito, Arial, sans-serif'; g.textAlign = X(sp.mp[i]) > W - 50 ? 'right' : 'left'; g.fillText(t, X(sp.mp[i]) + (X(sp.mp[i]) > W - 50 ? -10 : 10), Y(sp.mp[i + 1]) + 4); };
+    dot(0, '#3fa34d', 'Start'); dot(n - 2, '#e23d28', 'Finish');
+    g.fillStyle = '#2a1533'; g.font = '800 11px Nunito, Arial, sans-serif'; g.textAlign = 'right'; g.fillText('N ↑', W - 8, 16);
+  }
+  function startNear(lv) { if (!NR_.spec) { openNear('solo'); return; } const cc = SIM.setCustom(NR_.spec); if (!cc) { openNear('solo'); return; } G.me = 0; G.lv = lv; G.daily = false; startRace('solo', SIM.newRace(newSeed(), { humans: 1, lv, course: cc })); }
+  if (NEAR) {
+    $('#goNear').onclick = () => { SFX.ui(); askSteer(() => openNear('solo')); };
+    $('#nrFind').onclick = () => { SFX.ui(); nearFind(); };
+    $('#nrLast').onclick = () => { SFX.ui(); nearState('preview'); };
+    $('#nrCancel').onclick = () => { SFX.ui(); NR_.run++; if (NR_.ac) NR_.ac.abort(); nearState('explain'); };
+    $('#nrRetry').onclick = () => { SFX.ui(); nearFind(); };
+    $('#nrTown').onclick = () => { SFX.ui(); if (NR_.from === 'online') { show('online'); N.screen(); } else { courseCards(); show('cpuSet'); } };
+    $('#nrOther').onclick = () => { SFX.ui(); nearAgain(); };
+    $('#nrFresh').onclick = () => { SFX.ui(); nearFind(); };
+    $('#nrUse').onclick = () => { SFX.ui(); G.onCk = 3; ckButtons(); show('online'); N.screen(); $('#onReady').hidden = !N.peer; lobbyNote(); };
+    document.querySelectorAll('[data-nlv]').forEach(b => b.onclick = () => { SFX.ui(); startNear(+b.dataset.nlv); });
+    for (const id of ['nrBack1', 'nrBack2', 'nrBack3']) $('#' + id).onclick = () => { SFX.ui(); NR_.run++; if (NR_.ac) NR_.ac.abort(); if (NR_.from === 'online') { show('online'); N.screen(); $('#onReady').hidden = !N.peer; } else show('home'); };
+  } else { const b = $('#goNear'); if (b) b.hidden = true; }
 
   /* ---------- menus ---------- */
   const SW = ['linear-gradient(90deg,#1f8fb8,#ffe9c2)', 'linear-gradient(90deg,#27245f,#f0785a,#ffc27a)', 'linear-gradient(90deg,#56687a,#b4bec2)'];
@@ -445,8 +524,8 @@
   $('#goSolo').onclick = () => { SFX.ui(); askSteer(() => { courseCards(); show('cpuSet'); }); };
   let brdK = 0;
   function showBoard() {
-    const tabs = $('#brdCk'); tabs.textContent = ''; CN.forEach((n, i) => { const b = document.createElement('button'); b.className = 'b sm ' + (brdK === i ? '' : 'alt'); b.textContent = n; b.onclick = () => { SFX.ui(); brdK = i; showBoard(); }; tabs.appendChild(b); });
-    const tb = $('#brd tbody'); tb.textContent = ''; const arr = Array.isArray(board['k' + brdK]) ? board['k' + brdK] : [];
+    const tabs = $('#brdCk'); tabs.textContent = ''; const nk = NR_.spec ? 'n' + SIM.hashCourse(NR_.spec) : ''; CN.concat(nk ? [NR_.spec.nm] : []).forEach((n, i) => { const b = document.createElement('button'); b.className = 'b sm ' + (brdK === i ? '' : 'alt'); b.textContent = n; b.onclick = () => { SFX.ui(); brdK = i; showBoard(); }; tabs.appendChild(b); });
+    const tb = $('#brd tbody'); tb.textContent = ''; if (brdK === 3 && !nk) brdK = 0; const bkey = brdK === 3 ? nk : 'k' + brdK, arr = Array.isArray(board[bkey]) ? board[bkey] : [];
     arr.slice(0, 10).forEach((e, i) => { const tr = document.createElement('tr'), a = document.createElement('td'), b = document.createElement('td'), c = document.createElement('td'); a.textContent = i + 1; b.textContent = String(e.n || 'You').slice(0, 14) + ' · ' + (LVN[e.lv] || ''); c.textContent = fmt(+e.t || 0); if (i === 0) tr.className = 'me'; tr.append(a, b, c); tb.appendChild(tr); });
     const fr = Object.values(rec.r.f || {}).filter(f => f && (f.w || f.l)).slice(0, 4).map(f => `${String(f.n || 'Friend').slice(0, 14)}: ${f.w} won, ${f.l} lost`);
     $('#brdNote').textContent = (arr.length ? 'Kept on this phone only. Share the phone to add more names.' : 'No finished races on this course yet.') + (fr.length ? ' Two-phone matches: ' + fr.join(' · ') + '.' : '');
@@ -482,7 +561,7 @@
     const dt = Math.min(0.1, (now - last) / 1000); last = now;
     frames++; ftSum += dt; if (frames === 240) { if (ftSum / frames > 1 / 28 && ++slow === 1 && SET.gfx === 'auto') VW.lowQuality(); G.ft = ftSum / frames; frames = 0; ftSum = 0; }
     if (!G.mode || !G.S) { if (G.demo && scr !== 'home') VW.frame(G.demo, { me: 3, frac, dt, orbit: true }); return; }
-    const S = G.S, me = S.r[G.me], C = SIM.course(S.seed);
+    const S = G.S, me = S.r[G.me], C = SIM.courseOf(S);
     if (G.shake > 0) G.shake = Math.max(0, G.shake - dt * 1.6);
     let gho = null;
     if (G.ghost && S.ph === 'race' && G.t0 >= 0) { const p = G.ghost.p, f = (S.t - G.t0 + (G.paused ? 0 : frac)) / 6, i = Math.floor(f), u = f - i; if (i >= 0 && i * 2 + 3 < p.length) gho = { d: (p[i * 2] + (p[i * 2 + 2] - p[i * 2]) * u) * 32, x: (p[i * 2 + 1] + (p[i * 2 + 3] - p[i * 2 + 1]) * u) * 16 }; }
@@ -523,7 +602,7 @@
       $('#chips').innerHTML = chips.map(c => `<div class="chip ${c[0]}">${ico(c[1])}${c[2]}</div>`).join('');
       document.body.classList.toggle('flip', me.jx > 0);
       const sEl = $('#sig'); sEl.hidden = !sigOn; if (sigOn) { sEl.className = sg === 2 ? 'r' : sg === 1 ? 'a' : ''; sEl.lastChild.textContent = (sg === 2 ? 'Red light: stop at the line' : sg === 1 ? 'Amber' : 'Green') + ' · ' + Math.round(ds / U) + ' m'; }
-      const zn = SIM.ZN[SIM.zoneAt(C, me.d)]; if ($('#zone').textContent !== zn) $('#zone').textContent = zn;
+      const zn = SIM.zoneName(C, me.d); if ($('#zone').textContent !== zn) $('#zone').textContent = zn;
       const els = stripEls(); for (let i = 0; i < NR; i++) els[i].style.left = Math.min(97, 1 + S.r[i].d / C.L * 96) + '%';
     }
     $('#streaks').style.opacity = me.bn ? (me.tb > 0 ? 0.9 : 0.6) : 0;
@@ -533,7 +612,7 @@
     $('#wait').hidden = !(G.mode === 'online' && N.stallT > 20);
     const nl = G.mode === 'online' ? N.netLine() : ''; if ($('#net').textContent !== nl) $('#net').textContent = nl;
   }
-  window.__ggp = { G, SIM, VW, IN, SET, MU, TT, stars, board, ghosts, daily, today, dailySeed, startDaily, tiltOn, steerNow, askSteer, recentre, get scr() { return scr; }, get N() { return N; }, myInput, pressItem, startSolo, setAuto(on, lv) { G.auto = !!on; G.autoLv = lv; G.amem = {}; } };
+  window.__ggp = { NR_, openNear, startNear, nearFind, G, SIM, VW, IN, SET, MU, TT, stars, board, ghosts, daily, today, dailySeed, startDaily, tiltOn, steerNow, askSteer, recentre, get scr() { return scr; }, get N() { return N; }, myInput, pressItem, startSolo, setAuto(on, lv) { G.auto = !!on; G.autoLv = lv; G.amem = {}; } };
   G.ck = [0, 1, 2].includes(D.ls.get('ggp-ck', 0)) ? D.ls.get('ggp-ck', 0) : 0; G.onCk = 0;
   TT.init($('#title'));
   setSound(Snd.on); setMusic(MU.on); dailyNote();

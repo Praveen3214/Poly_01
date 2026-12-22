@@ -85,3 +85,5 @@ Blind Pilot (`blind-pilot/`) is an original game. It uses no third-party art or 
 
 ## Gully Grand Prix
 Gully Grand Prix (`gully-gp/`) is an original game set in an invented town. It uses no third-party models, textures or sound: the vehicles, streets and signs are built from simple shapes by the game's own code, the title picture is painted by the game's own code, and the sounds and music are generated in the browser. It draws with three.js (MIT licence), already used elsewhere in this collection. Fonts: Bangers, Baloo 2 and Nunito from Google Fonts (SIL Open Font License).
+
+"Race near me" builds a track from roads and place names around the player, looked up at play time from OpenStreetMap through the public Overpass API. Map data © OpenStreetMap contributors, available under the Open Database Licence (https://www.openstreetmap.org/copyright). No map data is stored in this repository.

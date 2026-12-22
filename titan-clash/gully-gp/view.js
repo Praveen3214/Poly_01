@@ -87,6 +87,7 @@
 
   /* ---------- the road in the world ---------- */
   function hill(C, d) {   // height of the road, metres (d in metres)
+    if (C.sp) return 0;   // a course made from a real map stays flat: no made-up flyover or lake shore
     const fa = C.za[Z.FLY] / U, wa = C.za[Z.WORKS] / U, wb = C.zb[Z.WORKS] / U, la = C.za[Z.LAKE] / U, lb = C.zb[Z.LAKE] / U;
     const sm = t => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
     let y = 0;
@@ -325,8 +326,43 @@
     { sky: [['#3f6f9a', 0], ['#6fa0c0', 0.5], ['#a8d0dc', 0.75], ['#9ccad6', 1]], fog: 0x9ccad6, near: 70, far: 270, hs: 0xe6f4ff, hg: 0x7a8aa8, hemi: 1.5, sun: 0xe6f4ff, power: 0.95, rim: 0x7fe0d0, rimP: 0.45, lit: 0.6, cloud: 0xa8bcc8, haze: 0x98b8c6, sunAt: null, sunS: 0 }
   ];
   function litTex(src, draw) { return tex(src.image.width, src.image.height, (g, w, h) => { g.fillStyle = '#000'; g.fillRect(0, 0, w, h); draw(g, w, h); }, src.wrapS === THREE.RepeatWrapping); }
+  /* a course from a real map: a green road sign over the start of each stretch with the real road's name,
+     and a hoarding hung over the kerb for each big place the route passes. One texture, one mesh. */
+  const KINDS = ['', 'MALL', 'HOSPITAL', 'SCHOOL', 'COLLEGE', 'STATION', 'PARK', 'SOCIETY', '', 'CINEMA', 'MARKET', 'HOTEL', 'FUEL', '', '', ''];
+  const KCOL = ['#7a3fd0', '#e8368f', '#e23d28', '#f08a1a', '#2a6fdb', '#12a5b5', '#3fa34d', '#b0488f', '#f5b301', '#c92a5a', '#f08a1a', '#7a3fd0', '#e23d28', '#2a6fdb', '#0a7e8c', '#3fa34d'];
+  function realSigns(C, N, base, root, at, pv) {
+    const sp = C.sp, cells = [];   // { text, sub, bg, fg, quad corners }
+    const order = []; for (let z = 1; z <= 8; z++) order.push(z); order.sort((a, b) => C.za[a] - C.za[b]);
+    let prev = sp.zn[0];
+    for (const z of order) { const nm = sp.zn[z]; if (nm === prev) continue; prev = nm; const d = C.za[z] / U + 10, k = Math.min(N.length - 1, Math.round(d / STEP)), mid = (N[k].lo + base[k]) / 2, hw = Math.min(4.2, (base[k] - N[k].lo) * 0.42);
+      cells.push({ text: nm, sub: '', bg: '#0c7a4a', fg: '#ffffff', q: [pv(d, mid - hw, 5.4), pv(d, mid + hw, 5.4), pv(d, mid + hw, 7.5), pv(d, mid - hw, 7.5)], posts: [[d, N[k].lo - 0.5], [d, base[k] + 0.5]], bar: [d, N[k].lo - 0.5, base[k] + 0.5] }); }
+    const gd = cells.map(c => c.bar[0]);
+    for (const [dm, side, kind, name] of sp.pl) { let d = Math.max(92, Math.min(C.L / U - 40, dm)); for (const g of gd) if (Math.abs(d - g) < 16) d = g + 18; const k = Math.min(N.length - 1, Math.round(d / STEP)), e = side ? base[k] : N[k].lo, sg = side ? 1 : -1, wd = Math.min(6.2, (base[k] - N[k].lo) * 0.46), x0 = e - sg * wd, x1 = e + sg * 0.6;
+      cells.push({ text: name, sub: KINDS[kind] || '', bg: KCOL[kind] || '#7a3fd0', fg: '#ffffff', q: [pv(d, Math.min(x0, x1), 5.2), pv(d, Math.max(x0, x1), 5.2), pv(d, Math.max(x0, x1), 7.5), pv(d, Math.min(x0, x1), 7.5)], posts: [[d, e + sg * 0.8]], bar: [d, Math.min(x0, e + sg * 0.8), Math.max(x1, e + sg * 0.8)] }); }
+    if (!cells.length) return;
+    const CW2 = 512, CH2 = 128, rows = Math.ceil(cells.length / 2), TH = rows * CH2;
+    const FONT = '"Baloo 2", "Noto Sans Devanagari", "Nirmala UI", Nunito, sans-serif';
+    const t = tex(CW2 * 2, TH, g => {
+      cells.forEach((c, i) => { const x = (i & 1) * CW2, y = (i >> 1) * CH2;
+        g.fillStyle = c.bg; g.fillRect(x, y, CW2, CH2); g.strokeStyle = '#ffffff'; g.lineWidth = 6; g.strokeRect(x + 7, y + 7, CW2 - 14, CH2 - 14);
+        g.fillStyle = c.fg; g.textAlign = 'center'; g.textBaseline = 'middle';
+        let fs = c.sub ? 58 : 70; g.font = '800 ' + fs + 'px ' + FONT; const w = g.measureText(c.text).width; if (w > CW2 - 44) { fs = Math.max(26, Math.floor(fs * (CW2 - 44) / w)); g.font = '800 ' + fs + 'px ' + FONT; }
+        g.fillText(c.text, x + CW2 / 2, y + (c.sub ? 76 : 68), CW2 - 36);
+        if (c.sub) { g.font = '800 24px ' + FONT; g.globalAlpha = 0.9; g.fillText(c.sub, x + CW2 / 2, y + 30); g.globalAlpha = 1; } });
+    });
+    const pos = [], uv = [], idx = [];
+    cells.forEach((c, i) => { const u0 = (i & 1) * 0.5, v1 = 1 - (i >> 1) / rows, v0 = v1 - 1 / rows, b = pos.length / 3;
+      for (const p of c.q) pos.push(p[0], p[1], p[2]); uv.push(u0, v0, u0 + 0.5, v0, u0 + 0.5, v1, u0, v1); idx.push(b, b + 1, b + 2, b, b + 2, b + 3); });
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx);
+    const me = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: t, side: THREE.DoubleSide })); me.frustumCulled = false; root.add(me);
+    const m = MB();
+    for (const c of cells) { for (const [d, x] of c.posts) { const o = at(d, x); m.at(o.x, o.y, o.z, o.h); m.cyl(0, 0, 0, 0.14, 7.6, 0x5a5f6b, 6); }
+      const [d, xa, xb] = c.bar, o = at(d, (xa + xb) / 2); m.at(o.x, o.y, o.z, o.h); m.box(0, 7.58, 0, xb - xa, 0.16, 0.16, 0x5a5f6b, ''); }
+    const pm = new THREE.Mesh(m.geo(), L.VC); pm.frustumCulled = false; root.add(pm);
+  }
   function buildTown(C) {
-    const N = V.nodes = makeNodes(C), rn = rnd32(90210 + C.kind * 77), CH = 40;   // nodes per chunk
+    const CU = !!C.sp, ZL = CU ? -1 : Z.LAKE;   // CU: a course from a real map, which gets no lake and none of Mirchipur's own landmarks
+    const N = V.nodes = makeNodes(C), rn = rnd32(90210 + C.kind * 77 + (C.cc | 0)), CH = 40;   // nodes per chunk
     const nch = Math.ceil((N.length - 1) / CH), tod = TOD[C.kind], lit = tod.lit, wet = !!C.wet;
     V.shopT = V.shopT || shopAtlas(); V.winT = V.winT || windowTex();
     const matShop = L.Toon({ map: V.shopT }), matWin = L.Toon({ map: V.winT, vertexColors: true });
@@ -336,7 +372,7 @@
       matShop.emissive = new THREE.Color(0xffffff); matShop.emissiveMap = V.shopLit; matShop.emissiveIntensity = 0.55 * lit;
       matWin.emissive = new THREE.Color(0xffffff); matWin.emissiveMap = V.winLit; matWin.emissiveIntensity = 0.9 * lit;
     }
-    const chunks = [], T = { root: null, chunks, lamps: [], wheel: null, nodes: N, kind: C.kind };
+    const chunks = [], T = { root: null, chunks, lamps: [], wheel: null, nodes: N, kind: C.kind, cc: C.cc | 0 };
     const ch = []; for (let i = 0; i < nch; i++) ch.push({ road: MB(), prop: MB(), shop: MB(true), win: MB(true), glow: MB() });
     const WET = { [PAL.road]: 0x3f4250, [PAL.road2]: 0x454857, [PAL.stone]: 0x5c5350, [PAL.stone2]: 0x645b58, [PAL.conc]: 0x71727c, [PAL.conc2]: 0x797a85, [PAL.dust]: 0x8a7658, [PAL.dust2]: 0x937f60 };
     const chunkOf = d => ch[Math.max(0, Math.min(nch - 1, Math.floor(d / STEP / CH)))];
@@ -347,7 +383,7 @@
       let rc = z === Z.GULLY ? (band ? PAL.stone : PAL.stone2) : z === Z.FLY || z === Z.WORKS ? (band ? PAL.conc : PAL.conc2) : z >= Z.MELA ? (band ? PAL.dust : PAL.dust2) : (band ? PAL.road : PAL.road2); if (wet) rc = WET[rc] || rc;
       const q = (x0, x1, y, hex, x0b, x1b) => m.quad(pv(d0, x0, y), pv(d0, x1, y), pv(d1, x1b == null ? x1 : x1b, y), pv(d1, x0b == null ? x0 : x0b, y), hex, true);
       q(a.lo, a.hi, 0, rc, b.lo, b.hi);
-      const fa = base[k], fb = base[k + 1], elev = z === Z.FLY || z === Z.WORKS;
+      const fa = base[k], fb = base[k + 1], elev = !CU && (z === Z.FLY || z === Z.WORKS);
       if (a.hi < fa - 0.3 || b.hi < fb - 0.3) q(a.hi, fa, -0.06, PAL.dirt, b.hi, fb);        // the dug-up half at the road works
       // paint
       if (!(k & 1) && z !== Z.OUT) {
@@ -361,7 +397,7 @@
         const hsh = (k * 2654435761) >>> 0, mid = (a.lo + a.hi) / 2, wd = a.hi - a.lo;
         if (hsh % 7 === 0) { const x0 = a.lo + 0.6 + (hsh >> 4) % 100 / 100 * (wd - 3), l = 1.2 + (hsh >> 9) % 3; m.quad(pv(d0, x0, 0.012), pv(d0, x0 + l, 0.012), pv(d1, x0 + l + 0.2, 0.012), pv(d1, x0 + 0.1, 0.012), wet ? 0x363946 : z === Z.GULLY ? 0x6b5c55 : z >= Z.MELA ? 0xab8d62 : 0x494754, true); }
         if (hsh % 23 === 3 && z < Z.MELA) { const o = at(d0 + 2, a.lo + 1.2 + (hsh >> 6) % 100 / 100 * (wd - 2.4)); m.at(o.x, o.y, o.z, o.h); m.disc(0, 0.016, 0, 0.5, 0.5, 0x3a3842, 8); m.disc(0, 0.022, 0, 0.36, 0.36, 0x5f5d68, 8); }
-        if (k % 30 === 12 && (z === Z.BAZAAR || z === Z.LAKE || z === Z.FLY)) for (const sx of [-0.25, 0.25]) { const o = at(d0 + 2, mid + wd * sx); m.at(o.x, o.y, o.z, o.h); m.box(0, 0.02, 0.4, 0.16, 0.01, 1.7, 0xe6e0d2, 'b'); m.tri([-0.45, 0.022, -0.5], [0.45, 0.022, -0.5], [0, 0.022, -1.5], 0xe6e0d2); }
+        if (k % 30 === 12 && (z === Z.BAZAAR || z === ZL || z === Z.FLY)) for (const sx of [-0.25, 0.25]) { const o = at(d0 + 2, mid + wd * sx); m.at(o.x, o.y, o.z, o.h); m.box(0, 0.02, 0.4, 0.16, 0.01, 1.7, 0xe6e0d2, 'b'); m.tri([-0.45, 0.022, -0.5], [0.45, 0.022, -0.5], [0, 0.022, -1.5], 0xe6e0d2); }
         if (wet && hsh % 5 === 1) { const o = at(d0 + 2, a.lo + 1 + (hsh >> 7) % 100 / 100 * (wd - 2)); m.at(o.x, o.y, o.z, o.h); m.disc(0, 0.014, 0, 0.9 + (hsh >> 3) % 3 * 0.3, 1.3, 0x5d7f9a, 7); if (hsh % 3 === 0) { const rb = [0xff6a8a, 0xffc24a, 0x7de07a, 0x4ac8ff, 0xb48aff]; for (let q = 0; q < 5; q++) m.disc((q - 2) * 0.16, 0.016 + q * 0.001, (q - 2) * 0.1, 0.62 - q * 0.1, 0.9 - q * 0.15, rb[(q + (hsh >> 4)) % 5], 7); } }
       }
       // kerbs and footpaths (or railings on the flyover)
@@ -379,7 +415,7 @@
           if (sd < 0) m.quad(up[3], up[2], up[1], up[0], kc, true); else m.quad(up[0], up[1], up[2], up[3], kc, true);
           const t0 = [pv(d0, X(e0, 0), 0.25), pv(d0, X(e0, 0.4), 0.25), pv(d1, X(e1, 0.4), 0.25), pv(d1, X(e1, 0), 0.25)];
           if (sd > 0) m.quad(t0[0], t0[1], t0[2], t0[3], kc, true); else m.quad(t0[3], t0[2], t0[1], t0[0], kc, true);
-          const lake = z === Z.LAKE && sd < 0, pc = z >= Z.MELA ? PAL.dust2 : PAL.path;
+          const lake = z === ZL && sd < 0, pc = z >= Z.MELA ? PAL.dust2 : PAL.path;
           const f = [pv(d0, X(e0, 0.4), 0.25), pv(d0, X(e0, lake ? 2.2 : 3.6), 0.25), pv(d1, X(e1, lake ? 2.2 : 3.6), 0.25), pv(d1, X(e1, 0.4), 0.25)];
           if (sd > 0) m.quad(f[0], f[1], f[2], f[3], pc, true); else m.quad(f[3], f[2], f[1], f[0], pc, true);
           if (lake) {   // a low wall, then water
@@ -388,7 +424,7 @@
           }
         }
         // ground beyond
-        const gy = elev ? -a.y : 0, gyb = elev ? -b.y : 0, far = 150, lake = z === Z.LAKE && sd < 0, gc = lake ? PAL.water : z >= Z.MELA ? PAL.grass : PAL.ground, start = elev ? 0.35 : lake ? 2.6 : 3.6;
+        const gy = elev ? -a.y : 0, gyb = elev ? -b.y : 0, far = 150, lake = z === ZL && sd < 0, gc = lake ? PAL.water : z >= Z.MELA ? PAL.grass : PAL.ground, start = elev ? 0.35 : lake ? 2.6 : 3.6;
         const g0 = pv(d0, X(e0, start), gy + (lake ? -0.5 : elev ? 0 : 0.25)), g1 = pv(d0, X(e0, far), gy + (lake ? -0.5 : 0)), g2 = pv(d1, X(e1, far), gyb + (lake ? -0.5 : 0)), g3 = pv(d1, X(e1, start), gyb + (lake ? -0.5 : elev ? 0 : 0.25));
         if (sd > 0) m.quad(g0, g1, g2, g3, gc, true); else m.quad(g3, g2, g1, g0, gc, true);
       }
@@ -409,17 +445,17 @@
     const tints = [0xffa3c4, 0x5fdcd2, 0xffc85a, 0xc6ea74, 0xb8a3ff, 0xff9a82, 0x82ccff, 0xffe873, 0x8fe8bc, 0xfff4e0, 0xffb066, 0xf48fd8, 0xfff4e0];
     // room kept clear for the landmarks: [from, to, side]
     const LM = { cinema: C.za[Z.BAZAAR] / U + 64, station: C.za[Z.TWOWAY] / U + 44, tank: C.za[Z.FLY] / U + 150, gate: C.za[Z.GULLY] / U + 5, clock: C.sig.d / U + 16, temple: C.za[Z.LAKE] / U + 120 };
-    const keep = [[LM.cinema - 13, LM.cinema + 13, 1], [LM.station - 15, LM.station + 15, -1], [LM.clock - 6, LM.clock + 6, -1], [LM.temple - 9, LM.temple + 9, 1]];
+    const keep = CU ? [] : [[LM.cinema - 13, LM.cinema + 13, 1], [LM.station - 15, LM.station + 15, -1], [LM.clock - 6, LM.clock + 6, -1], [LM.temple - 9, LM.temple + 9, 1]];
     for (const sd of [-1, 1]) {
       let d = -24;
       while (d < C.n * 8 + 10) {
         const w = 7 + rn(6), dc = d + w / 2, k = Math.max(0, Math.min(N.length - 1, Math.round(dc / STEP))), nd = N[k], z = nd.zn; d += w + (rn(5) === 0 ? 2 + rn(4) : 0.3);
         if (dc < 0) continue;
-        if (z === Z.LAKE && sd < 0) continue;
+        if (z === ZL && sd < 0) continue;
         if (Math.abs(dc - C.sig.d / U) < 12) continue;                 // the cross street
         if (z === Z.OUT && dc > C.L / U + 30 && sd > 0) continue;       // the fair ground
         if (keep.some(q => q[2] === sd && dc + w / 2 > q[0] && dc - w / 2 < q[1])) continue;
-        const elev = z === Z.FLY || z === Z.WORKS, edge = sd < 0 ? nd.lo : base[k];
+        const elev = !CU && (z === Z.FLY || z === Z.WORKS), edge = sd < 0 ? nd.lo : base[k];
         const off = (elev ? 9 + rn(8) : 3.9) + 4, depth = 8, floors = z === Z.GULLY ? 3 + rn(3) : elev ? 2 + rn(5) : 1 + rn(4), hgt = 3.6 + floors * 3.2;
         const o = at(dc, edge * 1 + sd * off), y0 = elev ? 0 : o.y, yaw = o.h;
         const c = chunkOf(dc), tint = tints[rn(tints.length)];
@@ -456,22 +492,22 @@
     // street furniture
     const prop = (d, x) => { const o = at(d, x), m = chunkOf(d).prop; m.at(o.x, o.y, o.z, o.h); return m; };
     for (let k = 4; k < N.length - 4; k += 8) {
-      const d = k * STEP, nd = N[k], z = nd.zn, sd = (k >> 3) & 1 ? 1 : -1, edge = sd < 0 ? nd.lo : base[k], elev = z === Z.FLY || z === Z.WORKS;
+      const d = k * STEP, nd = N[k], z = nd.zn, sd = (k >> 3) & 1 ? 1 : -1, edge = sd < 0 ? nd.lo : base[k], elev = !CU && (z === Z.FLY || z === Z.WORKS);
       // lamp post
       { const m = prop(d, edge + sd * (elev ? 0.2 : 1.2)); const y = elev ? 1 : 0.25; m.cyl(0, y, 0, 0.09, 6.2, 0x3a3550, 5); m.box(-sd * 0.9, y + 6.2, 0, 1.9, 0.1, 0.12, 0x3a3550, ''); m.box(-sd * 1.7, y + 6.08, 0, 0.5, 0.14, 0.3, 0xfff3a0, '');
         if (lit) { const gm = chunkOf(d).glow, o = at(d, edge + sd * (elev ? 0.2 : 1.2)); gm.at(o.x, o.y, o.z, o.h); gm.box(-sd * 1.7, y + 6.0, 0, 0.7, 0.2, 0.44, 0xffe9a8, ''); gm.disc(-sd * 2.6, 0.06, 0, 5.2, 5.2, lit < 1 ? 0x2a2418 : 0x4a3a1c, 10); gm.disc(-sd * 2.6, 0.07, 0, 2.6, 2.6, lit < 1 ? 0x1c180f : 0x33280f, 8); } }
       if (elev) continue;
       // people on the footpath, and a parked cycle now and then
       if (z !== Z.OUT) for (const [dd, ss] of [[3, sd], [11, -sd], [19, sd]]) {
-        if (rn(5) < 2) continue; const k2 = Math.min(N.length - 1, k + Math.round(dd / STEP)), e3 = ss < 0 ? N[k2].lo : base[k2]; if (N[k2].zn === Z.LAKE && ss < 0) { if (rn(2)) continue; }
-        const lake = N[k2].zn === Z.LAKE && ss < 0, m = prop(d + dd, e3 + ss * (lake ? 1.3 : 1.5 + rn(16) / 10));
+        if (rn(5) < 2) continue; const k2 = Math.min(N.length - 1, k + Math.round(dd / STEP)), e3 = ss < 0 ? N[k2].lo : base[k2]; if (N[k2].zn === ZL && ss < 0) { if (rn(2)) continue; }
+        const lake = N[k2].zn === ZL && ss < 0, m = prop(d + dd, e3 + ss * (lake ? 1.3 : 1.5 + rn(16) / 10));
         if (rn(7) === 0 && !lake) { m.wheel(0, 0.6, -0.55, 0.35, 0.03, TYRE); m.wheel(0, 0.6, 0.55, 0.35, 0.03, TYRE); m.box(0, 0.86, 0, 0.05, 0.05, 1.1, [0xe23d28, 0x2a6fdb, 0x3fa34d][rn(3)], ''); m.box(0, 1.05, 0.3, 0.1, 0.06, 0.26, INKC, ''); m.box(0, 1.1, -0.5, 0.5, 0.04, 0.04, INKC, ''); m.box(0, 0.9, 0.3, 0.04, 0.3, 0.04, INKC, ''); continue; }
         const n2 = z === Z.MELA || z === Z.BAZAAR ? 1 + rn(3) : 1;
         for (let q = 0; q < n2; q++) { const o2 = at(d + dd + q * 0.8, e3 + ss * (lake ? 1.3 : 1.5 + rn(16) / 10)); m.at(o2.x, o2.y + 0.25, o2.z, o2.h + rn(63) / 10); person(m, 0, 0, 0, SHIRT[rn(SHIRT.length)], PANTS[rn(PANTS.length)], SKIN[rn(4)], rn(6) ? INKC : 0xd9d0bc, rn(9) === 0); }
       }
       const od = d + 16, oe = -sd, e2 = oe < 0 ? N[k + 4].lo : base[k + 4];
-      if (z === Z.LAKE && oe < 0) { const m = prop(od, e2 - 1.4); m.cyl(0, 0.25, 0, 0.16, 6.5, 0x8a6a4a, 5, 0.1); for (let i = 0; i < 6; i++) { const a = i / 6 * 6.28; m.tri([0, 7, 0], [Math.cos(a) * 2.6, 6.1, Math.sin(a) * 2.6], [Math.cos(a + 0.5) * 2.4, 6.3, Math.sin(a + 0.5) * 2.4], 0x3f8f4a); m.tri([0, 7, 0], [Math.cos(a + 0.5) * 2.4, 6.3, Math.sin(a + 0.5) * 2.4], [Math.cos(a) * 2.6, 6.1, Math.sin(a) * 2.6], 0x2f7a3c); } }
-      else if (z === Z.BAZAAR || z === Z.START || z === Z.TWOWAY || z === Z.LAKE) {   // a gulmohar tree: green with flame-red flowers
+      if (z === ZL && oe < 0) { const m = prop(od, e2 - 1.4); m.cyl(0, 0.25, 0, 0.16, 6.5, 0x8a6a4a, 5, 0.1); for (let i = 0; i < 6; i++) { const a = i / 6 * 6.28; m.tri([0, 7, 0], [Math.cos(a) * 2.6, 6.1, Math.sin(a) * 2.6], [Math.cos(a + 0.5) * 2.4, 6.3, Math.sin(a + 0.5) * 2.4], 0x3f8f4a); m.tri([0, 7, 0], [Math.cos(a + 0.5) * 2.4, 6.3, Math.sin(a + 0.5) * 2.4], [Math.cos(a) * 2.6, 6.1, Math.sin(a) * 2.6], 0x2f7a3c); } }
+      else if (z === Z.BAZAAR || z === Z.START || z === Z.TWOWAY || z === ZL) {   // a gulmohar tree: green with flame-red flowers
         const m = prop(od, e2 + oe * 2.6); m.cyl(0, 0.25, 0, 0.22, 4.6, 0x6b4a2e, 6, 0.14); m.cyl(0, 4.6, 0, 1.5, 1.0, 0x3f8f4a, 7, 2.3, 0x4fa35a); m.cyl(0.2, 5.6, 0.1, 2.1, 1.1, 0xff5a2a, 7, 1.0, 0xff7a3a); m.cyl(-0.3, 6.6, -0.1, 1.1, 0.8, 0x4fa35a, 6, 0.2);
       }
       if ((z === Z.BAZAAR || z === Z.MELA) && rn(3) < 2) {   // a stall on the footpath
@@ -533,7 +569,7 @@
     const sign = (c, A, Bq, Cq, Dq, uv) => { c.shop.quad(A, Bq, Cq, Dq, 0xffffff, true, uv); };
     const frame = (d, x) => { const o = at(d, x), cs = Math.cos(o.h), sn = Math.sin(o.h), ox = o.x, oy = o.y, oz = o.z; return { y: oy, h: o.h, W: (lx, ly, lz) => [ox + lz * cs + lx * sn, oy + ly, oz + lz * sn - lx * cs] }; };   // lx along the road, lz to the right
     // Chandni Talkies: the cinema, with its hand-painted poster
-    { const d = LM.cinema, k = Math.round(d / STEP), c = chunkOf(d), F = frame(d, base[k] + 10.5), m = c.prop; m.at(...F.W(0, 0, 0), F.h);
+    if (!CU) { const d = LM.cinema, k = Math.round(d / STEP), c = chunkOf(d), F = frame(d, base[k] + 10.5), m = c.prop; m.at(...F.W(0, 0, 0), F.h);
       m.shade(F.y, F.y + 13, 0.72, 1.03); m.box(0, 6, 0, 10, 12, 22, 0xf2c9a0); m.shade();
       m.box(-0.2, 12.4, 0, 10.6, 0.8, 22.6, 0x7a1436, ''); for (const z of [-9, 9]) { m.box(-5.4, 7.5, z, 1.4, 15, 2.2, 0xe85d9f); m.cyl(-5.4, 15, z, 1.2, 1.6, 0xffd23a, 6, 0.2); }
       m.box(-6.2, 3.4, 0, 2.6, 0.3, 13, 0x7a1436, ''); for (const z of [-6, 6]) m.cyl(-7.2, 0.25, z, 0.14, 3.1, 0xffd23a, 5);
@@ -544,7 +580,7 @@
       if (lit) { const gm = c.glow; gm.at(...F.W(0, 0, 0), F.h); for (let q = -8; q <= 8; q++) { gm.box(-5.75, 11.1, q * 0.8, 0.14, 0.14, 0.14, q & 1 ? 0xffd23a : 0xff7ab0, ''); gm.box(-5.75, 4.3, q * 0.8, 0.14, 0.14, 0.14, q & 1 ? 0xff7ab0 : 0xffd23a, ''); } }
     }
     // Ghanta Ghar: the clock tower at the chowk
-    { const d = LM.clock, k = Math.round(d / STEP), c = chunkOf(d), o = at(d, N[k].lo - 7.5), m = c.prop; m.at(o.x, o.y, o.z, o.h);
+    if (!CU) { const d = LM.clock, k = Math.round(d / STEP), c = chunkOf(d), o = at(d, N[k].lo - 7.5), m = c.prop; m.at(o.x, o.y, o.z, o.h);
       m.shade(o.y, o.y + 20, 0.74, 1.04); m.box(0, 1.2, 0, 5.2, 2.4, 5.2, 0xd9c7a8); m.box(0, 8, 0, 3.6, 12, 3.6, 0xe9b08a); m.box(0, 14.6, 0, 4.4, 1.2, 4.4, 0xfff3d6); m.box(0, 17, 0, 3.4, 3.6, 3.4, 0xe9b08a); m.shade();
       m.cyl(0, 18.8, 0, 2.6, 2.6, 0x0a7e8c, 8, 0.3); m.cyl(0, 21.4, 0, 0.12, 2, 0xffd23a, 5); m.cyl(0, 23.2, 0, 0.3, 0.5, 0xffd23a, 6, 0.3);
       for (const [fx, fz, ry] of [[1.72, 0, 0], [-1.72, 0, 3.1416], [0, 1.72, -1.5708], [0, -1.72, 1.5708]]) { m.at(o.x + fx * Math.cos(o.h) - fz * Math.sin(o.h), o.y + 17, o.z + fx * Math.sin(o.h) + fz * Math.cos(o.h), o.h + ry);
@@ -554,14 +590,14 @@
       if (lit) { const gm = c.glow; gm.at(o.x, o.y, o.z, o.h); gm.box(0, 17, 0, 3.5, 2.4, 3.5, 0x3a2c12, ''); }
     }
     // Swagat Dwar: the old welcome gateway into the gully
-    { const d = LM.gate, k = Math.round(d / STEP), nd = N[k], o = at(d, 0), c = chunkOf(d), m = c.prop; m.at(o.x, o.y, o.z, o.h); const lo = nd.lo - 1.3, hi = base[k] + 1.3, mid = (lo + hi) / 2, SA = 0xf2a23a;
+    if (!CU) { const d = LM.gate, k = Math.round(d / STEP), nd = N[k], o = at(d, 0), c = chunkOf(d), m = c.prop; m.at(o.x, o.y, o.z, o.h); const lo = nd.lo - 1.3, hi = base[k] + 1.3, mid = (lo + hi) / 2, SA = 0xf2a23a;
       for (const sx of [lo, hi]) { m.shade(o.y, o.y + 9, 0.74, 1.04); m.box(sx, 4, 0, 1.8, 8, 1.8, 0xfff3d6); m.shade(); m.box(sx, 0.6, 0, 2.3, 1.2, 2.3, SA); for (let q = 0; q < 4; q++) m.cyl(sx, 8 + q * 0.9, 0, 1.25 - q * 0.26, 0.9, q & 1 ? 0xfff3d6 : SA, 8, 1.05 - q * 0.26); m.cyl(sx, 11.6, 0, 0.24, 0.5, 0xffd23a, 6, 0.05); m.box(sx, 12.6, 0, 0.05, 1.6, 0.05, INKC, ''); m.tri([sx, 13.4, 0], [sx, 12.8, 0], [sx + 0.9, 13.1, 0], 0xff7a1a); m.tri([sx, 12.8, 0], [sx, 13.4, 0], [sx + 0.9, 13.1, 0], 0xff7a1a); }
       m.box(mid, 8.2, 0, hi - lo + 2.4, 1.3, 1.5, SA, ''); m.box(mid, 9.2, 0, hi - lo + 3.2, 0.7, 2.0, 0xfff3d6, ''); m.cyl(mid, 9.55, 0, 1.5, 1.5, SA, 8, 0.3); m.cyl(mid, 11.05, 0, 0.2, 0.5, 0xffd23a, 6, 0.05);
       for (let xx = lo + 1.2, q = 0; xx < hi - 1; xx += 0.42, q++) { const sag = 7.4 - Math.sin((xx - lo) / (hi - lo) * 3.1416) * 0.5; m.box(xx, sag, 0.78, 0.3, 0.34, 0.1, q & 1 ? 0xff8a1a : 0xffd23a, ''); m.box(xx, sag, -0.78, 0.3, 0.34, 0.1, q & 1 ? 0xff8a1a : 0xffd23a, ''); }   // marigold strings
       const F = frame(d, mid); sign(c, F.W(-0.78, 7.72, -(hi - lo) / 2 + 0.6), F.W(-0.78, 7.72, (hi - lo) / 2 - 0.6), F.W(-0.78, 8.7, (hi - lo) / 2 - 0.6), F.W(-0.78, 8.7, -(hi - lo) / 2 + 0.6), [0.75, 0.125, 1, 0.125, 1, 0.1875, 0.75, 0.1875]);
     }
     // Mirchipur Junction: the station house, and a train standing on the first bridge
-    { const d = LM.station, k = Math.round(d / STEP), c = chunkOf(d), F = frame(d, N[k].lo - 10.5), m = c.prop; m.at(...F.W(0, 0, 0), F.h);
+    if (!CU) { const d = LM.station, k = Math.round(d / STEP), c = chunkOf(d), F = frame(d, N[k].lo - 10.5), m = c.prop; m.at(...F.W(0, 0, 0), F.h);
       m.shade(F.y, F.y + 8, 0.74, 1.03); m.box(0, 3.5, 0, 9, 7, 26, 0xd8553a); m.shade(); m.box(0, 7.3, 0, 9.6, 0.6, 26.6, 0xfff3d6, '');
       for (let q = -4; q <= 4; q++) { m.box(4.55, 2.6, q * 2.8, 0.1, 3.6, 1.5, q === 0 ? 0x3a2a2e : 0xfff3d6, ''); m.cyl(4.55, 4.4, q * 2.8, 0.75, 0.2, 0xfff3d6, 6, 0.75); }
       m.box(0, 9.4, 0, 3.4, 3.6, 3.4, 0xd8553a); m.cyl(0, 11.2, 0, 2.6, 1.8, 0x5b3a3a, 4, 0.2); m.box(6.2, 3.9, 0, 3.2, 0.2, 26, 0x5b3a3a, ''); for (let q = -3; q <= 3; q++) m.cyl(7.6, 0.25, q * 4, 0.12, 3.6, 0x3a3550, 5);
@@ -572,20 +608,20 @@
       for (let q = 0; q < 3; q++) { const cx = -4 + q * 8.6; tm.box(cx, 10.3, 0, 8, 3.2, 3.0, q & 1 ? 0x2a6fdb : 0xc9482b); tm.box(cx, 12, 0, 8.1, 0.3, 2.6, 0xd9d0bc, ''); for (let w2 = -3; w2 <= 3; w2++) tm.box(cx + w2 * 1.05, 10.8, 1.52, 0.7, 0.9, 0.04, DGLASS, ''); tm.box(cx, 9.5, 1.53, 8, 0.3, 0.04, 0xfff3d6, ''); }
     }
     // the town's water tank, with its name painted on
-    { const d = LM.tank, k = Math.round(d / STEP), c = chunkOf(d), o = at(d, base[k] + 17), m = c.prop; m.at(o.x, 0, o.z, o.h);
+    if (!CU) { const d = LM.tank, k = Math.round(d / STEP), c = chunkOf(d), o = at(d, base[k] + 17), m = c.prop; m.at(o.x, 0, o.z, o.h);
       for (const [lx, lz] of [[-2.4, -2.4], [2.4, -2.4], [-2.4, 2.4], [2.4, 2.4]]) m.box(lx, 7, lz, 0.6, 14, 0.6, 0x9a8a80); m.box(0, 5, 0, 5.4, 0.4, 5.4, 0x9a8a80, ''); m.box(0, 10, 0, 5.4, 0.4, 5.4, 0x9a8a80, '');
       m.shade(14, 19.5, 0.74, 1.05); m.cyl(0, 14, 0, 4.6, 5.2, 0xbfe3e0, 10); m.shade(); m.cyl(0, 19.2, 0, 4.8, 1.3, 0x0a7e8c, 10, 0.6); m.cyl(0, 15.6, 0, 4.66, 0.9, 0xe23d28, 10, 4.66);
       const F = { W: (lx, ly, lz) => [o.x + lz * Math.cos(o.h) + lx * Math.sin(o.h), ly, o.z + lz * Math.sin(o.h) - lx * Math.cos(o.h)] }; sign(c, F.W(-3, 16.4, -4.7), F.W(3, 16.4, -4.7), F.W(3, 18.4, -4.7), F.W(-3, 18.4, -4.7), [0.75, 0.1875, 1, 0.1875, 1, 0.25, 0.75, 0.25]);
     }
     // a little shrine by the lake, under a peepal tree, with a flag
-    { const d = LM.temple, k = Math.round(d / STEP), c = chunkOf(d), o = at(d, base[k] + 9), m = c.prop; m.at(o.x, o.y, o.z, o.h);
+    if (!CU) { const d = LM.temple, k = Math.round(d / STEP), c = chunkOf(d), o = at(d, base[k] + 9), m = c.prop; m.at(o.x, o.y, o.z, o.h);
       m.box(0, 0.6, 0, 7, 0.9, 7, 0xe9dcc2); m.shade(o.y, o.y + 9, 0.76, 1.04); m.box(0, 2.6, 0, 4.2, 3.4, 4.2, 0xfff3d6); m.shade(); for (let q = 0; q < 5; q++) m.cyl(0, 4.3 + q * 1.0, 0, 2.5 - q * 0.46, 1.0, q & 1 ? 0xf2a23a : 0xff7a1a, 8, 2.1 - q * 0.46); m.cyl(0, 9.3, 0, 0.26, 0.7, 0xffd23a, 6, 0.05); m.box(0, 10.8, 0, 0.06, 2.4, 0.06, INKC, ''); m.tri([0, 11.9, 0], [0, 11.1, 0], [0, 11.5, 1.3], 0xff7a1a); m.tri([0, 11.1, 0], [0, 11.9, 0], [0, 11.5, 1.3], 0xff7a1a);
       m.box(-2.12, 2.2, 0, 0.06, 2.4, 1.5, 0x3a2a2e, ''); m.box(-2.6, 3.9, 0, 0.5, 0.5, 0.5, 0xffd23a, '');
       m.cyl(-1, 0.25, 6.5, 0.5, 5, 0x6b4a2e, 6, 0.36); m.cyl(-1, 5, 6.5, 3.6, 2.6, 0x3f8f4a, 8, 2.6, 0x4fa35a); m.cyl(-0.6, 7.4, 6.2, 2.6, 2, 0x4fa35a, 7, 0.8, 0x62b56a);
       if (lit) { const gm = c.glow; gm.at(o.x, o.y, o.z, o.h); for (let q = -3; q <= 3; q++) gm.box(-3.3, 1.2, q * 0.9, 0.14, 0.2, 0.14, 0xffb84a, ''); }
     }
     // boats on the lake
-    for (let q = 0; q < 4; q++) { const d = C.za[Z.LAKE] / U + 40 + q * 62, k = Math.round(d / STEP), o = at(d, N[k].lo - 12 - (q % 3) * 9), m = chunkOf(d).prop; m.at(o.x, o.y - 0.45, o.z, o.h + q); m.loft([[[-0.1, 0.5, -2.2], [0.1, 0.5, -2.2], [0, 0.1, -2]], [[-0.8, 0.5, 0], [0.8, 0.5, 0], [0, -0.1, 0]], [[-0.1, 0.5, 2.2], [0.1, 0.5, 2.2], [0, 0.1, 2]]], [0xe23d28, 0x2a6fdb, 0xf5b301, 0x3fa34d][q], true, 0x8a5a3a); m.box(0, 0.9, 0.5, 0.3, 0.6, 0.24, 0xfff3d6, ''); m.box(0, 1.3, 0.5, 0.22, 0.22, 0.22, SKIN[q % 4], ''); }
+    if (!CU) for (let q = 0; q < 4; q++) { const d = C.za[Z.LAKE] / U + 40 + q * 62, k = Math.round(d / STEP), o = at(d, N[k].lo - 12 - (q % 3) * 9), m = chunkOf(d).prop; m.at(o.x, o.y - 0.45, o.z, o.h + q); m.loft([[[-0.1, 0.5, -2.2], [0.1, 0.5, -2.2], [0, 0.1, -2]], [[-0.8, 0.5, 0], [0.8, 0.5, 0], [0, -0.1, 0]], [[-0.1, 0.5, 2.2], [0.1, 0.5, 2.2], [0, 0.1, 2]]], [0xe23d28, 0x2a6fdb, 0xf5b301, 0x3fa34d][q], true, 0x8a5a3a); m.box(0, 0.9, 0.5, 0.3, 0.6, 0.24, 0xfff3d6, ''); m.box(0, 1.3, 0.5, 0.22, 0.22, 0.22, SKIN[q % 4], ''); }
     // a digger at the road works
     { const d = (C.za[Z.WORKS] + C.zb[Z.WORKS]) / 2 / U, k = Math.round(d / STEP), o = at(d, base[k] - 2.4), m = chunkOf(d).prop; m.at(o.x, o.y, o.z, o.h + 0.5);
       m.box(0, 0.45, 0, 2.2, 0.7, 3.6, 0x2c2a33); m.box(0, 1.5, 0.3, 2.0, 1.4, 2.4, PAL.yellow); m.box(0, 2.5, 0.8, 1.6, 1.3, 1.3, PAL.yellow); m.box(0, 2.6, 0.14, 1.3, 0.8, 0.04, GLASS, ''); m.box(0, 2.8, -1.6, 0.4, 0.4, 3.2, PAL.yellow); m.box(0, 1.8, -3.3, 0.36, 2.2, 0.4, PAL.yellow); m.box(0, 0.6, -3.5, 0.9, 0.7, 0.9, 0x3a3550);
@@ -611,8 +647,9 @@
     });
     // banners on the arches
     const ban = (d, t) => { const k = Math.round(d / STEP), nd = N[k], w = base[k] - nd.lo + 1.8, o = at(d, (nd.lo + base[k]) / 2); const me = new THREE.Mesh(new THREE.PlaneGeometry(w, 1.7), new THREE.MeshBasicMaterial({ map: t, side: THREE.DoubleSide })); me.position.set(o.x, o.y + 6.6, o.z); me.rotation.y = -o.h; root.add(me); return me; };
-    ban(52, bannerTex('MIRCHIPUR AUTO STAND', '#0a7e8c', '#fff3d6'));
-    ban(C.L / U, bannerTex('MELA GROUND  ·  FINISH', '#fff3d6', '#e23d28', true));
+    ban(52, bannerTex(CU ? C.sp.nm.toUpperCase() + '  ·  START' : 'MIRCHIPUR AUTO STAND', '#0a7e8c', '#fff3d6'));
+    ban(C.L / U, bannerTex(CU ? C.sp.nm.toUpperCase() + '  ·  FINISH' : 'MELA GROUND  ·  FINISH', '#fff3d6', '#e23d28', true));
+    if (CU) realSigns(C, N, base, root, at, pv);
     // the big wheel
     { const o = at(C.L / U + 85, 34), m = MB(); m.at(0, 0, 0, 0); const R = 13;
       for (let i = 0; i < 12; i++) { const a = i / 12 * 6.2832, b = (i + 1) / 12 * 6.2832, c0 = Math.cos(a) * R, s0 = Math.sin(a) * R, c1 = Math.cos(b) * R, s1 = Math.sin(b) * R;
@@ -633,9 +670,14 @@
   /* show the town for this course (built the first time it is wanted) and set its light */
   function useTown(C) {
     V.towns = V.towns || [];
-    let T = V.towns[C.kind]; if (!T) T = V.towns[C.kind] = buildTown(C);
+    let T;
+    if (C.sp) {   // one town from a real map is kept at a time (slot 3)
+      T = V.towns[3];
+      if (T && T.cc !== C.cc) { V.scene.remove(T.root); T.root.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material && o.material.map && o.material.side === THREE.DoubleSide) { o.material.map.dispose(); o.material.dispose(); } }); T = V.towns[3] = null; }
+      if (!T) T = V.towns[3] = buildTown(C);
+    } else { T = V.towns[C.kind]; if (!T) T = V.towns[C.kind] = buildTown(C); }
     for (const t of V.towns) if (t) t.root.visible = t === T;
-    V.nodes = T.nodes; V.chunks = T.chunks; V.lamps = T.lamps; V.wheel = T.wheel; V.kind = C.kind;
+    V.nodes = T.nodes; V.chunks = T.chunks; V.lamps = T.lamps; V.wheel = T.wheel; V.kind = C.kind; V.tkey = C.sp ? 'c' + C.cc : 'k' + C.kind;
     const o = TOD[C.kind]; V.skyT = V.skyT || []; if (!V.skyT[C.kind]) V.skyT[C.kind] = L.sky({}, o.sky);
     V.scene.background = V.skyT[C.kind]; V.scene.fog.color.set(o.fog); V.fogNear = o.near; V.fogFar = o.far; V.scene.fog.near = o.near; V.scene.fog.far = o.far;
     V.li.hemi.color.set(o.hs); V.li.hemi.groundColor.set(o.hg); V.li.hemi.intensity = o.hemi; V.li.sun.color.set(o.sun); V.li.sun.intensity = o.power; V.li.rim.color.set(o.rim); V.li.rim.intensity = o.rimP;
@@ -645,7 +687,7 @@
   /* ---------- things that change with the seed: pickups, traffic ---------- */
   function buildCourse(C) {
     if (V.dyn) { V.scene.remove(V.dyn); V.dyn.traverse(o => { if (o.isInstancedMesh) o.dispose(); }); }
-    const root = new THREE.Group(); V.dyn = root; V.C = C; if (V.kind !== C.kind) useTown(C);
+    const root = new THREE.Group(); V.dyn = root; V.C = C; if (V.tkey !== (C.sp ? 'c' + C.cc : 'k' + C.kind)) useTown(C);
     const dummy = new THREE.Object3D();
     // crates
     const crates = C.ob.filter(o => o.k === G.OB.CRATE); V.crates = crates;
@@ -810,7 +852,7 @@
   function shadow(k, x, y, z, yaw, sx, sz) { dummy.position.set(x, y + 0.05, z); dummy.rotation.set(0, yaw, 0); dummy.scale.set(sx, 1, sz); dummy.updateMatrix(); V.shadowM.setMatrixAt(k, dummy.matrix); }
   /* o: me (racer the camera follows), frac (0..1 past the last tick), dt, shake, orbit (menu camera), ghost {d, x} */
   function frame(S, o) {
-    const C = G.course(S.seed); if (C !== V.C) buildCourse(C);
+    const C = G.courseOf(S); if (C !== V.C) buildCourse(C);
     const dt = o.dt || 0.016, fr = S.ph === 'race' && !o.frozen ? (o.frac || 0) : 0, live = !o.frozen; V.t += dt;
     const me = S.r[o.me], md = (me.d + me.v * fr) / U, far = V.lowQ ? 230 : 340;
     for (const c of V.chunks) c.g.visible = c.d1 > md - 60 && c.d0 < md + far;
