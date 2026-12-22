@@ -146,6 +146,37 @@ body.flip #bL,body.flip #bR{border-color:#b26bff;background:#4a1f7ad9}
 .opt{display:grid;grid-template-columns:minmax(96px,150px) 1fr;gap:6px 12px;align-items:center;text-align:left;margin:8px 0}
 .opt>span{color:var(--dim);font-size:15px}.opt .sizes{justify-content:flex-start;margin:0}
 @media (max-width:480px){.opt{grid-template-columns:1fr}}
+
+/* brighter accents */
+#speed,#lights,#sig{border-color:#ffd21a88}
+#meter i b{background:linear-gradient(#fff07a,#ff9a00)}
+#speed.full #meter i b{background:linear-gradient(#b8fbff,#12c8ff)}
+#bL,#bR{background:#0e9fb8e0;border-color:#b8fbff99}
+#bBrake{background:#c2278ae0;border-color:#ffc2e699}
+#bBoost{background:#ff3b30f0;border-color:#ffe08acc}
+#bItem.has{border-color:#ffd21a;background:#fffbe0}
+.pad.on{background:#ffd21a}
+.chip{border-color:#ffd21a}
+/* tilt steering: a wheel that turns with the phone, bigger pedals, and the arrows only if the sensor goes quiet */
+#wheelBox{position:absolute;left:var(--pl);bottom:calc(var(--pb) + 4px);width:92px;height:92px;display:none;pointer-events:none}
+body.lefty #wheelBox{left:auto;right:var(--pr)}
+body.ctl-tilt #wheelBox{display:block}body.ctl-tilt #track{display:none}
+body.ctl-tilt.tilt-lost #wheelBox{display:none}body.ctl-tilt.tilt-lost #bL,body.ctl-tilt.tilt-lost #bR{display:flex}body.ctl-tilt.tilt-lost #slide{display:none}
+#wheelBox small{position:absolute;left:-10px;right:-10px;top:-17px;text-align:center;font:900 12px Nunito,sans-serif;color:#fff;text-shadow:0 1px 3px #2a1533,0 0 6px #2a1533}
+#wheel{width:92px;height:92px;will-change:transform;filter:drop-shadow(0 3px 0 #2a153388)}
+body.flip #wheel circle.rim{stroke:#b26bff}
+body.ctl-tilt #hud{--bw:124px;--kw:98px;--iw:92px}
+@media (max-width:560px){body.ctl-tilt #hud{--bw:108px;--kw:84px;--iw:80px}#wheelBox,#wheel{width:76px;height:76px}}
+@media (max-height:440px) and (orientation:landscape){body.ctl-tilt #hud{--bw:116px;--kw:92px;--iw:80px}}
+/* the first-time steering chooser */
+#steer .box{max-width:720px}
+.stGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:12px 0 6px}
+.stCard{position:relative;border:3px solid #fff3d633;border-radius:20px;background:#3a1f4acc;color:#fff;padding:12px 8px 12px;cursor:pointer;font:900 18px/1.15 Nunito,sans-serif;display:flex;flex-direction:column;align-items:center;gap:6px}
+.stCard svg{width:96px;height:72px}.stCard span{display:flex;flex-direction:column;gap:3px;align-items:center}.stCard small{font:800 12.5px/1.25 Nunito,sans-serif;opacity:.85}
+.stCard:active{transform:scale(.97)}
+#stTilt{border-color:#ffd21a;background:#5a2a6ae6}
+.stCard em{position:absolute;top:-11px;left:50%;transform:translateX(-50%);background:#ffd21a;color:#2a1533;font:900 11px/1 Nunito,sans-serif;border-radius:999px;padding:4px 9px;font-style:normal;white-space:nowrap}
+@media (max-width:520px){.stGrid{grid-template-columns:1fr;gap:14px}.stCard{flex-direction:row;text-align:left;padding:10px 14px;gap:14px}.stCard svg{width:76px;height:58px;flex:none}.stCard span{align-items:flex-start}}
 </style>
 <link rel="stylesheet" href="../common/ui.css">
 <style>
@@ -202,6 +233,7 @@ body.flip #bL,body.flip #bR{border-color:#b26bff;background:#4a1f7ad9}
   <div id="net"></div>
   <div id="speed"><div id="kmh">0<small>km/h</small></div><div id="meter" aria-label="Boost"><i><b></b></i><i><b></b></i><i><b></b></i><i><b></b></i><i><b></b></i></div></div>
   <div id="slide"><div id="track"><small id="trackNote">Slide to steer</small><div id="knob"></div></div></div>
+  <div id="wheelBox"><small>Tilt to steer</small><svg id="wheel" viewBox="0 0 100 100"><circle class="rim" cx="50" cy="50" r="40" fill="none" stroke="#ffd21a" stroke-width="11"/><circle cx="50" cy="50" r="40" fill="none" stroke="#2a1533" stroke-width="2.5" opacity=".45"/><path d="M12 50h76M50 50v38" stroke="#fff3d6" stroke-width="9" stroke-linecap="round"/><circle cx="50" cy="50" r="12" fill="#ff3b30" stroke="#fff3d6" stroke-width="4"/><rect x="45" y="5" width="10" height="12" rx="3" fill="#ff3b30"/></svg></div>
   <button class="pad" id="bL" aria-label="Steer left"><svg viewBox="0 0 32 32"><path d="M20 5 9 16l11 11" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
   <button class="pad" id="bR" aria-label="Steer right"><svg viewBox="0 0 32 32"><path d="M12 5l11 11-11 11" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
   <button class="pad" id="bBrake" aria-label="Brake"><svg viewBox="0 0 32 32"><rect x="6" y="8" width="20" height="4.5" rx="2" fill="currentColor"/><rect x="6" y="14" width="20" height="4.5" rx="2" fill="currentColor"/><rect x="6" y="20" width="20" height="4.5" rx="2" fill="currentColor"/></svg>Brake</button>
@@ -297,11 +329,24 @@ body.flip #bL,body.flip #bR{border-color:#b26bff;background:#4a1f7ad9}
   </div>
 </section>
 
+<section class="scr" id="steer" hidden>
+  <div class="box card">
+    <h2>How do you want to steer?</h2>
+    <p class="dim" style="font-size:14px">You can change this any time in Settings or from the pause menu.</p>
+    <div class="stGrid">
+      <button class="stCard" id="stTilt"><em>Best on a phone</em><svg viewBox="0 0 96 72"><g transform="rotate(-16 48 38)"><rect x="12" y="20" width="72" height="38" rx="8" fill="#12c8ff" stroke="#fff3d6" stroke-width="4"/><rect x="20" y="27" width="56" height="24" rx="3" fill="#2a1533"/><path d="M36 45l12-12 12 12" fill="none" stroke="#ffd21a" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></g><path d="M8 18q6-12 18-12M88 56q-4 10-16 12" fill="none" stroke="#ffd21a" stroke-width="4" stroke-linecap="round"/><path d="M26 2l2 8-8-2M72 70l-1-8 8 3" fill="none" stroke="#ffd21a" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Tilt<small>Lean the phone like a steering wheel</small></span></button>
+      <button class="stCard" id="stPad"><svg viewBox="0 0 96 72"><rect x="8" y="24" width="80" height="28" rx="14" fill="#2a1533" stroke="#fff3d6" stroke-width="4"/><circle cx="60" cy="38" r="13" fill="#ffd21a" stroke="#fff3d6" stroke-width="4"/><path d="M22 38h14M22 38l6-6M22 38l6 6" fill="none" stroke="#fff3d6" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" opacity=".7"/></svg><span>Slide pad<small>Slide a thumb left and right</small></span></button>
+      <button class="stCard" id="stBtn"><svg viewBox="0 0 96 72"><rect x="6" y="18" width="38" height="38" rx="10" fill="#0e9fb8" stroke="#fff3d6" stroke-width="4"/><rect x="52" y="18" width="38" height="38" rx="10" fill="#0e9fb8" stroke="#fff3d6" stroke-width="4"/><path d="M30 27L19 37l11 10M66 27l11 10-11 10" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Arrows<small>Two buttons: tap to nudge, hold to turn</small></span></button>
+    </div>
+    <p class="dim" id="stNote" role="status" style="font-size:14px;min-height:1.4em"></p>
+  </div>
+</section>
+
 <section class="scr" id="pause" hidden>
   <div class="box card">
     <h2 id="pauseHead">Paused</h2>
     <p class="dim" id="pauseNote"></p>
-    <div class="row"><button class="b" id="resume">Back to the race</button><button class="b alt" id="sound">Sound: on</button><button class="b alt" id="music">Music: on</button><button class="b alt" id="goOpts2">Settings</button><button class="b red" id="quit">Leave</button></div>
+    <div class="row"><button class="b" id="resume">Back to the race</button><button class="b alt" id="sound">Sound: on</button><button class="b alt" id="music">Music: on</button><button class="b alt" id="recentre" hidden>Re-centre tilt</button><button class="b alt" id="goOpts2">Steering and settings</button><button class="b red" id="quit">Leave</button></div>
   </div>
 </section>
 

@@ -120,9 +120,9 @@
 
   /* ---------- state ---------- */
   const G = { mode: '', S: null, me: 0, lv: 1, onLv: 1, paused: false, ended: false, shake: 0, took: new Set(), w: [0, 0], races: 0, demo: null, auto: false, amem: {}, names: [], raceId: 0, finShown: false, redFlash: 0 };
-  const SCREENS = ['home', 'how', 'cpuSet', 'board', 'online', 'opts', 'pause', 'over'];
+  const SCREENS = ['home', 'how', 'cpuSet', 'board', 'online', 'opts', 'steer', 'pause', 'over'];
   let scr = 'home';
-  function show(id) { scr = id; for (const s of SCREENS) $('#' + s).hidden = s !== id; $('#hud').hidden = !(id === null || id === 'pause'); if (id !== null) resetInput(); TT.show(id === 'home'); tune(); }
+  function show(id) { scr = id; for (const s of SCREENS) $('#' + s).hidden = s !== id; $('#hud').hidden = !(id === null || id === 'pause'); if (id !== null) resetInput(); if (id === 'home') awake(false); TT.show(id === 'home'); tune(); }
   const them = () => G.mode === 'online' ? (N.them && N.them.name || 'Your friend') : 'the computer';
   const newSeed = () => (crypto.getRandomValues(new Uint32Array(1))[0] % 2000000000) + 1;
   const fmt = t => { const cs = Math.round(t * 100 / 60), s = Math.floor(cs / 100); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') + '.' + String(cs % 100).padStart(2, '0'); };
@@ -135,7 +135,7 @@
   if (!['btn', 'pad', 'tilt'].includes(SET.ctl)) SET.ctl = 'btn'; if (![0, 1, 2].includes(SET.sens)) SET.sens = 1; if (!['auto', 'high', 'low'].includes(SET.gfx)) SET.gfx = 'auto'; SET.left = !!SET.left;
   const saveSet = () => D.ls.set('ggp-set', SET);
   const RAMP = [2.4, 4.2, 8], PADR = [86, 62, 44], TILTR = [24, 17, 12];   // lock per second on buttons, pixels and degrees to full lock
-  const IN = { l: 0, r: 0, brake: 0, boost: 0, keys: new Set(), seq: 0, dig: 0, was: 0, pad: 0, padOn: false, padId: -1, padX: 0, tilt: 0, tiltOk: false, tiltBase: null, tiltSeen: 0, a: 0 };
+  const IN = { l: 0, r: 0, brake: 0, boost: 0, keys: new Set(), seq: 0, dig: 0, was: 0, pad: 0, padOn: false, padId: -1, padX: 0, tilt: 0, tiltRaw: 0, tiltOk: false, tiltBase: null, tiltSeen: 0, tiltLost: false, a: 0 };
   function resetInput() { IN.l = IN.r = IN.brake = IN.boost = 0; IN.dig = IN.was = IN.pad = IN.a = 0; IN.padOn = false; IN.padId = -1; IN.keys.clear(); document.querySelectorAll('.pad.on').forEach(b => b.classList.remove('on')); $('#slide').classList.remove('on'); knob(0); }
   function knob(a) { const w = $('#track').clientWidth || 214; $('#knob').style.transform = `translateX(${(a * (w / 2 - 34)).toFixed(1)}px)`; }
   function pressItem() { const S = G.S; if (!S || scr !== null) return; const r = S.r[G.me]; if (r.it && r.sq === IN.seq) { IN.seq = IN.seq % 3 + 1; if (coarse) D.vib(12); } }
@@ -146,9 +146,13 @@
     if (want) { if (IN.dig * want <= 0) IN.dig = want * 0.34; IN.dig = want * Math.min(1, Math.abs(IN.dig) + RAMP[SET.sens] / 60); }
     else IN.dig = Math.abs(IN.dig) < 0.2 ? 0 : IN.dig - Math.sign(IN.dig) * 0.2;
     let a = IN.dig;
-    if (!want) { if (IN.padOn) a = IN.pad; else if (SET.ctl === 'tilt' && IN.tiltOk) a = IN.tilt; }
+    if (SET.ctl === 'tilt' && IN.tiltOk) {
+      IN.tilt += (IN.tiltRaw - IN.tilt) * 0.38; if (Math.abs(IN.tilt) < 0.004) IN.tilt = 0;   // a little smoothing so a shaky hand does not shake the auto
+      if (scr === null && G.S && G.S.ph !== 'over') { const quiet = performance.now() - IN.tiltSeen > 2000; if (quiet !== IN.tiltLost) tiltLost(quiet); }
+    }
+    if (!want) { if (IN.padOn) a = IN.pad; else if (SET.ctl === 'tilt' && IN.tiltOk && !IN.tiltLost) a = IN.tilt; }
     IN.a = a;
-    if (SET.ctl !== 'btn' && scr === null) knob(a);
+    if (SET.ctl !== 'btn' && scr === null) { knob(a); if (SET.ctl === 'tilt') $('#wheel').style.transform = `rotate(${(a * 75).toFixed(1)}deg)`; }
     const m = Math.abs(a); return (a < 0 ? -1 : 1) * (m < 0.12 ? 0 : m < 0.5 ? 1 : m < 0.84 ? 2 : 3);
   }
   function myInput() {
@@ -187,13 +191,26 @@
   // tilt steering: the angle the phone is held at when the race starts is "straight"
   function onTilt(e) {
     if (e.beta == null || e.gamma == null) return; IN.tiltSeen = performance.now(); IN.tiltOk = true;
-    const ang = (screen.orientation && screen.orientation.angle) || window.orientation || 0;
-    let a = ang === 90 ? e.beta : ang === 270 || ang === -90 ? -e.beta : e.gamma;
-    if (IN.tiltBase == null) IN.tiltBase = Math.abs(a) < 35 ? a : 0;
+    const ang = ((screen.orientation && screen.orientation.angle != null ? screen.orientation.angle : window.orientation) || 0), R = Math.PI / 180;
+    // how far the right-hand edge of the screen dips below level, in degrees: the same reading whether the phone lies flat or stands up
+    const sx = Math.cos(e.beta * R) * Math.sin(e.gamma * R), sy = Math.sin(e.beta * R);
+    const dip = ang === 90 ? sy : ang === 270 || ang === -90 ? -sy : ang === 180 ? -sx : sx;
+    let a = Math.asin(Math.max(-1, Math.min(1, dip))) / R;
+    if (IN.tiltBase == null || IN.tiltAng !== ang) { IN.tiltBase = Math.abs(a) < 35 ? a : 0; IN.tiltAng = ang; }
     a -= IN.tiltBase; const m = Math.abs(a), v = m < 2.5 ? 0 : Math.min(1, (m - 2.5) / (TILTR[SET.sens] - 2.5));
-    IN.tilt = a < 0 ? -v : v;
+    IN.tiltRaw = a < 0 ? -v : v;
   }
-  function tiltOff() { IN.tiltOk = false; IN.tilt = 0; removeEventListener('deviceorientation', onTilt); }
+  // the sensor went quiet in a race (or came back): fall back to the arrows so the player can still steer
+  function tiltLost(lost) { IN.tiltLost = lost; document.body.classList.toggle('tilt-lost', lost); if (lost) { IN.tilt = IN.tiltRaw = 0; toast('The tilt sensor stopped answering. Use the arrows.', 2600); } else { IN.tiltBase = null; toast('Tilt is back.', 1200); } }
+  const recentre = () => { IN.tiltBase = null; IN.tilt = IN.tiltRaw = 0; };
+  /* keep the screen awake while racing, and try to hold the screen's turn; both are fine to be refused */
+  let wake = null;
+  async function awake(on) {
+    try { if (on) { if (!wake && navigator.wakeLock) { wake = await navigator.wakeLock.request('screen'); wake.addEventListener('release', () => { wake = null; }); } } else if (wake) { const w = wake; wake = null; await w.release(); } } catch (e) { wake = null; }
+    try { const so = screen.orientation; if (so && so.lock && document.fullscreenElement) { if (on) await so.lock(so.type); else so.unlock(); } } catch (e) {}
+  }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && G.mode && !G.ended) awake(true); });
+  function tiltOff() { IN.tiltOk = false; IN.tilt = IN.tiltRaw = 0; if (IN.tiltLost) { IN.tiltLost = false; document.body.classList.remove('tilt-lost'); } removeEventListener('deviceorientation', onTilt); }
   /* turn tilt on: resolves to '' when it works, or to the reason it cannot */
   async function tiltOn() {
     const DO = window.DeviceOrientationEvent;
@@ -209,14 +226,14 @@
   function applySet() {
     document.body.classList.toggle('lefty', SET.left);
     for (const c of ['btn', 'pad', 'tilt']) document.body.classList.toggle('ctl-' + c, SET.ctl === c);
-    $('#trackNote').textContent = SET.ctl === 'tilt' ? 'Tilt to steer (or slide here)' : 'Slide to steer';
+    $('#trackNote').textContent = 'Slide to steer'; $('#recentre').hidden = SET.ctl !== 'tilt';
     VW.setQuality(SET.gfx);
   }
   const OPT = {
     oCtl: [['btn', 'Arrows'], ['pad', 'Slide pad'], ['tilt', 'Tilt']], oSens: [[0, 'Gentle'], [1, 'Normal'], [2, 'Sharp']],
     oHand: [[false, 'Right hand boosts'], [true, 'Left hand boosts']], oGfx: [['auto', 'Auto'], ['high', 'Best'], ['low', 'Fastest']]
   }, OKEY = { oCtl: 'ctl', oSens: 'sens', oHand: 'left', oGfx: 'gfx' };
-  const ONOTE = { btn: 'Arrows: a tap nudges, holding turns harder.', pad: 'Slide pad: put a thumb down on the steering side and slide it left or right.', tilt: 'Tilt: hold the phone how you like, then lean it like a steering wheel. Sliding still works.' };
+  const ONOTE = { btn: 'Arrows: a tap nudges, holding turns harder.', pad: 'Slide pad: put a thumb down on the steering side and slide it left or right.', tilt: 'Tilt: hold the phone how you like, then lean it like a steering wheel. Where you hold it when the lights count down is straight ahead.' };
   function optButtons(note) {
     for (const id in OPT) {
       const el = $('#' + id); el.textContent = '';
@@ -238,10 +255,25 @@
   const openOpts = from => { SFX.ui(); optFrom = from; optButtons(); show('opts'); };
   $('#goOpts').onclick = () => openOpts('home'); $('#goOpts2').onclick = () => openOpts('pause');
   $('#optBack').onclick = () => { SFX.ui(); IN.tiltBase = null; show(optFrom); };
+  $('#recentre').onclick = () => { SFX.ui(); recentre(); $('#pauseNote').textContent = 'Tilt re-centred: how you hold the phone now is straight ahead.'; };
+  /* the first time on a phone: ask how to steer, before the first race */
+  let steerNext = null;
+  const steerAsked = () => !coarse || D.ls.get('ggp-steer-asked', false);
+  function askSteer(next) {
+    if (steerAsked()) return next();
+    steerNext = next; $('#stNote').textContent = ''; $('#stTilt').hidden = !(window.DeviceOrientationEvent && window.isSecureContext); show('steer');
+  }
+  async function chose(v) {
+    SFX.ui(); let why = '';
+    if (v === 'tilt') { $('#stNote').textContent = 'Checking the tilt sensor…'; why = await tiltOn(); if (why) { $('#stNote').textContent = why + ' Pick the slide pad or the arrows.'; $('#stTilt').hidden = true; return; } } else tiltOff();
+    SET.ctl = v; saveSet(); applySet(); D.ls.set('ggp-steer-asked', true);
+    const n = steerNext; steerNext = null; if (n) n(); else show('home');
+  }
+  for (const [id, v] of [['stTilt', 'tilt'], ['stPad', 'pad'], ['stBtn', 'btn']]) $('#' + id).onclick = () => chose(v);
 
   /* ---------- races ---------- */
   function startRace(mode, S) {
-    G.mode = mode; G.S = S; G.paused = false; G.ended = false; G.shake = 0; G.took = new Set(); G.amem = {}; G.raceId++; G.finShown = false; IN.seq = 0; IN.tiltBase = null; resetInput();
+    G.mode = mode; G.S = S; G.paused = false; G.ended = false; G.shake = 0; G.took = new Set(); G.amem = {}; G.raceId++; G.finShown = false; IN.seq = 0; recentre(); if (IN.tiltLost) tiltLost(false); IN.tiltSeen = performance.now(); awake(true); resetInput();
     G.names = [];
     { const C0 = SIM.course(S.seed), gh = mode === 'solo' ? ghosts['k' + C0.kind] : null; G.rec = []; G.t0 = -1; G.ghost = gh && Array.isArray(gh.p) && gh.p.length > 20 ? gh : null; $('#ghostTag').hidden = !G.ghost;
       G.coach = mode === 'solo' && !G.auto && !D.ls.get('ggp-coached', false) ? {} : null; G.coachUntil = 0; $('#coach').classList.remove('on'); }
@@ -265,7 +297,7 @@
     show('pause');
   }
   $('#menuBtn').onclick = openMenu;
-  $('#resume').onclick = () => { SFX.ui(); G.paused = false; IN.tiltBase = null; show(null); };
+  $('#resume').onclick = () => { SFX.ui(); G.paused = false; recentre(); show(null); };
   $('#sound').onclick = () => { setSound(!Snd.on); SFX.ui(); };
   $('#music').onclick = () => { setMusic(!MU.on); SFX.ui(); };
   $('#quit').onclick = () => { SFX.ui(); toMenu(); };
@@ -274,7 +306,7 @@
     const S = G.S; if (!S || !G.mode) return;
     for (const e of evs) {
       const mine = e.i === G.me, t = e.t;
-      if (t === 'cd3' || t === 'cd2' || t === 'cd1') { const n = +t[2]; SFX.tick(); $('#lights').hidden = false; $('#lights').classList.remove('go'); [...$('#lights').children].forEach((el, i) => el.classList.toggle('on', i < 4 - n)); const c = $('#count'); c.textContent = n; c.hidden = false; c.classList.remove('pop'); void c.offsetWidth; c.classList.add('pop'); }
+      if (t === 'cd3' || t === 'cd2' || t === 'cd1') { const n = +t[2]; if (n === 1) recentre(); SFX.tick(); $('#lights').hidden = false; $('#lights').classList.remove('go'); [...$('#lights').children].forEach((el, i) => el.classList.toggle('on', i < 4 - n)); const c = $('#count'); c.textContent = n; c.hidden = false; c.classList.remove('pop'); void c.offsetWidth; c.classList.add('pop'); }
       else if (t === 'go') { SFX.go(); $('#lights').classList.add('go'); const c = $('#count'); c.textContent = 'GO!'; c.hidden = false; c.classList.remove('pop'); void c.offsetWidth; c.classList.add('pop'); const id = G.raceId; setTimeout(() => { if (G.raceId === id) { c.hidden = true; $('#lights').hidden = true; } }, 900); if (S.r[G.me].fs) { banner('Engine stalled!', 1500, '#ff8a7a', 'You boosted before GO.'); SFX.stall(); } }
       else if (t === 'false') { if (mine) toast('Too early! You will stall at GO.', 1600); }
       else if (t === 'perfect') { if (mine) { banner('Flying start!', 1000, '#7fe9f5'); SFX.turbo(); } }
@@ -309,7 +341,7 @@
   }
 
   function raceOver() {
-    const S = G.S; G.ended = true; engine(0, 0, false); $('#ovStars').hidden = true; $('#coach').classList.remove('on');
+    const S = G.S; G.ended = true; awake(false); engine(0, 0, false); $('#ovStars').hidden = true; $('#coach').classList.remove('on');
     const me = S.r[G.me], order = [...S.r.keys()].sort((a, b) => S.r[a].pl - S.r[b].pl), first = S.r[order[0]];
     const tb = $('#resT tbody'); tb.textContent = '';
     for (const i of order) {
@@ -410,7 +442,7 @@
     const parts = []; for (let l = 0; l < 3; l++) { const r = rec.r.solo['lv' + l], s2 = stars['k' + G.ck + 'l' + l] || 0; parts.push(`${LVN[l]} ${'★'.repeat(s2)}${'☆'.repeat(3 - s2)}${r && (r.w || r.l) ? ` (${r.w} won of ${r.w + r.l})` : ''}`); }
     $('#soloRec').textContent = parts.join(' · ');
   }
-  $('#goSolo').onclick = () => { SFX.ui(); courseCards(); show('cpuSet'); };
+  $('#goSolo').onclick = () => { SFX.ui(); askSteer(() => { courseCards(); show('cpuSet'); }); };
   let brdK = 0;
   function showBoard() {
     const tabs = $('#brdCk'); tabs.textContent = ''; CN.forEach((n, i) => { const b = document.createElement('button'); b.className = 'b sm ' + (brdK === i ? '' : 'alt'); b.textContent = n; b.onclick = () => { SFX.ui(); brdK = i; showBoard(); }; tabs.appendChild(b); });
@@ -422,9 +454,9 @@
   $('#goBoard').onclick = () => { SFX.ui(); showBoard(); show('board'); };
   $('#brdBack').onclick = () => { SFX.ui(); show('home'); };
   function dailyNote() { const day = today(), k = day % NK; $('#dailyNote').textContent = daily.day === day ? `${CN[k]} · best ${fmt(daily.t)}` : `Today: ${CN[k]}`; }
-  $('#goDaily').onclick = () => { SFX.ui(); startDaily(); };
+  $('#goDaily').onclick = () => { SFX.ui(); askSteer(startDaily); };
   $('#cpuBack').onclick = () => { SFX.ui(); show('home'); };
-  $('#goOnline').onclick = () => { SFX.ui(); show('online'); N.screen(); $('#onReady').hidden = !N.peer; lobbyNote(); };
+  $('#goOnline').onclick = () => { SFX.ui(); askSteer(() => { show('online'); N.screen(); $('#onReady').hidden = !N.peer; lobbyNote(); }); };
   let howFrom = 'home';
   $('#goHow').onclick = () => { SFX.ui(); howFrom = 'home'; show('how'); };
   $('#howBack').onclick = () => { SFX.ui(); show(howFrom); };
@@ -501,7 +533,7 @@
     $('#wait').hidden = !(G.mode === 'online' && N.stallT > 20);
     const nl = G.mode === 'online' ? N.netLine() : ''; if ($('#net').textContent !== nl) $('#net').textContent = nl;
   }
-  window.__ggp = { G, SIM, VW, IN, SET, MU, TT, stars, board, ghosts, daily, today, dailySeed, startDaily, tiltOn, steerNow, get scr() { return scr; }, get N() { return N; }, myInput, pressItem, startSolo, setAuto(on, lv) { G.auto = !!on; G.autoLv = lv; G.amem = {}; } };
+  window.__ggp = { G, SIM, VW, IN, SET, MU, TT, stars, board, ghosts, daily, today, dailySeed, startDaily, tiltOn, steerNow, askSteer, recentre, get scr() { return scr; }, get N() { return N; }, myInput, pressItem, startSolo, setAuto(on, lv) { G.auto = !!on; G.autoLv = lv; G.amem = {}; } };
   G.ck = [0, 1, 2].includes(D.ls.get('ggp-ck', 0)) ? D.ls.get('ggp-ck', 0) : 0; G.onCk = 0;
   TT.init($('#title'));
   setSound(Snd.on); setMusic(MU.on); dailyNote();
@@ -513,5 +545,5 @@
     const begin = () => tiltOn().then(why => { if (why) { SET.ctl = 'btn'; applySet(); toast(why + ' Using the arrows.', 2600); } });
     if (window.DeviceOrientationEvent && typeof window.DeviceOrientationEvent.requestPermission === 'function') addEventListener('pointerup', begin, { once: true }); else begin();
   }
-  const code = N.fromLink(); if (code) { show('online'); N.join(code, false); } else show('home');
+  const code = N.fromLink(); if (code) { show('home'); askSteer(() => { show('online'); N.join(code, false); }); } else show('home');
 })();

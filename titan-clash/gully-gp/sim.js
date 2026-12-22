@@ -78,15 +78,52 @@
   /* computer drivers ease off when they lead the front player: [most they slow (of 256), lead in metres where it starts, metres over which it grows] */
   const BAND = [[84, 8, 70], [42, 30, 100], [13, 150, 1]];
 
+  /* ---------- courses made from a real map ("Race near me") ----------
+     A custom course keeps the town's ten stretches, each once, but in its own order, with its own bends and names.
+     The spec is plain whole numbers and short strings (see ../gully-gp/near.js); it is checked hard here because it can
+     arrive from another phone. It is registered once and the race state only carries its number (S.cc). */
+  const BLK = [[14, 5.5], [50, 5.5], [10, 5.5], [36, 5.5], [36, 3.9], [26, 4.7], [14, 4.7], [42, 5.5], [34, 6], [18, 6]];   // pieces and half width of each stretch
+  const CNP = 280;                // pieces in a custom course (2240 m of road, the line at 2096 m)
+  const NAME = /^[\p{L}\p{M}\p{N} .,\-()\/]{1,28}$/u;
+  const okName = s => typeof s === 'string' && NAME.test(s) && /[\p{L}\p{N}]/u.test(s) && s === s.trim();
+  const isInt = (v, lo, hi) => typeof v === 'number' && Number.isInteger(v) && v >= lo && v <= hi;
+  /* returns a clean copy of a good spec, or null */
+  function validCourse(sp) {
+    try {
+      if (!sp || typeof sp !== 'object' || Array.isArray(sp) || sp.v !== 1) return null;
+      if (!okName(sp.nm) || !isInt(sp.lk, 0, 2)) return null;
+      if (!Array.isArray(sp.o) || sp.o.length !== 6 || sp.o.slice().sort().join() !== '1,2,3,4,5,7' || !sp.o.every(v => isInt(v, 1, 7))) return null;
+      if (!Array.isArray(sp.cv) || sp.cv.length !== CNP || !sp.cv.every(v => isInt(v, -64, 64))) return null;
+      if (!Array.isArray(sp.zn) || sp.zn.length !== 10 || !sp.zn.every(okName)) return null;
+      if (!Array.isArray(sp.pl) || sp.pl.length > 12) return null;
+      for (const q of sp.pl) if (!Array.isArray(q) || q.length !== 4 || !isInt(q[0], 0, 2096) || !isInt(q[1], 0, 1) || !isInt(q[2], 0, 15) || !okName(q[3])) return null;
+      if (!Array.isArray(sp.mp) || sp.mp.length > 160 || sp.mp.length < 4 || (sp.mp.length & 1) || !sp.mp.every(v => isInt(v, -6000, 6000))) return null;
+      return { v: 1, nm: sp.nm, lk: sp.lk, o: sp.o.slice(), cv: sp.cv.slice(), zn: sp.zn.slice(), pl: sp.pl.map(q => q.slice()), mp: sp.mp.slice() };
+    } catch (e) { return null; }
+  }
+  const custom = new Map();
+  function hashCourse(sp) { const t = JSON.stringify(sp); let h = 0x811c9dc5; for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); } h = (h | 0) & 0x3fffffff; return h || 1; }
+  /* registers a spec; returns its number (never 0), or 0 if the spec is bad */
+  function setCustom(sp) { const c = validCourse(sp); if (!c) return 0; const h = hashCourse(c); custom.set(h, c); if (custom.size > 8) custom.delete(custom.keys().next().value); return h; }
+  const getCustom = h => custom.get(h) || null;
+  function customSect(sp) {
+    const order = [0]; for (const z of sp.o) { order.push(z); if (z === 5) order.push(6); } order.push(8, 9);
+    const out = []; let i = 0;
+    for (const z of order) { const [n, w] = BLK[z]; for (let k = 0; k < n; k++, i++) out.push([1, z === 0 || z === 9 ? 0 : sp.cv[i], z, w]); }
+    return out;
+  }
+
   /* ---------- the course ---------- */
   const cache = new Map();
-  function course(seed) {
-    let C = cache.get(seed); if (C) return C;
+  const courseOf = S => course(S.seed, S.cc);
+  function course(seed, cc) {
+    const sp = cc ? custom.get(cc) : null, key = sp ? seed + '/' + cc : seed;
+    let C = cache.get(key); if (C) return C;
     let rs = (seed | 0) || 1;
     const rn = n => { rs ^= rs << 13; rs ^= rs >>> 17; rs ^= rs << 5; rs |= 0; return (rs >>> 0) % n; };
     const cv = [], xl = [], xr = [], zn = [], za = [], zb = [];
-    const kind = kindOf(seed), wet = kind === 2;
-    for (const [n, c, z, w] of SECTS[kind]) for (let k = 0; k < n; k++) { cv.push(c); xr.push(Math.round(w * U)); zn.push(z); }
+    const kind = sp ? sp.lk : kindOf(seed), wet = kind === 2;
+    for (const [n, c, z, w] of sp ? customSect(sp) : SECTS[kind]) for (let k = 0; k < n; k++) { cv.push(c); xr.push(Math.round(w * U)); zn.push(z); }
     const n = cv.length;
     for (let p = 0; p < 3; p++) { const o = cv.slice(); for (let i = 1; i < n - 1; i++) cv[i] = (o[i - 1] + 2 * o[i] + o[i + 1] + 2) >> 2; }
     for (let p = 0; p < 2; p++) { const o = xr.slice(); for (let i = 1; i < n - 1; i++) xr[i] = (o[i - 1] + 2 * o[i] + o[i + 1] + 2) >> 2; }
@@ -95,7 +132,7 @@
     // road works close the right half of the road, with a taper at each end
     { const a = zn.indexOf(Z.WORKS), b = zn.lastIndexOf(Z.WORKS); for (let i = a; i <= b + 1; i++) { const f = Math.min(i - a, b + 1 - i), w = xr[i]; xr[i] = f >= 4 ? 400 : w - (((w - 400) * f / 4) | 0); } }
     const L = za[Z.OUT], END = n * SEG - 2 * SEG;
-    C = { seed, kind, wet: wet ? 1 : 0, n, cv, xl, xr, zn, za, zb, L, END, ob: [], tr: [], nchai: 0 };
+    C = { seed, cc: sp ? cc : 0, sp, zname: sp ? sp.zn : ZN, kind, wet: wet ? 1 : 0, n, cv, xl, xr, zn, za, zb, L, END, ob: [], tr: [], nchai: 0 };
     C.sig = { d: za[Z.SIGNAL] + 5 * SEG, off: rn(SIGP) };
     const lo = d => wallLo(C, d) + CW + 250, hi = d => wallHi(C, d) - CW - 250;
     const lane = (d, li) => { const a = lo(d), b = hi(d); return a + (((b - a) * li / 4) | 0); };
@@ -159,7 +196,7 @@
     for (let i = 0; i < 9; i++) C.tr.push({ k: i % 3 === 0 ? TK.CAR : TK.SC, d0: rn(300) * U, sp: -(170 + rn(70)), li: 3 + (i & 1), a: za[3] + 6 * U, b: zb[3] - 6 * U, amp: 0, per: 600, ph: 0, x: 0 });
     // cross traffic that runs while our signal is red
     for (let i = 0; i < 4; i++) C.tr.push({ k: TK.XS, d0: C.sig.d + (3 + 2 * i) * U, sp: 0, li: i, a: 0, b: 0, amp: 0, per: 600, ph: i * 48 + rn(20), x: 0 });
-    cache.set(seed, C); if (cache.size > 6) cache.delete(cache.keys().next().value);
+    cache.set(key, C); if (cache.size > 6) cache.delete(cache.keys().next().value);
     return C;
   }
   function wallLo(C, d) { const i = d < 0 ? 0 : (d / SEG) | 0; if (i >= C.n - 1) return C.xl[C.n - 1]; return C.xl[i] + (((C.xl[i + 1] - C.xl[i]) * (d - i * SEG) / SEG) | 0); }
@@ -191,8 +228,8 @@
   /* ---------- a race ---------- */
   /* o: humans 0, 1 or 2 (they are racers 0 and 1), lv rival level 0..2 */
   function newRace(seed, o) {
-    o = o || {}; const hm = o.humans == null ? 1 : o.humans, lv = o.lv == null ? 1 : o.lv, C = course(seed);
-    const S = { seed, hm, lv, all: o.all ? 1 : 0, t: 0, ph: 'ready', pt: 0, rs: (seed ^ 0x5bd1e995) | 0 || 7, r: [], oil: [], ck: [], nf: 0, ft: 0, ot: 0, win: -1, ev: [] };
+    o = o || {}; const hm = o.humans == null ? 1 : o.humans, lv = o.lv == null ? 1 : o.lv, cc = o.course && custom.has(o.course) ? o.course : 0, C = course(seed, cc);
+    const S = { seed, cc, hm, lv, all: o.all ? 1 : 0, t: 0, ph: 'ready', pt: 0, rs: (seed ^ 0x5bd1e995) | 0 || 7, r: [], oil: [], ck: [], nf: 0, ft: 0, ot: 0, win: -1, ev: [] };
     for (let i = 0; i < (C.nchai + 31) >> 5; i++) S.ck.push(0);
     // grid: two columns, humans share the third row (one human takes the right of it)
     const slots = hm === 2 ? [4, 5, 0, 1, 2, 3, 6, 7] : hm === 1 ? [5, 0, 1, 2, 3, 4, 6, 7] : [0, 1, 2, 3, 4, 5, 6, 7];
@@ -322,7 +359,7 @@
   }
 
   function step(S, inp) {
-    S.ev = []; const C = course(S.seed);
+    S.ev = []; const C = course(S.seed, S.cc);
     const over = S.ph === 'over';
     if (S.ph === 'ready') {
       S.pt++;
@@ -455,7 +492,7 @@
 
   /* for tests: what the computer's driving logic would press for racer i, without touching the race */
   function think(S, i, lv, mem) {
-    const C = course(S.seed);
+    const C = course(S.seed, S.cc);
     for (let j = 0; j < C.tr.length; j++) { trafficAt(C, j, S.t, tmp); TP.d0[j] = TP.d1[j] = tmp.d; TP.x[j] = tmp.x; TP.on[j] = tmp.on; }
     const r = Object.assign({}, S.r[i], mem); r.lv = lv; r.cpu = 1; if (!S.r[i].it) r.au = 30;
     const keep = S.rs, m = S.ph === 'race' ? ai(S, C, r, i) : 0; S.rs = keep;
@@ -463,7 +500,7 @@
     return m;
   }
   const api = { U, NR, SEG, TOP, BTOP, TTOP, BMAX, BSEG, CW, CL, READY, CD0, JINX, SMOKE, SHIELD, MAGNET, TURBO, CHALLAN, HORN, SLIDE, BRKV, SIGP, SIGA, SIGR,
-    IT, OB, TK, TBOX, SK, Z, ZN, SECT, SECTS, NK, CN, CD, kindOf, seedFor, LV, LVN, course, wallLo, wallHi, curveAt, zoneAt, signal, trafficAt, newRace, step, enc, place, think, kmh: v => Math.round(v * 60 * 3.6 / U) };
+    IT, OB, TK, TBOX, SK, Z, ZN, SECT, SECTS, NK, CN, CD, kindOf, seedFor, LV, LVN, course, courseOf, validCourse, setCustom, getCustom, hashCourse, BLK, CNP, okName, zoneName: (C, d) => C.zname[zoneAt(C, d)], wallLo, wallHi, curveAt, zoneAt, signal, trafficAt, newRace, step, enc, place, think, kmh: v => Math.round(v * 60 * 3.6 / U) };
   if (typeof window !== 'undefined') window.GGP = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })();
