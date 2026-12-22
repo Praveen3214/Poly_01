@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0d0a1f">
 <title>Two-Phone Games</title>
-<meta name="description" content="Ten original games for two phones: a fighting game, a hidden-spy party, a bomb maze, a castle battle, a pipe duel, a pipe puzzle race, a submarine hunt, a light-trail race, a bridge-building strategy game and a team game where one flies blind and the other holds the map.">
+<meta name="description" content="Eleven original games for two phones: a fighting game, a hidden-spy party, a bomb maze, a castle battle, a pipe duel, a pipe puzzle race, a submarine hunt, a light-trail race, a bridge-building strategy game, a team game where one flies blind and the other holds the map, and an auto-rickshaw street race.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Luckiest+Guy&family=Bungee&family=Fredoka:wght@700&family=Cinzel+Decorative:wght@900&family=Bowlby+One&family=Titan+One&family=Black+Ops+One&family=Righteous&family=Alfa+Slab+One&family=Lilita+One&family=Nunito:wght@700;800;900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Luckiest+Guy&family=Bungee&family=Fredoka:wght@700&family=Cinzel+Decorative:wght@900&family=Bowlby+One&family=Titan+One&family=Black+Ops+One&family=Righteous&family=Alfa+Slab+One&family=Lilita+One&family=Bangers&family=Nunito:wght@700;800;900&display=swap" rel="stylesheet">
 <style>
 /* VOICE: a friendly games night, one page to pick from
    COLOUR and TYPE: night #0d0a1f with soft colour glows; each game keeps its own logo face; Nunito for text */
@@ -31,7 +31,7 @@ h1 span{color:#7ee7ff;text-shadow:0 5px 0 #2b5ea8,0 14px 34px #000a}
 .steps b{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#ffd166;color:#1b1530;font-size:13px}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:20px}
 .game{position:relative;display:flex;flex-direction:column;border-radius:22px;overflow:hidden;background:var(--panel);border:2px solid #ffffff1c;box-shadow:0 18px 44px #0009;color:inherit;text-decoration:none;transition:transform .25s cubic-bezier(.3,1.5,.5,1),box-shadow .25s,border-color .25s;animation:lk-rise .6s cubic-bezier(.2,.9,.3,1.2) both}
-.game:nth-child(2){animation-delay:.08s}.game:nth-child(3){animation-delay:.16s}.game:nth-child(4){animation-delay:.24s}.game:nth-child(5){animation-delay:.32s}.game:nth-child(6){animation-delay:.4s}.game:nth-child(7){animation-delay:.48s}.game:nth-child(8){animation-delay:.56s}.game:nth-child(9){animation-delay:.64s}.game:nth-child(10){animation-delay:.72s}
+.game:nth-child(2){animation-delay:.08s}.game:nth-child(3){animation-delay:.16s}.game:nth-child(4){animation-delay:.24s}.game:nth-child(5){animation-delay:.32s}.game:nth-child(6){animation-delay:.4s}.game:nth-child(7){animation-delay:.48s}.game:nth-child(8){animation-delay:.56s}.game:nth-child(9){animation-delay:.64s}.game:nth-child(10){animation-delay:.72s}.game:nth-child(11){animation-delay:.8s}
 .game:hover,.game:focus-visible{transform:translateY(-6px) rotate(-.4deg);border-color:var(--c);box-shadow:0 26px 60px #000b,0 0 0 3px color-mix(in srgb,var(--c) 40%,transparent)}
 .game:focus-visible{outline:3px solid #fff;outline-offset:3px}
 .shot{position:relative;aspect-ratio:16/9;overflow:hidden;background:#000}
@@ -54,6 +54,7 @@ h1 span{color:#7ee7ff;text-shadow:0 5px 0 #2b5ea8,0 14px 34px #000a}
 .g-dc{--c:#5eead4}.g-dc .name{font-family:"Black Ops One",Impact,sans-serif;font-weight:400}
 .g-lt{--c:#ffc233}.g-lt .name{font-family:Righteous,Impact,sans-serif;font-weight:400}
 .g-bw{--c:#e8892b}.g-bw .name{font-family:"Alfa Slab One",Georgia,serif;font-weight:400}
+.g-gp{--c:#f6b100}.g-gp .name{font-family:Bangers,Impact,sans-serif;font-weight:400;letter-spacing:.03em}
 .g-bp{--c:#b794f6}.g-bp .name{font-family:"Lilita One",Impact,sans-serif;font-weight:400}
 footer{text-align:center;color:#8f88b3;font-size:14px;margin-top:30px}
 @keyframes lk-drop{from{opacity:0;transform:translateY(-40px) scale(1.15)}}
@@ -152,6 +153,14 @@ footer{text-align:center;color:#8f88b3;font-size:14px;margin-top:30px}
       <div class="body">
         <p>You play as a team. One of you flies through a dark cave by lamplight. The other holds the map, drops lights and opens the gates.</p>
         <div class="chips"><span><i data-ico="duo"></i>2 phones</span><span><i data-ico="shield"></i>Team game</span><span><i data-ico="cup"></i>1–2 min caves</span></div>
+        <span class="play">Play</span>
+      </div>
+    </a>
+    <a class="game g-gp" href="../gully-gp/">
+      <div class="shot"><img src="img/gully-gp.jpg" alt="A cream and red auto-rickshaw seen from behind on a bazaar street with bunting, heading for a row of mystery crates past a scooter" width="800" height="450"><h2 class="name">Gully Grand Prix</h2></div>
+      <div class="body">
+        <p>Race an auto-rickshaw across town. Dodge scooters, cows and potholes, sip chai for boost, and honk, smoke and oil-slick your rivals.</p>
+        <div class="chips"><span><i data-ico="bolt"></i>3D racing</span><span><i data-ico="duo"></i>1 player or 2 phones</span><span><i data-ico="cup"></i>90 second races</span></div>
         <span class="play">Play</span>
       </div>
     </a>
