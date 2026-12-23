@@ -11,7 +11,7 @@
   const RAD = [52, 40, 70, 50, 50, 46, 72, 72, 72];
   const PTS = [10, 20, 35, 25, 100, 0, 0, 0, 0];
   const SPD = [4.5, 7.2, 2.8, 5.6, 11, 2.4, 2.2, 2.2, 2.2];
-  const PAD = 28, COIL_T = 360, BAT_T = 300, FAN_T = 180, COMBO_T = 90, STREAK = 8;
+  const PAD = 28, COIL_T = 360, BAT_T = 300, FAN_T = 180, COMBO_T = 90, STREAK = 10;
   const LV = [
     { name: 'Dozy', i0: 92, i1: 56, sp: 0.8, wan: 1.3, sit: 230, waves: [[1260, 5], [2520, 7]], fly: 340, gold: 2 },
     { name: 'Buzzing', i0: 66, i1: 35, sp: 1, wan: 1, sit: 155, waves: [[1200, 7], [2400, 9], [3180, 10]], fly: 280, gold: 3 },
@@ -81,7 +81,7 @@
     R.combo++; R.comboT = COMBO_T; if (R.combo > R.best) R.best = R.combo;
     const pts = Math.round(PTS[b.ty] * mult10(R.combo) / 10); R.score += pts; R.kills++; if (b.ty === T.GOLD) R.gold++;
     R.ev.push({ k: 'hit', x: b.x, y: b.y, ty: b.ty, pts, combo: R.combo, zap: zap ? 1 : 0 });
-    if (R.combo % STREAK === 0) { R.score += 40; R.sabOut++; R.ev.push({ k: 'streak', x: b.x, y: b.y, combo: R.combo }); }
+    if (R.combo % STREAK === 0) { R.score += 40; R.sabOut++; R.ev.push({ k: 'streak', x: b.x, y: b.y, combo: R.combo, sab: 1 }); }   // bonus, and trouble for the friend in a duel
     b.st = 9;
   }
   function hitBug(R, b) {
@@ -151,7 +151,7 @@
     else if (R.t >= ROUND) { R.over = 1; R.ev.push({ k: 'time' }); }
     return R;
   }
-  const STARS = [[450, 900, 1500], [600, 1250, 2100], [700, 1500, 2600]];
+  const STARS = [[450, 1100, 1750], [600, 1900, 3900], [800, 2600, 5600]];
   const stars = (lv, score) => STARS[lv].reduce((n, v) => n + (score >= v ? 1 : 0), 0);
 
   /* ---------- the two-phone match ---------- */

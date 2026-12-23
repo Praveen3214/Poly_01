@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#1a1046">
+<title>Buzz Off</title>
+<meta name="description" content="Swat the mosquitoes before they bite the sleeper. A 60-second reflex game for one phone, or a best-of-3 duel on two.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Chewy&family=Nunito:wght@700;800;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: cheeky, warm, a hot summer night
+   IDEA: keep the bugs off the sleeper for one minute
+   COLOUR and TYPE: indigo night #1a1046, marigold #ffb703, hot pink #ff3d8b, turquoise #19d3c5, lime #b6f23a; Chewy + Nunito */
+:root{color-scheme:dark;--ink:#1a1046;--gold:#ffb703;--pink:#ff3d8b;--teal:#19d3c5;--lime:#b6f23a;--dim:#cfc6ff;--line:#4a3aa8;--panel:#241a5e;--me:#19d3c5;--them:#ff3d8b}
+html,body{margin:0;height:100%;background:var(--ink);overflow:hidden;overscroll-behavior:none}
+body{font:800 17px/1.4 Nunito,system-ui,sans-serif;color:#fff8ee;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+#cv{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block}
+.scr{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;overflow:auto;padding:max(12px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));background:radial-gradient(circle at 50% 40%,#1a1046aa,#1a1046f2 75%)}
+body .scr.see{background:linear-gradient(#1a1046d0,#1a104688 40%,#1a104655 62%,#1a1046c0)}
+.box{width:min(720px,100%);text-align:center;margin:auto}
+.logo{font:400 clamp(58px,15vw,120px)/.9 Chewy,Impact,sans-serif;margin:0;color:var(--gold);letter-spacing:2px;text-shadow:0 5px 0 #b34700,0 14px 30px #000b}
+.logo span{color:var(--pink);text-shadow:0 5px 0 #8a0f45,0 14px 30px #000b}
+.tag{color:#fff;margin:10px auto 18px;max-width:520px;font-size:18px}
+.menu{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;max-width:640px;margin:0 auto}
+.b{font:900 19px/1.1 Nunito,sans-serif;color:#3a1c00;background:var(--gold);border:0;border-radius:14px;min-height:52px;padding:12px 16px;cursor:pointer;box-shadow:0 5px 0 #b35c00;touch-action:manipulation}
+.b small{display:block;font:800 14px/1.25 Nunito,sans-serif;margin-top:4px;opacity:.9}
+.b.alt{background:#3a2c8c;color:#fff8ee;box-shadow:0 5px 0 #17104a}
+.b.teal{background:var(--teal);color:#03302d;box-shadow:0 5px 0 #0b8177}
+.b.pink{background:var(--pink);color:#fff;box-shadow:0 5px 0 #96114a}
+.b.lime{background:var(--lime);color:#1d3300;box-shadow:0 5px 0 #6c9a12}
+.b.sm{min-height:42px;font-size:16px;padding:8px 12px}
+.b:disabled{opacity:.45}
+.b:focus-visible,input:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.card{border:2px solid var(--line);border-radius:20px;padding:22px 20px}
+h2{font:400 34px/1.1 Chewy,Impact,sans-serif;margin:0 0 8px;color:var(--gold);letter-spacing:1px}
+p{margin:6px 0}.dim{color:var(--dim)}
+.row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:14px}
+label.nm{display:inline-flex;gap:8px;align-items:center;margin-top:16px;color:#fff}
+input{font:800 19px Nunito,sans-serif;background:#0f0930;color:#fff;border:2px solid var(--line);border-radius:12px;padding:10px 12px;width:200px}
+input.code{text-transform:uppercase;letter-spacing:5px;text-align:center;width:180px}
+.big{font:400 44px/1 Chewy,Impact,sans-serif;letter-spacing:6px;color:var(--gold);margin:8px 0}
+.how{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:3px 14px;text-align:left;max-width:640px;margin:6px auto;font-weight:700;font-size:14.5px;line-height:1.25}
+.how div{display:flex;gap:10px;align-items:center}.how canvas{flex:none;width:40px;height:40px}
+.how b{color:var(--gold)}
+.lvs{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:8px}
+.stars{font-size:40px;letter-spacing:6px;color:#ffffff30;margin:4px 0}.stars b{color:var(--gold);text-shadow:0 0 14px #ffb70399}
+.lvstar{color:#ffffff40;letter-spacing:2px}.lvstar b{color:#3a1c00}.alt .lvstar b,.pink .lvstar b{color:var(--gold)}
+/* HUD */
+#hud{position:fixed;inset:0;pointer-events:none}
+#top{position:absolute;left:0;right:0;top:0;display:flex;align-items:center;gap:8px;padding:max(8px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) 0 max(10px,env(safe-area-inset-left))}
+#top .b{pointer-events:auto;flex:none}
+.pill{background:#0f0930cc;border:1px solid #ffffff2a;border-radius:999px;padding:6px 14px;font:900 17px Nunito,sans-serif;white-space:nowrap}
+#pScore{color:var(--gold);min-width:74px;text-align:center}#pTime{min-width:62px;text-align:center}#pTime.low{color:#ff7a7a}
+#bites{display:inline-flex;gap:5px;align-items:center;margin-left:auto}
+#bites i{width:15px;height:15px;border-radius:50%;border:2px solid #ff7a7a;display:inline-block}#bites i.on{background:#ff4d4d;box-shadow:0 0 8px #ff4d4d}
+#race{position:absolute;left:0;right:0;top:calc(max(8px,env(safe-area-inset-top)) + 52px);display:flex;flex-direction:column;align-items:center;gap:4px;padding:0 12px}
+.bar{width:min(420px,92vw);height:20px;border-radius:10px;background:#0f0930cc;border:1px solid #ffffff2a;position:relative;overflow:hidden;font:900 12px/18px Nunito,sans-serif;text-shadow:0 1px 2px #000}
+.bar>i{position:absolute;left:0;top:0;bottom:0;width:0;transition:width .2s}
+.bar b{position:absolute;left:10px;top:0;max-width:55%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bar em{position:absolute;right:10px;top:0;font-style:normal}
+.bar span{position:absolute;right:64px;top:3px;display:inline-flex;gap:4px}.bar span u{width:10px;height:10px;border-radius:50%;border:2px solid #fff;display:inline-block}.bar span u.on{background:#fff}
+#bMe>i{background:linear-gradient(#19d3c5,#0c8f86)}#bThem>i{background:linear-gradient(#ff3d8b,#b3175a)}
+#banner{position:absolute;left:0;right:0;top:34%;text-align:center;font:400 clamp(34px,9vw,70px)/1.05 Chewy,Impact,sans-serif;color:var(--gold);text-shadow:0 4px 0 #000,0 0 24px #000;transition:opacity .3s;opacity:0;padding:0 10px;letter-spacing:1px}
+#banner small{display:block;font:900 18px/1.3 Nunito,sans-serif;color:#fff;margin-top:6px;letter-spacing:0}
+#banner.on{opacity:1}
+#net{position:absolute;right:10px;bottom:max(8px,env(safe-area-inset-bottom));font-size:12px;color:#ffffffaa}
+#wait{position:absolute;left:0;right:0;top:56%;text-align:center;font-size:19px;text-shadow:0 2px 8px #000}
+@media (max-height:520px){.tag{margin:4px auto 8px;font-size:15px}.logo{font-size:56px}.card{padding:12px 14px}h2{font-size:26px}.how{font-size:13px;gap:4px 12px}.how canvas{width:34px;height:34px}.stars{font-size:30px}.b{min-height:44px;padding:8px 14px}label.nm{margin-top:8px}}
+</style>
+<link rel="stylesheet" href="../common/ui.css">
+</head>
+<body>
+<canvas id="cv"></canvas>
+
+<div id="hud" hidden>
+  <div id="top">
+    <button class="b alt ic sm" id="menuBtn" aria-label="Pause and menu"><i data-ico="menu"></i></button>
+    <div class="pill" id="pScore">0</div>
+    <div class="pill" id="pTime">1:00</div>
+    <div class="pill" id="bites" aria-label="Bites"><i></i><i></i><i></i></div>
+  </div>
+  <div id="race" hidden>
+    <div class="bar" id="bMe"><i></i><b></b><span></span><em></em></div>
+    <div class="bar" id="bThem"><i></i><b></b><span></span><em></em></div>
+  </div>
+  <div id="banner"></div>
+  <div id="wait" hidden>Waiting for your friend…</div>
+  <div id="net"></div>
+</div>
+
+<section class="scr see" id="home">
+  <div class="box">
+    <h1 class="logo">Buzz <span>Off</span></h1>
+    <p class="tag">Dadu is fast asleep. Swat the mosquitoes before they bite him. You have one minute.</p>
+    <div class="menu">
+      <button class="b" id="goSolo"><i data-ico="target"></i>Play<small>One phone, 60 seconds</small></button>
+      <button class="b teal" id="goOnline"><i data-ico="duo"></i>Duel a friend<small>Two phones, best of 3</small></button>
+      <button class="b alt" id="goHow"><i data-ico="help"></i>How to play</button>
+      <button class="b alt" id="sound0">Sound: on</button>
+    </div>
+    <label class="nm">Your name <input id="name" maxlength="14" autocomplete="nickname" placeholder="Your name"></label>
+    <br><a class="lk-hub" href="../games/"><i data-ico="flag"></i>More two-phone games</a>
+  </div>
+</section>
+
+<section class="scr" id="how" hidden>
+  <div class="box card">
+    <h2>How to play</h2>
+    <div class="how" id="howG"></div>
+    <p class="dim" style="font-size:14px">Quick hits in a row build a combo, up to 4 times the points. Every 10 in a row is a 40-point bonus, and in a duel it sends your friend extra bugs or cuts their lights.</p>
+    <div class="row"><button class="b" id="howBack">Got it</button></div>
+  </div>
+</section>
+
+<section class="scr" id="solo" hidden>
+  <div class="box card">
+    <h2>How bad is the night?</h2>
+    <div class="menu" style="margin-top:6px">
+      <button class="b lime" data-lv="0">Dozy<small>A few lazy bugs</small><small class="lvstar"></small></button>
+      <button class="b" data-lv="1">Buzzing<small>A proper summer night</small><small class="lvstar"></small></button>
+      <button class="b pink" data-lv="2">Swarm<small>They brought friends</small><small class="lvstar"></small></button>
+    </div>
+    <p class="dim" id="soloBest" style="margin-top:12px"></p>
+    <div class="row"><button class="b alt" id="soloBack">Back</button></div>
+  </div>
+</section>
+
+<section class="scr" id="online" hidden>
+  <div class="box card">
+    <h2>Duel a friend</h2>
+    <div id="onStart">
+      <p class="dim">One of you makes a room and shares the code. The other types it in.</p>
+      <div class="row"><button class="b" id="mkRoom">Make a room</button></div>
+      <div class="row"><input class="code" id="codeIn" maxlength="6" placeholder="CODE" autocomplete="off" aria-label="Room code"><button class="b teal" id="joinRoom">Join</button></div>
+    </div>
+    <div id="onWait" hidden>
+      <p class="dim">Room code</p>
+      <div class="big" id="codeOut"></div>
+      <p class="dim" id="lvNote">How bad is the night?</p>
+      <div class="lvs" id="onLvs"></div>
+      <div class="row" style="margin-top:10px"><button class="b alt" id="shareCode">Share code</button><button class="b teal" id="onReady" hidden>I'm ready</button></div>
+    </div>
+    <p id="onStatus" style="min-height:1.4em;margin-top:12px"></p>
+    <p class="dim" id="onRec"></p>
+    <div class="row"><button class="b alt" id="onBack">Back</button></div>
+  </div>
+</section>
+
+<section class="scr" id="pause" hidden>
+  <div class="box card">
+    <h2>Paused</h2>
+    <p class="dim" id="pauseNote"></p>
+    <div class="row"><button class="b" id="resume">Back to the room</button><button class="b alt" id="sound">Sound: on</button><button class="b pink" id="quit">Leave</button></div>
+  </div>
+</section>
+
+<section class="scr" id="over" hidden>
+  <div class="box card">
+    <h2 id="ovHead"></h2>
+    <div class="stars" id="ovStars" hidden></div>
+    <p class="big" id="ovScore" style="letter-spacing:2px"></p>
+    <p id="ovLine"></p>
+    <p class="dim" id="ovRec"></p>
+    <div class="row"><button class="b" id="ovAgain">Play again</button><button class="b alt" id="ovMenu">Menu</button></div>
+    <p class="dim" id="ovWait" hidden>Waiting for your friend…</p>
+  </div>
+</section>
+
+<script src="../vendor/trystero.js"></script>
+<script src="../net.js"></script>
+<script src="../common/duel.js"></script>
+<script src="../common/look.js"></script>
+<script src="sim.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

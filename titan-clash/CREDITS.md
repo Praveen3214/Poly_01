@@ -90,3 +90,6 @@ Gully Grand Prix (`gully-gp/`) is an original game set in an invented town. It u
 
 ## Sabzi Slash
 Sabzi Slash (`sabzi-slash/`) is an original game. It uses no third-party art or sound: the stall, vegetables and effects are drawn by the game's own code on a 2D canvas, and the sounds are made in the browser. Fonts: Chewy and Nunito from Google Fonts (SIL Open Font License).
+
+## Buzz Off
+Buzz Off (`buzz-off/`) is an original game. It uses no third-party art or sound: the room, the sleeper and the bugs are drawn by the game's own code on a 2D canvas, and the sounds are made in the browser. Fonts: Chewy and Nunito from Google Fonts (SIL Open Font License).
