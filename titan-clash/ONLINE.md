@@ -16,8 +16,8 @@ Online play does not work inside the Claude artifact viewer, which blocks WebRTC
 ## Party Spy
 Party Spy (`party-spy/`) uses the same `/api/turn` relay and the same two Vercel environment variables. Nothing extra to set up. It keeps its own rooms (`party-spy-v1`), so Titan Clash and Party Spy codes never meet.
 
-## Blast Maze, Siege Rush, Pipe Duel, Plumb Lines, Depth Charge, Light Trails, Bridgeworks, Blind Pilot and Gully Grand Prix
-All nine use the same relay and keys, with their own rooms (`blast-maze-v1`, `siege-rush-v1`, `pipe-duel-v1`, `plumb-lines-v1`, `depth-charge-v1`, `light-trails-v1`, `bridgeworks-v1`, `blind-pilot-v1`, `gully-gp-v1`). They share `common/duel.js`, which wraps the rollback engine from `net.js`: each game supplies a deterministic `step(S, [in0, in1])` with integer maths only, so both phones compute the same thing.
+## Blast Maze, Siege Rush, Pipe Duel, Plumb Lines, Depth Charge, Light Trails, Bridgeworks, Blind Pilot, Gully Grand Prix and Sabzi Slash
+All ten use the same relay and keys, with their own rooms (`blast-maze-v1`, `siege-rush-v1`, `pipe-duel-v1`, `plumb-lines-v1`, `depth-charge-v1`, `light-trails-v1`, `bridgeworks-v1`, `blind-pilot-v1`, `gully-gp-v1`, `sabzi-slash-v1`). They share `common/duel.js`, which wraps the rollback engine from `net.js`: each game supplies a deterministic `step(S, [in0, in1])` with integer maths only, so both phones compute the same thing.
 
 In a Plumb Lines race each phone solves the puzzle on its own; only the progress and the solved moment go through the rollback engine, so both phones agree on who finished first.
 

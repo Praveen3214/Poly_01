@@ -16,9 +16,9 @@
   /* levels: how many vegetables are in play, ticks between tosses (start, end), ticks to the top of a toss,
      hazards per 100 tossed things, ticks between cat visits, coins for 1, 2 and 3 stars */
   const LV = [
-    { n: 'Easy', types: 4, gap: [88, 74], up: 68, haz: 8, paw: 720, stars: [200, 420, 640] },
-    { n: 'Busy', types: 5, gap: [74, 58], up: 60, haz: 13, paw: 560, stars: [260, 520, 780] },
-    { n: 'Rush hour', types: 6, gap: [62, 46], up: 52, haz: 18, paw: 440, stars: [300, 600, 900] }
+    { n: 'Easy', types: 4, gap: [88, 74], up: 68, haz: 8, paw: 720, stars: [300, 600, 1000] },
+    { n: 'Busy', types: 5, gap: [74, 58], up: 60, haz: 13, paw: 560, stars: [350, 750, 1200] },
+    { n: 'Rush hour', types: 6, gap: [62, 46], up: 52, haz: 18, paw: 440, stars: [400, 900, 1500] }
   ];
   const LVN = LV.map(l => l.n);
 
@@ -26,7 +26,7 @@
   function newGame(seed, lv, W, duel) {
     const G = {
       seed: seed | 0 || 1, lv: Math.max(0, Math.min(2, lv | 0)), W: Math.max(500, Math.min(2200, W | 0 || 1000)), duel: duel ? 1 : 0,
-      t: 0, it: [], id: 0, w: 0, nw: 50, np: 0, rj: 0,
+      z: (W | 0) >= 1300 ? 24 : 16, t: 0, it: [], id: 0, w: 0, nw: 50, np: 0, rj: 0,
       sc: 0, od: 0, li: 3, sp: 0, streak: 0, oi: 0, ord: null, gr: 0, inv: 0,
       frenzy: 0, slow: 0, spicy: 0, haze: 0, rush: 0, hzOut: 0, ruOut: 0,
       cs: -1, ct: -99, cn: 0, cut: 0, done: 0, out: 0, ev: []
@@ -46,16 +46,16 @@
     const i = G.oi++, f = favs(G.seed, G.lv, epoch(G.t + 150)), h = mix(G.seed, 1000 + i);
     const n = [0, 0, 0, 0, 0, 0], kinds = i < 1 ? 2 : 2 + (h % 2), want = i < 2 ? 3 + (h >>> 3) % 2 : 4 + (h >>> 3) % 3;
     for (let j = 0; j < kinds; j++) n[f[j]] = 1;
-    for (let j = kinds; j < want; j++) { const k = f[mix(G.seed, 1100 + i * 8 + j) % kinds]; if (n[k] < 3) n[k]++; else n[f[(j + 1) % kinds]]++; }
+    for (let j = kinds; j < want; j++) { let a = mix(G.seed, 1100 + i * 8 + j) % kinds; for (let q = 0; q < kinds && n[f[a]] >= 3; q++) a = (a + 1) % kinds; n[f[a]]++; }
     let tot = 0; for (const v of n) tot += v;
     G.ord = { i, n, tot, t0: G.t }; G.gr = G.t + 25;
   }
   function toss(G, k, h, delay) {
-    const L = LV[G.lv], r = RAD[k], up = (k === K.PUMP ? L.up + 14 : L.up) + (h >>> 20) % 9;
-    const top = (k === K.PUMP ? 560 : 520) + (h >>> 8) % 280;               // how high it goes, in units above the counter
-    const g = Math.max(2, Math.round(2 * top * F / (up * up))), vy = -g * up;
+    const L = LV[G.lv], r = RAD[k] * G.z >> 4, up = (k === K.PUMP ? L.up + 14 : L.up) + (h >>> 20) % 9;
+    const top = k === K.PUMP ? 680 + (h >>> 8) % 200 : 600 + (h >>> 8) % 240;               // how high it goes, in units above the counter
+    const g = Math.max(2, Math.round(2 * top * F / (up * up))), vy = -isqrt(2 * g * top * F), air = Math.round(-vy / g);
     const x0 = Math.round(G.W * (12 + (h >>> 3) % 77) / 100), x1 = Math.round(G.W * (22 + (h >>> 12) % 57) / 100);
-    G.it.push({ id: ++G.id, k, x: x0 * F, y: (H + r + 10) * F, vx: Math.round((x1 - x0) * F / (2 * up)), vy, g, r, d: delay | 0, hp: k === K.PUMP ? 3 : 1, cd: 0, ph: 0, sd: 0 });
+    G.it.push({ id: ++G.id, k, x: x0 * F, y: (H + r + 10) * F, vx: Math.round((x1 - x0) * F / (2 * air)), vy, g, r, d: delay | 0, hp: k === K.PUMP ? 3 : 1, cd: 0, ph: 0, sd: 0 });
   }
   function wave(G) {
     const L = LV[G.lv], w = G.w++, hw = mix(G.seed, 5000 + w), f = favs(G.seed, G.lv, epoch(G.t)), n = 2 + hw % 3 + (G.lv === 2 && (hw >>> 5) % 3 === 0 ? 1 : 0);
@@ -73,7 +73,7 @@
   }
   function paw(G) {
     const h = mix(G.seed, 8000 + G.np), side = h % 2, y = 330 + (h >>> 4) % 380;
-    G.it.push({ id: ++G.id, k: K.PAW, x: (side ? G.W + 70 : -70) * F, y: y * F, vx: 0, vy: 0, g: 0, r: RAD[K.PAW], d: 0, hp: 1, cd: 0, ph: 0, sd: side });
+    G.it.push({ id: ++G.id, k: K.PAW, x: (side ? G.W + 70 : -70) * F, y: y * F, vx: 0, vy: 0, g: 0, r: RAD[K.PAW] * G.z >> 4, d: 0, hp: 1, cd: 0, ph: 0, sd: side });
     G.np = G.t + LV[G.lv].paw - 120 + (h >>> 9) % 240;
   }
   const add = (G, n) => { G.sc = Math.max(0, Math.min(8191, G.sc + n)); };
@@ -90,19 +90,19 @@
     newOrder(G);
   }
   function cutItem(G, it, sid, dx, dy) {
-    const k = it.k, x = it.x >> 4, y = it.y >> 4, mult = G.spicy > 0 ? 2 : 1;
+    const k = it.k, r = it.r, x = it.x >> 4, y = it.y >> 4, mult = G.spicy > 0 ? 2 : 1;
     G.cut++;
-    if (isBad(k)) { if (k === K.PAW) { if (it.ph < 130) it.ph = 130; it.cd = G.t + 60; } else it.gone = 1; G.ev.push({ t: 'cut', k, x, y, dx, dy, id: it.id, bad: 1 }); hurt(G, it); return; }
+    if (isBad(k)) { if (k === K.PAW) { if (it.ph < 130) it.ph = 130; it.cd = G.t + 60; } else it.gone = 1; G.ev.push({ t: 'cut', r, k, x, y, dx, dy, id: it.id, bad: 1 }); hurt(G, it); return; }
     if (k === K.PUMP) {
       it.hp--; it.cd = G.t + 8; add(G, 5);
-      if (it.hp <= 0) { it.gone = 1; add(G, 30); G.ev.push({ t: 'cut', k, x, y, dx, dy, id: it.id, pts: 35 }); G.ev.push({ t: 'pump' }); }
-      else G.ev.push({ t: 'chip', k, x, y, dx, dy, hp: it.hp });
+      if (it.hp <= 0) { it.gone = 1; add(G, 30); G.ev.push({ t: 'cut', r, k, x, y, dx, dy, id: it.id, pts: 35 }); G.ev.push({ t: 'pump' }); }
+      else G.ev.push({ t: 'chip', r, k, x, y, dx, dy, hp: it.hp });
       return;
     }
     it.gone = 1;
-    if (k === K.LEMON) { G.frenzy = 300; add(G, 5); G.ev.push({ t: 'cut', k, x, y, dx, dy, id: it.id, pts: 5 }); G.ev.push({ t: 'frenzy' }); return; }
-    if (k === K.ICE) { G.slow = 240; add(G, 5); G.ev.push({ t: 'cut', k, x, y, dx, dy, id: it.id, pts: 5 }); G.ev.push({ t: 'ice' }); return; }
-    if (k === K.CHILLI) { add(G, 5); if (G.duel) G.hzOut = (G.hzOut + 1) & 7; else G.spicy = 300; G.ev.push({ t: 'cut', k, x, y, dx, dy, id: it.id, pts: 5 }); G.ev.push({ t: 'chilli' }); return; }
+    if (k === K.LEMON) { G.frenzy = 300; add(G, 5); G.ev.push({ t: 'cut', r, k, x, y, dx, dy, id: it.id, pts: 5 }); G.ev.push({ t: 'frenzy' }); return; }
+    if (k === K.ICE) { G.slow = 240; add(G, 5); G.ev.push({ t: 'cut', r, k, x, y, dx, dy, id: it.id, pts: 5 }); G.ev.push({ t: 'ice' }); return; }
+    if (k === K.CHILLI) { add(G, 5); if (G.duel) G.hzOut = (G.hzOut + 1) & 7; else G.spicy = 300; G.ev.push({ t: 'cut', r, k, x, y, dx, dy, id: it.id, pts: 5 }); G.ev.push({ t: 'chilli' }); return; }
     // a vegetable
     const o = G.ord;
     if (o.n[k] > 0) {
@@ -110,12 +110,12 @@
       if (sid === G.cs && G.t - G.ct < 45) G.cn++; else G.cn = 1;
       G.cs = sid; G.ct = G.t;
       const pts = (10 + (G.cn >= 3 ? 5 * (G.cn - 2) : 0)) * mult; add(G, pts);
-      G.ev.push({ t: 'cut', k, x, y, dx, dy, id: it.id, pts, ok: 1, combo: G.cn });
+      G.ev.push({ t: 'cut', r, k, x, y, dx, dy, id: it.id, pts, ok: 1, combo: G.cn });
       let left = 0; for (const v of o.n) left += v;
       if (!left) finishOrder(G);
-    } else if (G.frenzy > 0) { add(G, 5 * mult); G.ev.push({ t: 'cut', k, x, y, dx, dy, id: it.id, pts: 5 * mult, ok: 1 }); }
-    else if (G.t < G.gr) G.ev.push({ t: 'cut', k, x, y, dx, dy, id: it.id });
-    else { add(G, -15); G.sp++; G.streak = 0; G.ev.push({ t: 'cut', k, x, y, dx, dy, id: it.id, pts: -15, spoil: 1 }); }
+    } else if (G.frenzy > 0) { add(G, 5 * mult); G.ev.push({ t: 'cut', r, k, x, y, dx, dy, id: it.id, pts: 5 * mult, ok: 1 }); }
+    else if (G.t < G.gr) G.ev.push({ t: 'cut', r, k, x, y, dx, dy, id: it.id });
+    else { add(G, -15); G.sp++; G.streak = 0; G.ev.push({ t: 'cut', r, k, x, y, dx, dy, id: it.id, pts: -15, spoil: 1 }); }
   }
   // does the stroke a→b pass within rr of the point c? (all in whole units)
   function near(ax, ay, bx, by, cx, cy, rr) {
