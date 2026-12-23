@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#1fb4e8">
+<title>Rooftop Rush</title>
+<meta name="description" content="Chase a runaway kite across the rooftops of a festival town. Jump the gaps, slide under washing lines and ride the zip-lines. Run alone for distance, or race a friend on two phones.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Chewy&family=Nunito:wght@700;800;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a kite festival afternoon on the roofs of an old painted town
+   IDEA: one thumb, never stop running, the roofs do the talking
+   COLOUR and TYPE: sky turquoise #1fb4e8, marigold #ffb81c, hot pink #ff4f9a, lime #9bdc3c, violet #7a4dff, ink #2a1245; Chewy + Nunito */
+:root{color-scheme:dark;--ink:#2a1245;--gold:#ffb81c;--pink:#ff4f9a;--teal:#12c4c0;--lime:#9bdc3c;--dim:#f3e3ff;--line:#ffffff40;--panel:#3a1a66}
+html,body{margin:0;height:100%;background:#1fb4e8;overflow:hidden;overscroll-behavior:none}
+body{font:800 17px/1.4 Nunito,system-ui,sans-serif;color:#fff;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+#cv{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block}
+#safe{position:fixed;inset:0;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.scr{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;overflow:auto;padding:max(12px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));background:#2a1245d9}
+body .scr.see{background:linear-gradient(#2a124588,#2a124530 40%,#2a1245a0)}
+.box{width:min(760px,100%);text-align:center;margin:auto}
+.logo{font:400 clamp(50px,13vw,104px)/.9 Chewy,Impact,sans-serif;margin:0;color:var(--gold);letter-spacing:1px;text-shadow:0 4px 0 #b4420b,0 8px 0 #2a1245,0 10px 24px #0006;transform:rotate(-3deg)}
+.logo span{color:#fff;display:block;text-shadow:0 4px 0 var(--pink),0 8px 0 #2a1245,0 10px 24px #0006}
+.tag{color:#fff;margin:16px auto 16px;max-width:540px;font-size:18px;text-shadow:0 2px 0 #2a1245,0 0 12px #2a1245}
+.menu{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;max-width:640px;margin:0 auto}
+.b{font:900 19px/1.1 Nunito,sans-serif;color:#3b1d00;background:var(--gold);border:0;border-radius:16px;min-height:52px;padding:12px 16px;cursor:pointer;box-shadow:0 5px 0 #b46a00;touch-action:manipulation}
+.b small{display:block;font:800 14px/1.25 Nunito,sans-serif;margin-top:4px;opacity:.85}
+.b.alt{background:#5a2ea6;color:#fff;box-shadow:0 5px 0 #2a1245}
+.b.pink{background:var(--pink);color:#fff;box-shadow:0 5px 0 #a8145a}
+.b.teal{background:var(--teal);color:#042e2c;box-shadow:0 5px 0 #0a7c79}
+.b.lime{background:var(--lime);color:#17300a;box-shadow:0 5px 0 #5b9414}
+#soloSet .menu.three{grid-template-columns:repeat(3,1fr);gap:8px}#soloSet .b{padding:10px 6px}
+.b.sm{min-height:42px;font-size:16px;padding:8px 12px}
+.b:disabled{opacity:.45}
+.b:focus-visible,input:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.card{border:3px solid #ffffff30;border-radius:22px;padding:20px 18px;background:#3a1a66f2;box-shadow:0 10px 0 #1b0a33}
+h2{font:400 34px/1.05 Chewy,Impact,sans-serif;margin:0 0 8px;color:var(--gold);letter-spacing:.5px}
+p{margin:6px 0} .dim{color:var(--dim);opacity:.9}
+.row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:14px}
+label.nm{display:inline-flex;gap:8px;align-items:center;margin-top:14px;color:#fff;text-shadow:0 2px 0 #2a1245}
+input{font:800 19px Nunito,sans-serif;background:#1b0a33;color:#fff;border:2px solid #ffffff40;border-radius:12px;padding:10px 12px;width:200px}
+input.code{text-transform:uppercase;letter-spacing:5px;text-align:center;width:180px}
+.big{font:400 46px/1 Chewy,Impact,sans-serif;letter-spacing:5px;color:var(--gold);margin:8px 0}
+ul.how{text-align:left;max-width:620px;margin:8px auto;padding-left:20px;font-weight:700} ul.how li{margin:5px 0}
+ul.miss{list-style:none;text-align:left;max-width:520px;margin:8px auto;padding:0}
+ul.miss li{background:#ffffff14;border-radius:12px;padding:8px 12px;margin:6px 0;display:flex;gap:10px;align-items:center}
+ul.miss li b{margin-left:auto;color:var(--gold);white-space:nowrap}
+ul.miss li.done{background:#9bdc3c33}
+/* HUD */
+#hud{position:fixed;inset:0;pointer-events:none}
+#top{position:absolute;left:0;right:0;top:0;display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:max(8px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) 0 max(10px,env(safe-area-inset-left))}
+#top .b{pointer-events:auto;flex:none}
+.pill{background:#2a1245d9;border:2px solid #ffffff30;border-radius:999px;padding:6px 12px;font:900 16px/1.2 Nunito,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:0 1 auto}
+#pHp{color:#ff6b8a;letter-spacing:2px} #pDist{color:var(--gold)} #pKite{color:#7df0ea}
+#pTime{margin-left:auto} #pThem{color:#7df0ea;max-width:92vw}
+#chips{flex:0 0 100%;display:flex;flex-direction:column;gap:5px;align-items:flex-start}
+.chip{background:#ffb81cee;color:#3b1d00;border-radius:999px;padding:4px 10px;font:900 13px/1.2 Nunito,sans-serif}
+.chip.bad{background:#ff4f9aee;color:#fff}
+.pad{position:absolute;bottom:max(14px,env(safe-area-inset-bottom));width:112px;height:104px;border-radius:28px;border:3px solid #ffffff60;background:#2a1245c8;color:#fff;font:900 19px/1.1 Nunito,sans-serif;pointer-events:auto;touch-action:none;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+.pad small{font:800 12px/1.1 Nunito,sans-serif;opacity:.9}
+.pad svg{width:38px;height:38px;display:block}
+#slideBtn{left:max(14px,env(safe-area-inset-left))}
+#slideBtn.on{background:#12c4c0;border-color:#fff}
+#trickBtn{right:max(14px,env(safe-area-inset-right));width:96px;height:96px;border-color:#ffb81c;background:#ffb81c;color:#3b1d00;box-shadow:0 0 22px #ffb81caa}
+#jumpHint{position:absolute;right:max(22px,env(safe-area-inset-right));bottom:calc(max(14px,env(safe-area-inset-bottom)) + 34px);font:900 16px/1.2 Nunito,sans-serif;color:#fff;text-shadow:0 2px 0 #2a1245,0 0 10px #2a1245;text-align:right;max-width:46vw;transition:opacity .4s}
+#banner{position:absolute;left:0;right:0;top:26%;text-align:center;font:400 clamp(32px,8.5vw,68px)/1.05 Chewy,Impact,sans-serif;color:var(--gold);text-shadow:0 4px 0 #2a1245,0 0 22px #2a1245;transition:opacity .3s;opacity:0;padding:0 10px}
+#banner small{display:block;font:900 clamp(15px,3.6vw,20px)/1.3 Nunito,sans-serif;color:#fff;margin-top:6px;text-shadow:0 2px 0 #2a1245,0 0 10px #2a1245}
+#banner.on{opacity:1}
+#wait{position:absolute;left:0;right:0;top:52%;text-align:center;font-size:20px;text-shadow:0 2px 8px #000}
+#net{position:absolute;left:0;right:0;bottom:max(4px,env(safe-area-inset-bottom));text-align:center;font-size:12px;color:#ffffffcc;text-shadow:0 1px 3px #000}
+@media (max-height:520px){.tag{margin:8px auto 10px;font-size:16px}.logo{font-size:56px}.card{padding:12px 14px}h2{font-size:26px}.pad{width:100px;height:84px}ul.how li{margin:2px 0}ul.how{font-size:15px}#banner{top:20%}ul.miss li{padding:4px 12px;margin:4px 0}#soloSet .b{min-height:44px}.row{margin-top:8px}.big{font-size:36px;margin:2px 0}}
+@media (max-width:480px){.pill{font-size:14px;padding:5px 9px}ul.how{font-size:15px;line-height:1.3}ul.how li{margin:3px 0}.card{padding:14px 12px}}
+</style>
+<link rel="stylesheet" href="../common/ui.css">
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="safe"></div>
+
+<div id="hud" hidden>
+  <div id="top">
+    <button class="b alt ic sm" id="menuBtn" aria-label="Pause and menu"><i data-ico="menu"></i></button>
+    <div class="pill" id="pHp"></div>
+    <div class="pill" id="pDist"></div>
+    <div class="pill" id="pKite"></div>
+    <div class="pill" id="pTime" hidden></div>
+    <div class="pill" id="pThem" hidden></div>
+    <div id="chips"></div>
+  </div>
+  <div id="banner"></div>
+  <div id="wait" hidden>Waiting for your friend…</div>
+  <div id="net"></div>
+  <div id="jumpHint"></div>
+  <button class="pad" id="slideBtn" aria-label="Slide: hold to stay low">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M4 23h24" stroke="#fff" stroke-width="3" stroke-linecap="round"/><circle cx="23" cy="14" r="4" fill="#ffb81c"/><path d="M19 17 8 19l-3-4" fill="none" stroke="#ffb81c" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <span>Slide</span><small>hold</small></button>
+  <button class="pad" id="trickBtn" hidden aria-label="Use your trick on your friend"><span id="trickName">Trick</span><small>tap to use</small></button>
+</div>
+
+<section class="scr see" id="home">
+  <div class="box">
+    <h1 class="logo">Rooftop <span>Rush</span></h1>
+    <p class="tag">Your kite got away. Chase it over the roofs: jump the gaps, slide under the washing, and don't stop.</p>
+    <div class="menu">
+      <button class="b" id="goSolo"><i data-ico="bolt"></i>Run<small>How far can you get?</small></button>
+      <button class="b pink" id="goOnline"><i data-ico="duo"></i>Race a friend<small>Two phones, first to 2 wins</small></button>
+      <button class="b alt" id="goHow"><i data-ico="help"></i>How to play</button>
+    </div>
+    <label class="nm">Your name <input id="name" maxlength="14" autocomplete="nickname" placeholder="Type it here"></label>
+    <br><a class="lk-hub" href="../games/"><i data-ico="flag"></i>More two-phone games</a>
+  </div>
+</section>
+
+<section class="scr" id="how" hidden>
+  <div class="box card">
+    <h2>How to play</h2>
+    <ul class="how">
+      <li><b>Jump:</b> tap anywhere. Hold for a higher jump. Tap again in the air for a second jump.</li>
+      <li><b>Slide:</b> hold the Slide button, or swipe down. In the air it drops you fast.</li>
+      <li><b>Water tanks</b> and <b>washing lines</b> cost a heart. Jump the tanks, slide under the lines. Falling between roofs costs a heart too. You have 3.</li>
+      <li><b>Wet tiles</b> make you slip and slow down. <b>Monkeys</b> steal 5 kites. Jump over both.</li>
+      <li>A <b>charpai</b> (rope bed) bounces you high. A <b>zip-line</b> carries you over a wide street.</li>
+      <li><b>Gift boxes:</b> magnet (pulls kites in), umbrella (saves you once), sneakers (faster, no slipping) and slow motion.</li>
+      <li><b>Race a friend:</b> you both run the same roofs. Whoever runs out of hearts loses; after 90 seconds the one in front wins. Boxes can also hold a <b>banana peel</b> or a <b>smoke bomb</b> to use on your friend.</li>
+    </ul>
+    <p class="dim" id="howKeys">On a keyboard: Space or Up jumps, Down slides, X uses a trick.</p>
+    <div class="row"><button class="b" id="howBack">Got it</button></div>
+  </div>
+</section>
+
+<section class="scr" id="soloSet" hidden>
+  <div class="box card">
+    <h2>Run</h2>
+    <p class="dim">Pick your starting speed. It gets faster the further you go.</p>
+    <div class="menu three" style="margin-top:6px">
+      <button class="b teal" data-v="90">Stroll<small id="best90"></small></button>
+      <button class="b" data-v="110">Jog<small id="best110"></small></button>
+      <button class="b pink" data-v="130">Sprint<small id="best130"></small></button>
+    </div>
+    <p class="dim" style="margin-top:12px">Missions <span id="missDone"></span></p>
+    <ul class="miss" id="missList"></ul>
+    <div class="row"><button class="b alt" id="soloBack">Back</button></div>
+  </div>
+</section>
+
+<section class="scr" id="online" hidden>
+  <div class="box card">
+    <h2>Race a friend</h2>
+    <div id="onStart">
+      <p class="dim">One of you makes a room and shares the code. The other types it in.</p>
+      <div class="row"><button class="b" id="mkRoom">Make a room</button></div>
+      <div class="row"><input class="code" id="codeIn" maxlength="6" placeholder="CODE" autocomplete="off" aria-label="Room code"><button class="b pink" id="joinRoom">Join</button></div>
+    </div>
+    <div id="onWait" hidden>
+      <p class="dim">Room code</p>
+      <div class="big" id="codeOut"></div>
+      <div class="row" style="margin-top:10px"><button class="b alt" id="shareCode">Share code</button><button class="b" id="onReady" hidden>I'm ready</button></div>
+    </div>
+    <p id="onStatus" style="min-height:1.4em;margin-top:12px"></p>
+    <p class="dim" id="onRec"></p>
+    <div class="row"><button class="b alt" id="onBack">Back</button></div>
+  </div>
+</section>
+
+<section class="scr" id="pause" hidden>
+  <div class="box card">
+    <h2>Paused</h2>
+    <p class="dim" id="pauseNote"></p>
+    <div class="row"><button class="b" id="resume">Back to the roofs</button><button class="b alt" id="sound">Sound: on</button><button class="b pink" id="quit">Leave</button></div>
+  </div>
+</section>
+
+<section class="scr" id="over" hidden>
+  <div class="box card">
+    <h2 id="ovHead"></h2>
+    <p class="big" id="ovScore" style="letter-spacing:1px"></p>
+    <p id="ovLine"></p>
+    <ul class="miss" id="ovMiss"></ul>
+    <p class="dim" id="ovRec"></p>
+    <div class="row"><button class="b" id="ovAgain">Run again</button><button class="b alt" id="ovMenu">Menu</button></div>
+    <p class="dim" id="ovWait" hidden>Waiting for your friend…</p>
+  </div>
+</section>
+
+<script src="../vendor/trystero.js"></script>
+<script src="../net.js"></script>
+<script src="../common/duel.js"></script>
+<script src="../common/look.js"></script>
+<script src="sim.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

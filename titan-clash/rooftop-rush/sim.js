@@ -111,7 +111,7 @@
       const o = S.r[1 - i];
       if (r.it === P.SMOKE) { if (o.sh > 0) { o.sh = 0; S.ev.push({ t: 'shield', i: 1 - i }); } else { o.sk = 200; } S.ev.push({ t: 'smoke', i }); }
       else {
-        let tx = o.x < r.x ? r.x - 400 : o.x + speed(S, o) * 70; let ri = roofAt(C, tx), R = C.roofs[ri];
+        const ov = speed(S, o); let tx = o.x < r.x - ov * 40 ? r.x - 400 : o.x + ov * 70; /* behind me if they are well back, else ahead of them */ let ri = roofAt(C, tx), R = C.roofs[ri];
         if (R.x0 > tx - 300) tx = R.x0 + 700; if (tx > R.x1 - 300) { R = C.roofs[ri + 1]; tx = R.x0 + 700; }
         if (S.pe.length >= 4) S.pe.shift();
         S.pe.push({ x: tx, y: R.y, o: i, a: 30 }); S.ev.push({ t: 'peel', i });
@@ -201,8 +201,8 @@
     }
     // banana peels left by the other runner
     for (let k = 0; k < S.pe.length; k++) {
-      const p = S.pe[k]; if (p.o === i || p.a > 0 || !r.g) continue;
-      const dx = p.x - r.x; if (dx > 350 || dx < -350 || r.y !== p.y) continue;
+      const p = S.pe[k]; if (p.o === i || p.a > 0 || r.zp) continue;
+      const dx = p.x - r.x; if (dx > 400 || dx < -400 || r.y < p.y || r.y > p.y + 700) continue;   // a proper jump clears it, a low hop does not
       S.pe.splice(k, 1); k--;
       if (r.sh > 0) { r.sh = 0; S.ev.push({ t: 'shield', i }); } else if (r.inv === 0) { r.sw = 70; r.sl = 0; S.ev.push({ t: 'peeled', i }); }
     }
