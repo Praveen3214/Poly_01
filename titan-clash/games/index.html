@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0d0a1f">
 <title>Two-Phone Games</title>
-<meta name="description" content="Fourteen original games for two phones: a fighting game, a hidden-spy party, a bomb maze, a castle battle, a pipe duel, a pipe puzzle race, a submarine hunt, a light-trail race, a bridge-building strategy game, a team game where one flies blind and the other holds the map, an auto-rickshaw street race a vegetable-slicing market game a mosquito-swatting reflex game and a rooftop runner.">
+<meta name="description" content="Fifteen original games for two phones: a fighting game, a hidden-spy party, a bomb maze, a castle battle, a pipe duel, a pipe puzzle race, a submarine hunt, a light-trail race, a bridge-building strategy game, a team game where one flies blind and the other holds the map, an auto-rickshaw street race a vegetable-slicing market game a mosquito-swatting reflex game, a rooftop runner and an open-world romp on the real streets of Lal Bangla, Kanpur.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Luckiest+Guy&family=Bungee&family=Fredoka:wght@700&family=Cinzel+Decorative:wght@900&family=Bowlby+One&family=Titan+One&family=Black+Ops+One&family=Righteous&family=Alfa+Slab+One&family=Lilita+One&family=Bangers&family=Chewy&family=Nunito:wght@700;800;900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Luckiest+Guy&family=Bungee&family=Fredoka:wght@700&family=Cinzel+Decorative:wght@900&family=Bowlby+One&family=Titan+One&family=Black+Ops+One&family=Righteous&family=Alfa+Slab+One&family=Lilita+One&family=Bangers&family=Chewy&family=Shrikhand&family=Nunito:wght@700;800;900&display=swap" rel="stylesheet">
 <style>
 /* VOICE: a friendly games night, one page to pick from
    COLOUR and TYPE: night #0d0a1f with soft colour glows; each game keeps its own logo face; Nunito for text */
@@ -31,7 +31,7 @@ h1 span{color:#7ee7ff;text-shadow:0 5px 0 #2b5ea8,0 14px 34px #000a}
 .steps b{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#ffd166;color:#1b1530;font-size:13px}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:20px}
 .game{position:relative;display:flex;flex-direction:column;border-radius:22px;overflow:hidden;background:var(--panel);border:2px solid #ffffff1c;box-shadow:0 18px 44px #0009;color:inherit;text-decoration:none;transition:transform .25s cubic-bezier(.3,1.5,.5,1),box-shadow .25s,border-color .25s;animation:lk-rise .6s cubic-bezier(.2,.9,.3,1.2) both}
-.game:nth-child(2){animation-delay:.08s}.game:nth-child(3){animation-delay:.16s}.game:nth-child(4){animation-delay:.24s}.game:nth-child(5){animation-delay:.32s}.game:nth-child(6){animation-delay:.4s}.game:nth-child(7){animation-delay:.48s}.game:nth-child(8){animation-delay:.56s}.game:nth-child(9){animation-delay:.64s}.game:nth-child(10){animation-delay:.72s}.game:nth-child(11){animation-delay:.8s}.game:nth-child(12){animation-delay:.88s}.game:nth-child(13){animation-delay:.96s}.game:nth-child(14){animation-delay:1.04s}
+.game:nth-child(2){animation-delay:.08s}.game:nth-child(3){animation-delay:.16s}.game:nth-child(4){animation-delay:.24s}.game:nth-child(5){animation-delay:.32s}.game:nth-child(6){animation-delay:.4s}.game:nth-child(7){animation-delay:.48s}.game:nth-child(8){animation-delay:.56s}.game:nth-child(9){animation-delay:.64s}.game:nth-child(10){animation-delay:.72s}.game:nth-child(11){animation-delay:.8s}.game:nth-child(12){animation-delay:.88s}.game:nth-child(13){animation-delay:.96s}.game:nth-child(14){animation-delay:1.04s}.game:nth-child(15){animation-delay:1.12s}
 .game:hover,.game:focus-visible{transform:translateY(-6px) rotate(-.4deg);border-color:var(--c);box-shadow:0 26px 60px #000b,0 0 0 3px color-mix(in srgb,var(--c) 40%,transparent)}
 .game:focus-visible{outline:3px solid #fff;outline-offset:3px}
 .shot{position:relative;aspect-ratio:16/9;overflow:hidden;background:#000}
@@ -57,6 +57,7 @@ h1 span{color:#7ee7ff;text-shadow:0 5px 0 #2b5ea8,0 14px 34px #000a}
 .g-gp{--c:#f6b100}.g-gp .name{font-family:Bangers,Impact,sans-serif;font-weight:400;letter-spacing:.03em}
 .g-ss{--c:#ff5d5d}.g-ss .name{font-family:Chewy,Impact,sans-serif;font-weight:400}
 .g-bo{--c:#ffb020}.g-bo .name{font-family:Chewy,Impact,sans-serif;font-weight:400}
+.g-kk{--c:#ffb000}.g-kk .name{font-family:Shrikhand,Impact,sans-serif;font-weight:400}
 .g-rr{--c:#ff7eb6}.g-rr .name{font-family:Chewy,Impact,sans-serif;font-weight:400}
 .g-bp{--c:#b794f6}.g-bp .name{font-family:"Lilita One",Impact,sans-serif;font-weight:400}
 footer{text-align:center;color:#8f88b3;font-size:14px;margin-top:30px}
@@ -188,6 +189,14 @@ footer{text-align:center;color:#8f88b3;font-size:14px;margin-top:30px}
       <div class="body">
         <p>Chase your runaway kite across festival rooftops. Jump the gaps, slide under the washing and ride the zip-lines. Run for distance or race a friend on the same roofs.</p>
         <div class="chips"><span><i data-ico="boot"></i>Runner</span><span><i data-ico="duo"></i>1 player or 2 phones</span><span><i data-ico="cup"></i>First to 2 races</span></div>
+        <span class="play">Play</span>
+      </div>
+    </a>
+    <a class="game g-kk" href="../kanpur-kalesh/">
+      <div class="shot"><img src="img/kanpur-kalesh.jpg" alt="A bright toy-like view over shop-lined streets in Lal Bangla, Kanpur" width="800" height="450"><h2 class="name">Kanpur Kalesh</h2></div>
+      <div class="body">
+        <p>Roam the real streets of Lal Bangla, Kanpur. Borrow any scooter, run odd jobs from Bimal Pan Palace and dodge the constable's whistle. Alone or with a friend on two phones.</p>
+        <div class="chips"><span><i data-ico="pin"></i>Open world</span><span><i data-ico="flag"></i>Real Kanpur map</span><span><i data-ico="duo"></i>1 player or 2 phones</span></div>
         <span class="play">Play</span>
       </div>
     </a>

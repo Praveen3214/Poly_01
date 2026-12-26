@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#1b1440">
+<title>Kanpur Kalesh</title>
+<meta name="description" content="Roam the real streets of Lal Bangla, Kanpur, on foot or on any scooter, auto or tempo you can borrow. Run odd jobs from Bimal Pan Palace, scatter fruit stalls, dodge the constable's whistle and win the Sunehra Paan. Alone, or with a friend on two phones.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Shrikhand&family=Baloo+2:wght@700;800&family=Nunito:wght@700;800;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a cheerful town gossip who has seen everything and blames nobody
+   IDEA: a small town is a playground if you borrow the right scooter
+   COLOUR and TYPE: indigo ink #1b1440, chilli #e63b2e, marigold #ffb400, parrot green #23b04a, cream #fff4d8, pink #ff4f9a; Shrikhand + Nunito */
+:root{color-scheme:dark;--ink:#1b1440;--red:#e63b2e;--gold:#ffb400;--green:#23b04a;--cream:#fff4d8;--pink:#ff4f9a;--dim:#d9cfe8;--line:#4a3f7a}
+html,body{margin:0;height:100%;background:#f3dcb4;overflow:hidden;overscroll-behavior:none}
+body{font:800 16px/1.4 Nunito,system-ui,sans-serif;color:var(--cream);-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+#cv{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block}
+.scr{position:fixed;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;overflow:auto;padding:max(12px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));background:linear-gradient(#1b1440e8,#1b1440b0 40%,#1b144090 62%,#1b1440e0)}
+.scr.solid{background:#1b1440f2}
+.box{width:min(760px,100%);text-align:center;margin:auto}
+.logo{font:400 clamp(44px,12vw,104px)/.88 Shrikhand,Georgia,serif;margin:0;color:var(--gold);text-shadow:0 4px 0 var(--red),0 8px 0 var(--ink),0 14px 26px #000a;transform:rotate(-3deg)}
+.logo span{display:block;color:var(--cream);font-size:.58em;letter-spacing:2px;text-shadow:0 3px 0 var(--pink),0 7px 0 var(--ink)}
+.tag{color:var(--cream);margin:14px auto 12px;max-width:560px;font-size:17px}
+.menu{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:9px;max-width:660px;margin:0 auto}
+.b{font:900 18px/1.1 Nunito,sans-serif;color:var(--ink);background:var(--gold);border:0;border-radius:14px;min-height:50px;padding:11px 15px;cursor:pointer;box-shadow:0 5px 0 #a06c00;touch-action:manipulation}
+.b small{display:block;font:800 13px/1.25 Nunito,sans-serif;margin-top:3px;opacity:.85}
+.b.alt{background:#3a2f6e;color:var(--cream);box-shadow:0 5px 0 #120c2c}
+.b.gr{background:var(--green);color:#04220e;box-shadow:0 5px 0 #136a2a}
+.b.red{background:var(--red);color:#fff8e6;box-shadow:0 5px 0 #8a1c10}
+.b.pk{background:var(--pink);color:#2a0418;box-shadow:0 5px 0 #a02058}
+.b.sm{min-height:40px;font-size:15px;padding:7px 12px}
+.b:disabled{opacity:.45}
+.b:focus-visible,input:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.card{background:#1b1440f4;border:2px solid var(--line);border-radius:18px;padding:18px 16px}
+h2{font:400 32px/1.05 Shrikhand,Georgia,serif;margin:0 0 8px;color:var(--gold)}
+h3{font:900 17px/1.2 Nunito,sans-serif;color:var(--pink);margin:12px 0 4px;text-transform:uppercase;letter-spacing:1px}
+p{margin:6px 0}.dim{color:var(--dim)}
+.row{display:flex;gap:9px;justify-content:center;flex-wrap:wrap;margin-top:12px}
+.chips{display:flex;gap:7px;justify-content:center;flex-wrap:wrap;margin-top:8px}
+.chip{font:900 14px/1 Nunito,sans-serif;color:var(--cream);background:#3a2f6e;border:2px solid transparent;border-radius:99px;padding:9px 13px;cursor:pointer;min-height:38px}
+.chip.on{background:var(--gold);color:var(--ink)}
+input{font:800 18px Nunito,sans-serif;background:#120c2c;color:#fff;border:2px solid var(--line);border-radius:12px;padding:9px 11px;width:190px}
+input.code{text-transform:uppercase;letter-spacing:5px;text-align:center;width:170px}
+.big{font:400 40px/1 Shrikhand,Georgia,serif;letter-spacing:6px;color:var(--gold);margin:8px 0}
+.howg{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:5px 18px;text-align:left;font-weight:700;font-size:15px;line-height:1.3}
+.howg h3{grid-column:1/-1}.howg b{color:var(--gold)}
+.setg{display:grid;gap:10px;text-align:left;max-width:520px;margin:0 auto}
+.setg>div{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:space-between}
+.setg .chips{margin:0;justify-content:flex-end}
+.osm{font-size:13px;color:var(--dim)}.osm a{color:inherit}
+/* loading */
+#load{z-index:60;background:#1b1440;flex-direction:column}
+#bar{width:min(320px,70vw);height:14px;border-radius:9px;background:#120c2c;border:2px solid var(--line);margin:22px auto 8px;overflow:hidden}
+#bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--gold),var(--red));transition:width .15s}
+/* HUD: a folded paper map, a wallet, and five red lamps */
+#hud{position:fixed;inset:0;pointer-events:none;z-index:10}
+#mini{position:absolute;left:max(8px,env(safe-area-inset-left));top:max(8px,env(safe-area-inset-top));width:118px;height:118px;border-radius:6px 16px 6px 16px;border:3px solid var(--cream);box-shadow:3px 4px 0 #1b144088;transform:rotate(-2deg);pointer-events:auto;background:#f6e8c4}
+#north{position:absolute;left:calc(max(8px,env(safe-area-inset-left)) + 100px);top:max(2px,env(safe-area-inset-top));font:900 12px/1 Nunito,sans-serif;background:var(--red);color:#fff;border-radius:6px;padding:3px 5px;transform:rotate(-2deg)}
+#area{position:absolute;left:max(10px,env(safe-area-inset-left));top:calc(max(8px,env(safe-area-inset-top)) + 126px);font:900 13px/1.1 Nunito,sans-serif;background:#1b1440cc;border-radius:8px;padding:4px 8px;max-width:150px}
+#tr{position:absolute;right:max(8px,env(safe-area-inset-right));top:max(8px,env(safe-area-inset-top));display:flex;flex-direction:column;align-items:flex-end;gap:5px}
+#tr>div{display:flex;gap:6px;align-items:center}
+.pill{background:#1b1440e0;border:2px solid #fff4d833;border-radius:12px;padding:4px 10px;font:900 16px/1.2 Nunito,sans-serif;white-space:nowrap;pointer-events:none}
+#pauseB{pointer-events:auto;min-height:38px;padding:6px 12px}
+#lamps{display:flex;gap:4px;align-items:center;background:#1b1440e0;border:2px solid #fff4d833;border-radius:12px;padding:5px 8px}
+#lamps i{display:block;width:13px;height:16px;border-radius:7px 7px 3px 3px;background:#4a3f7a;border-bottom:3px solid #120c2c}
+#lamps i.on{background:#ff3b30;box-shadow:0 0 9px #ff3b30}
+#lamps.hot i.on{animation:lamp .5s steps(2) infinite}
+@keyframes lamp{50%{background:#3b7bff;box-shadow:0 0 9px #3b7bff}}
+#seen{font:900 12px/1 Nunito,sans-serif;border-radius:8px;padding:4px 7px;background:var(--green);color:#04220e}
+#seen.yes{background:var(--red);color:#fff}
+#job{position:absolute;left:50%;top:max(8px,env(safe-area-inset-top));transform:translateX(-50%);width:min(430px,calc(100vw - 290px));min-width:150px;background:var(--cream);color:var(--ink);border-radius:10px;padding:6px 10px;font:900 14px/1.25 Nunito,sans-serif;text-align:center;border-bottom:4px dashed var(--red)}
+#job b{font:400 17px/1 Shrikhand,Georgia,serif;color:var(--red);margin-right:6px}
+#job i{font-style:normal;color:#5a3f9a;white-space:nowrap}
+#toast{position:absolute;left:50%;top:27%;transform:translateX(-50%);font:400 clamp(20px,5vw,32px)/1.1 Shrikhand,Georgia,serif;color:var(--gold);text-shadow:0 3px 0 var(--ink),0 0 14px #000a;text-align:center;max-width:92vw;opacity:0;transition:opacity .25s}
+#toast.on{opacity:1}
+#bark{position:absolute;left:50%;bottom:calc(max(10px,env(safe-area-inset-bottom)) + 4px);transform:translateX(-50%);background:#fff4d8f0;color:var(--ink);border-radius:14px 14px 14px 2px;padding:6px 12px;font:800 14px/1.25 Nunito,sans-serif;max-width:min(430px,56vw);opacity:0;transition:opacity .3s}
+#bark.on{opacity:1}#bark b{color:var(--red)}
+#hint{position:absolute;left:50%;top:calc(max(8px,env(safe-area-inset-top)) + 56px);transform:translateX(-50%);background:#1b1440e8;border:2px solid var(--gold);border-radius:12px;padding:6px 12px;font:800 14px/1.25 Nunito,sans-serif;max-width:min(440px,92vw);text-align:center}
+#meters{position:absolute;left:50%;bottom:calc(max(10px,env(safe-area-inset-bottom)) + 44px);transform:translateX(-50%);display:flex;gap:8px;align-items:center}
+.mt{width:74px;height:9px;border-radius:6px;background:#1b1440c0;border:1.5px solid #fff4d855;overflow:hidden}
+.mt i{display:block;height:100%;width:50%;background:var(--gold)}
+#mSlo i{background:#4fc3e8}
+#drift{position:absolute;left:50%;top:38%;transform:translateX(-50%);font:400 26px/1 Shrikhand,Georgia,serif;color:var(--pink);text-shadow:0 3px 0 var(--ink)}
+#vs{position:absolute;left:50%;top:max(8px,env(safe-area-inset-top));transform:translateX(-50%);display:flex;gap:6px;align-items:center}
+#net{position:absolute;right:max(10px,env(safe-area-inset-right));bottom:max(4px,env(safe-area-inset-bottom));font:800 11px Nunito,sans-serif;color:#fff4d8aa}
+#stick{position:absolute;left:max(14px,env(safe-area-inset-left));bottom:max(16px,env(safe-area-inset-bottom));width:132px;height:132px;border-radius:50%;background:#1b144066;border:3px solid #fff4d855;pointer-events:auto;touch-action:none}
+#stick i{position:absolute;left:50%;top:50%;width:58px;height:58px;margin:-29px 0 0 -29px;border-radius:50%;background:#fff4d8cc;border:3px solid var(--ink)}
+#pad{position:absolute;right:max(10px,env(safe-area-inset-right));bottom:max(14px,env(safe-area-inset-bottom));width:204px;height:140px}
+.cb{position:absolute;width:62px;height:62px;border-radius:50%;border:3px solid var(--ink);background:#fff4d8d8;color:var(--ink);font:900 12px/1 Nunito,sans-serif;pointer-events:auto;touch-action:none;display:flex;align-items:center;justify-content:center;text-align:center;padding:0}
+.cb.a{background:var(--gold)}.cb.r{background:#ff7a6ae0}.cb.g{background:#7fe08ae0}.cb.p{background:#ff9ac8e0}.cb.c{background:#8fd8ffe0}
+.cb.dn{transform:scale(.92);filter:brightness(.8)}
+.cb[data-s="0"]{right:0;bottom:0;width:70px;height:70px}.cb[data-s="1"]{right:74px;bottom:0}.cb[data-s="2"]{right:140px;bottom:0}
+.cb[data-s="3"]{right:4px;bottom:76px}.cb[data-s="4"]{right:70px;bottom:68px}.cb[data-s="5"]{right:136px;bottom:68px}
+body.left #stick{left:auto;right:max(14px,env(safe-area-inset-right))}
+body.left #pad{right:auto;left:max(10px,env(safe-area-inset-left))}
+body.left #bark{max-width:min(430px,40vw)}
+body.edit .cb,body.edit #stick{outline:3px dashed var(--pink);outline-offset:3px}
+#editBar{position:fixed;left:50%;top:max(10px,env(safe-area-inset-top));transform:translateX(-50%);z-index:40;display:flex;gap:8px;align-items:center;background:#1b1440f0;border:2px solid var(--pink);border-radius:14px;padding:8px 10px;max-width:96vw;flex-wrap:wrap;justify-content:center}
+/* cards over the game */
+.ov{position:fixed;inset:0;z-index:25;display:flex;align-items:center;justify-content:center;padding:14px;background:#1b144099;overflow:auto}
+.ov .card{width:min(500px,100%);text-align:center;margin:auto}
+.parchi{background:var(--cream);color:var(--ink);border:0;border-radius:6px;border-top:6px dashed var(--red);border-bottom:6px dashed var(--red)}
+.parchi h2{color:var(--red)}.parchi .dim{color:#5a4f7a}
+.mir{font-size:34px;letter-spacing:4px;margin:6px 0}.mir i{font-style:normal;filter:grayscale(1) opacity(.3)}.mir i.on{filter:none}
+#pause .card{width:min(820px,100%)}
+#mapC{width:100%;max-width:440px;aspect-ratio:1;border-radius:8px 18px 8px 18px;border:3px solid var(--cream);background:#f6e8c4;touch-action:none}
+.tabs{display:flex;gap:6px;justify-content:center;margin-bottom:10px;flex-wrap:wrap}
+.pg{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+@media(min-width:700px) and (orientation:landscape){.pg.two{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}}
+.list{display:grid;gap:5px;text-align:left;font-size:14px;line-height:1.25}
+.list>div{background:#2a2058;border-radius:10px;padding:6px 9px;display:flex;gap:8px;align-items:center;justify-content:space-between}
+.list>div.lock{opacity:.5}.list b{color:var(--gold)}.list span{white-space:nowrap}
+.shopg{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-top:8px}
+.shopg button{display:flex;flex-direction:column;gap:3px;align-items:center}
+.sw{display:inline-block;width:22px;height:22px;border-radius:6px;border:2px solid var(--ink)}
+#rot{position:fixed;left:50%;bottom:max(170px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:12;background:#1b1440e8;border:2px solid var(--gold);border-radius:12px;padding:6px 10px;font-size:13px;pointer-events:auto;display:none;white-space:nowrap}
+@media(orientation:portrait) and (max-width:520px){#job{left:max(8px,env(safe-area-inset-left));transform:none;top:calc(max(8px,env(safe-area-inset-top)) + 150px);width:auto;max-width:calc(100vw - 16px)}#hint{top:calc(max(8px,env(safe-area-inset-top)) + 200px)}#area{display:none}#bark{bottom:calc(max(16px,env(safe-area-inset-bottom)) + 160px);max-width:92vw}#meters{bottom:calc(max(16px,env(safe-area-inset-bottom)) + 150px)}#vs{top:calc(max(8px,env(safe-area-inset-top)) + 100px);left:auto;right:8px;transform:none}}
+@media(max-height:430px){#stick{width:112px;height:112px}.logo{font-size:clamp(38px,9vw,70px)}.tag{margin:8px auto;font-size:15px}.b{min-height:44px;padding:8px 12px}}
+@media(prefers-reduced-motion:reduce){#lamps.hot i.on{animation:none}#toast,#bark{transition:none}}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+
+<div id="hud" hidden>
+  <canvas id="mini" width="236" height="236" aria-label="Map. Tap to open."></canvas><div id="north">N</div><div id="area"></div>
+  <div id="job" hidden></div>
+  <div id="vs" hidden><span class="pill" id="vsA"></span><span class="pill" id="vsT"></span><span class="pill" id="vsB"></span></div>
+  <div id="tr">
+    <div><span class="pill" id="cash">₹0</span><button class="b alt sm" id="pauseB" aria-label="Pause">II</button></div>
+    <div id="heatRow" hidden><span id="seen">HIDDEN</span><div id="lamps" aria-label="Challan meter"><i></i><i></i><i></i><i></i><i></i></div></div>
+    <div><span class="pill" id="bag" style="font-size:13px"></span></div>
+  </div>
+  <div id="hint" hidden></div>
+  <div id="toast"></div>
+  <div id="drift" hidden></div>
+  <div id="bark"></div>
+  <div id="meters"><div class="mt" id="mBst" title="Turbo"><i></i></div><div class="mt" id="mSlo" title="Slow motion"><i></i></div></div>
+  <div id="net"></div>
+  <div id="stick" data-mv="stick"><i></i></div>
+  <div id="pad">
+    <button class="cb a" data-s="0" data-mv="b0" id="cbA">RIDE</button>
+    <button class="cb g" data-s="1" data-mv="b1" id="cbB">JUMP</button>
+    <button class="cb r" data-s="2" data-mv="b2" id="cbC">SHOVE</button>
+    <button class="cb p" data-s="3" data-mv="b3" id="cbD">GRAB</button>
+    <button class="cb" data-s="4" data-mv="b4" id="cbE">BOOM</button>
+    <button class="cb c" data-s="5" data-mv="b5" id="cbF">SLO</button>
+  </div>
+</div>
+<div id="rot">Tip: turn your phone sideways <button class="b sm alt" id="rotX" style="min-height:30px;padding:3px 8px;margin-left:6px">OK</button></div>
+<div id="editBar" hidden><span>Drag the stick and buttons to where your thumbs like them.</span><button class="b sm alt" id="edReset">Reset</button><button class="b sm" id="edDone">Done</button></div>
+
+<div class="ov" id="offer" hidden><div class="card parchi"><h2 id="ofT"></h2><p id="ofWho" style="font-weight:900"></p><p id="ofP"></p><p class="dim" id="ofR"></p><div class="row"><button class="b" id="ofGo">Chalo!</button><button class="b alt" id="ofNo">Not now</button></div></div></div>
+<div class="ov" id="res" hidden><div class="card parchi"><h2 id="rsT"></h2><div class="mir" id="rsM"></div><p id="rsP"></p><p class="dim" id="rsX"></p><div class="row"><button class="b" id="rsOk">Carry on</button><button class="b alt" id="rsRe">Do it again</button></div></div></div>
+<div class="ov" id="over" hidden><div class="card"><h2 id="ovT"></h2><p id="ovP"></p><p class="dim" id="ovRec"></p><p id="ovWait" hidden></p><div class="row"><button class="b" id="ovAgain">Again</button><button class="b alt" id="ovMenu">Leave</button></div></div></div>
+
+<div class="ov" id="pause" hidden><div class="card">
+  <div class="tabs"><button class="chip on" data-tab="map">Map</button><button class="chip" data-tab="jobs">Jobs</button><button class="chip" data-tab="feats">Feats</button><button class="chip" data-tab="opts">Options</button></div>
+  <div class="pg two" id="tabMap"><div><canvas id="mapC" width="640" height="640"></canvas></div><div><p id="mapNote">Tap a place on the map and a blue line will lead you there.</p><div class="list" id="mapLeg"></div><div class="row"><button class="b sm alt" id="mapClr">Clear the line</button></div></div></div>
+  <div id="tabJobs" hidden><p id="rank"></p><div class="list" id="jobList"></div></div>
+  <div id="tabFeats" hidden><div class="list" id="featList"></div></div>
+  <div id="tabOpts" hidden></div>
+  <div class="row"><button class="b" id="pzGo">Back to town</button><button class="b alt" id="pzQuitJob" hidden>Drop this job</button><button class="b red" id="pzQuit">Leave</button></div>
+</div></div>
+
+<div class="scr" id="title" hidden><div class="box">
+  <h1 class="logo">Kanpur<span>Kalesh</span></h1>
+  <p class="tag">Real Lal Bangla streets. Any scooter you can borrow. Try not to upset the cow.</p>
+  <div class="menu">
+    <button class="b" id="bStory">Story<small id="stSub">Arrive with one suitcase</small></button>
+    <button class="b gr" id="bRoam">Free roam<small>No plan. Just town.</small></button>
+    <button class="b pk" id="bOnline">Two phones<small>Roam, race, chor-sipahi</small></button>
+    <button class="b alt" id="bShop">Wardrobe &amp; garage<small id="shSub">₹0</small></button>
+    <button class="b alt" id="bHow">How to play</button>
+    <button class="b alt" id="bSet">Settings</button>
+  </div>
+  <div class="chips" id="todChips" aria-label="Time of day"><button class="chip" data-tod="0">Afternoon</button><button class="chip" data-tod="1">Golden hour</button><button class="chip" data-tod="2">Night</button></div>
+  <p class="row" style="margin-top:10px"><a class="dim" href="../games/" style="font-size:14px">← All games</a></p>
+</div></div>
+
+<div class="scr solid" id="how" hidden><div class="box card" style="width:min(860px,100%)">
+  <h2>How to play</h2>
+  <div class="howg">
+    <h3>On foot</h3>
+    <div><span><b>Left thumb</b> walks; push it all the way to run. <b>Drag anywhere else</b> to look around.</span></div>
+    <div><span><b>RIDE</b> takes the nearest vehicle. If someone is driving it, they hop off and grumble.</span></div>
+    <div><span><b>SHOVE</b> sends people and stalls tumbling. <b>GRAB</b> lifts a crate, a pot or a passer-by; press again to throw.</span></div>
+    <div><span><b>BOOM</b> lobs a phatakha. <b>SLO</b> slows the world for a moment. <b>JUMP</b> jumps.</span></div>
+    <h3>On wheels</h3>
+    <div><span>Push the stick <b>up to go</b>, sideways to steer, down to brake and reverse. Or pick <b>Tilt</b> in Settings.</span></div>
+    <div><span><b>DRIFT</b> slides the back out: long slides chain into big points. <b>TURBO</b> is a short burst.</span></div>
+    <div><span>Stalls scatter, people tumble and get up again, cows do not move for anyone.</span></div>
+    <h3>The challan meter</h3>
+    <div><span>Red lights, the wrong side, bumps and flying fruit light the <b>red lamps</b>. More lamps, more constables, then jeeps.</span></div>
+    <div><span>When the chip says <b>HIDDEN</b>, stay out of sight and the lamps go out. A repaint at <b>Babloo Motors</b> works too.</span></div>
+    <div><span>Caught? You pay a fine and start again at the chowki. A constable may forgive a small matter for <b>one samosa</b>.</span></div>
+    <h3>Jobs</h3>
+    <div><span>Walk into a <b>spinning marker</b> to hear a job. Each one is rated one to three <b>mirchis</b>.</span></div>
+    <div><span>Find the <b>30 golden samosas</b>, try the ramps, and check Feats in the pause menu. The map is real: Lal Bangla, Kanpur, 2.5 km across. Shop names, people and the story are made up.</span></div>
+    <h3>Keyboard</h3>
+    <div><span><b>WASD / arrows</b> move, <b>Shift</b> walk slowly or turbo, <b>Space</b> jump or brake, <b>E</b> ride.</span></div>
+    <div><span><b>F</b> shove or horn (also <b>H</b>), <b>G</b> grab, <b>Q</b> phatakha, <b>X</b> drift, <b>C</b> slow motion, <b>M</b> map.</span></div>
+  </div>
+  <div class="row"><button class="b" data-back>Got it</button></div>
+</div></div>
+
+<div class="scr solid" id="set" hidden><div class="box card"><h2>Settings</h2><div id="setBody"></div><div class="row"><button class="b" data-back>Done</button></div></div></div>
+
+<div class="scr solid" id="shop" hidden><div class="box card" style="width:min(820px,100%)">
+  <h2>Wardrobe &amp; garage</h2><p>In your pocket: <b id="shCash">₹0</b></p>
+  <h3>Shirt</h3><div class="chips" id="shShirt"></div>
+  <h3>On your head</h3><div class="shopg" id="shHat"></div>
+  <h3>Garage and supplies</h3><div class="shopg" id="shUp"></div>
+  <p class="dim" id="shMsg" style="min-height:1.4em"></p>
+  <div class="row"><button class="b" data-back>Done</button></div>
+</div></div>
+
+<div class="scr solid" id="online" hidden><div class="box card">
+  <h2>Two phones</h2>
+  <label>Your name <input id="nameIn" maxlength="14" autocomplete="off" spellcheck="false"></label>
+  <div id="onStart"><div class="row"><button class="b" id="mkRoom">Make a room</button></div><div class="row"><input class="code" id="codeIn" maxlength="6" placeholder="CODE" autocomplete="off" spellcheck="false" aria-label="Room code"><button class="b alt" id="joinRoom">Join</button></div></div>
+  <div id="onWait" hidden>
+    <div class="big" id="codeOut"></div>
+    <div class="row"><button class="b alt sm" id="shareCode">Share invite</button></div>
+    <div id="onPick" hidden><p id="pickNote" style="margin-top:12px">Pick the game</p><div class="chips" id="onModes"><button class="chip" data-md="1">Roam together</button><button class="chip" data-md="2">Gate race</button><button class="chip" data-md="3">Chor-sipahi</button><button class="chip" data-md="4">Most fares</button></div><p class="dim" id="mdNote" style="font-size:14px"></p></div>
+    <div class="row"><button class="b gr" id="onReady" hidden>I'm ready</button></div>
+  </div>
+  <p id="onStatus" style="min-height:1.4em"></p>
+  <div class="row"><button class="b alt" id="onBack">Back</button></div>
+</div></div>
+
+<div class="scr" id="load"><h1 class="logo">Kanpur<span>Kalesh</span></h1><div id="bar"><i></i></div><p class="dim" id="loadT">Sweeping the streets…</p></div>
+
+<script src="../vendor/three-bundle.js"></script>
+<script src="../vendor/trystero.js"></script>
+<script src="../net.js"></script>
+<script src="../common/duel.js"></script>
+<script src="../common/look.js"></script>
+<script src="kanpur-data.js"></script>
+<script src="sim.js"></script>
+<script src="rules.js"></script>
+<script src="models.js"></script>
+<script src="view.js"></script>
+<script src="music.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
