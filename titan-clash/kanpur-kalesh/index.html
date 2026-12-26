@@ -30,7 +30,7 @@ button{font:inherit;color:inherit;border:0;cursor:pointer}
 .b.alt{background:linear-gradient(#5a4ab0,#3a2a86);color:var(--ink);box-shadow:0 4px 0 #1c1250,0 8px 16px #0006}
 .b.gr{background:linear-gradient(#5fe08a,#1fae5a);color:#04260f;box-shadow:0 4px 0 #0c6a32,0 8px 16px #0006}
 .b.rd{background:linear-gradient(#ff8a7a,#e0402e);color:#2a0400;box-shadow:0 4px 0 #8a1a0c,0 8px 16px #0006}
-.b.sm{font-size:.9em;padding:.5em .9em;min-height:40px}
+.b.sm{font-size:.9em;padding:.5em .9em;min-height:44px}
 .b:disabled{opacity:.45}
 .box{background:var(--panel);border:2px solid #ffffff22;border-radius:20px;padding:16px 18px;max-width:min(680px,96vw);width:100%;max-height:96vh;overflow:auto;box-shadow:0 14px 40px #000a}
 .box h2{margin:0 0 8px;font:800 1.5em/1.1 "Baloo 2",sans-serif;color:var(--gold)}
@@ -44,14 +44,14 @@ input.code{width:7.5em;text-transform:uppercase;letter-spacing:.2em;text-align:c
 .big{font:800 2.4em/1 "Baloo 2",sans-serif;letter-spacing:.2em;color:var(--gold);text-align:center}
 .chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
 .chip{background:#ffffff18;border-radius:999px;padding:.45em .95em;min-height:40px;border:2px solid transparent}
-.chip.on{background:var(--gold);color:#3a1a00}
+.chip.on{background:var(--gold);color:#3a1a00}.chip small{font-size:.8em;opacity:.8}
 .chip:disabled{opacity:.6}
 /* in-game */
 #hud{position:fixed;inset:0;z-index:10;pointer-events:none}
 #hud>*{pointer-events:auto}
 #mini{position:absolute;left:calc(8px + var(--sa-l));top:calc(8px + var(--sa-t));width:112px;height:112px;border-radius:16px;border:3px solid #fff6e6;background:#2a2350;box-shadow:0 4px 12px #0008;overflow:hidden}
 #mini canvas{width:100%;height:100%;display:block}
-#mini b{position:absolute;right:3px;bottom:2px;font-size:10px;background:#000a;border-radius:6px;padding:0 5px}
+#mini b{position:absolute;right:3px;bottom:2px;font-size:12px;background:#000a;border-radius:6px;padding:0 5px}
 #where{position:absolute;left:calc(8px + var(--sa-l));top:calc(124px + var(--sa-t));font-size:.8em;background:#000a;border-radius:8px;padding:1px 8px;max-width:150px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
 #obj{position:absolute;left:50%;top:calc(8px + var(--sa-t));transform:translateX(-50%);max-width:min(46vw,420px);background:#120c34e6;border:2px solid var(--gold);border-radius:14px;padding:5px 12px;text-align:center;line-height:1.2;pointer-events:none}
 #obj small{display:block;color:var(--gold);font-size:.82em}
@@ -59,7 +59,7 @@ input.code{width:7.5em;text-transform:uppercase;letter-spacing:.2em;text-align:c
 #tr{position:absolute;right:calc(8px + var(--sa-r));top:calc(8px + var(--sa-t));display:flex;gap:6px;align-items:flex-start}
 #stat{background:#120c34e6;border-radius:12px;padding:4px 10px;text-align:right;line-height:1.25;pointer-events:none}
 #rs{color:var(--gold);font:800 1.2em "Baloo 2",sans-serif}
-#heat{display:flex;gap:3px;justify-content:flex-end;align-items:center;font-size:.72em}
+#heat{display:flex;gap:3px;justify-content:flex-end;align-items:center;font-size:12px}
 #heat i{width:11px;height:14px;border-radius:3px;background:#ffffff26;display:block;transform:skewX(-10deg)}#heat i.on{background:var(--red)}#heat.hide i.on{background:#ffb84a}
 .rb{width:44px;height:44px;border-radius:14px;background:#120c34e6;border:2px solid #ffffff44;font-weight:900;font-size:1.15em;display:flex;align-items:center;justify-content:center}
 #bHint{border-color:var(--gold);color:var(--gold)}
@@ -68,9 +68,9 @@ input.code{width:7.5em;text-transform:uppercase;letter-spacing:.2em;text-align:c
 #veh u{display:block;width:70px;height:6px;border-radius:4px;background:#ffffff30;margin-top:2px;text-decoration:none;overflow:hidden}#veh u i{display:block;height:100%;background:#5fe08a}
 #stick{position:absolute;left:calc(14px + var(--sa-l));bottom:calc(14px + var(--sa-b));width:132px;height:132px;border-radius:50%;background:#ffffff1c;border:3px solid #ffffff66;touch-action:none}
 #stick i{position:absolute;left:50%;top:50%;width:58px;height:58px;margin:-29px;border-radius:50%;background:#fff6e6cc;box-shadow:0 3px 8px #0008}
-#stick b{position:absolute;left:0;right:0;top:-22px;text-align:center;font-size:.72em;text-shadow:0 1px 2px #000}
+#stick b{position:absolute;left:0;right:0;top:-23px;text-align:center;font-size:12.5px;text-shadow:0 1px 2px #000}
 #pad{position:absolute;right:calc(10px + var(--sa-r));bottom:calc(10px + var(--sa-b));width:236px;height:190px;touch-action:none}
-.k{position:absolute;border-radius:50%;background:#120c34cc;border:3px solid #ffffff77;font-weight:900;font-size:.74em;line-height:1.05;display:flex;align-items:center;justify-content:center;text-align:center;touch-action:none;padding:2px}
+.k{position:absolute;border-radius:50%;background:#120c34cc;border:3px solid #ffffff77;font-weight:900;font-size:12px;line-height:1.05;display:flex;align-items:center;justify-content:center;text-align:center;touch-action:none;padding:2px}
 .k.on{background:var(--gold);color:#3a1a00;transform:scale(.94)}
 .k.main{width:86px;height:86px;right:0;bottom:0;border-color:var(--gold);font-size:.9em}
 .k.b2{width:68px;height:68px;right:94px;bottom:0}
@@ -93,14 +93,14 @@ input.code{width:7.5em;text-transform:uppercase;letter-spacing:.2em;text-align:c
 #talk .rep{display:flex;flex-wrap:wrap;gap:6px}
 #talk .rep button{background:#241a52;color:#fff6e6;border-radius:12px;padding:.5em .8em;min-height:42px;text-align:left}
 .tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
-.tabs button{background:#ffffff18;border-radius:12px;padding:.45em .8em;min-height:42px}.tabs button.on{background:var(--gold);color:#3a1a00}
+.tabs button{background:#ffffff18;border-radius:12px;padding:.45em .8em;min-height:44px}.tabs button.on{background:var(--gold);color:#3a1a00}
 #pause .box{max-width:min(760px,98vw);height:min(96vh,560px);display:flex;flex-direction:column}
 .pane{flex:1;overflow:auto;min-height:0;touch-action:pan-y}
 #mapWrap{position:relative;height:100%;min-height:200px;border-radius:14px;overflow:hidden;background:#e9e2d0;touch-action:none}
 #mapC{width:100%;height:100%;display:block;touch-action:none}
 #mapBtns{position:absolute;right:8px;top:8px;display:flex;flex-direction:column;gap:6px}
-#mapBtns button{width:42px;height:42px;border-radius:12px;background:#241a52;font-size:1.2em}
-#mapInfo{position:absolute;left:8px;bottom:8px;right:8px;background:#241a52e6;border-radius:10px;padding:4px 10px;font-size:.86em;pointer-events:none}
+#mapBtns button{width:44px;height:44px;border-radius:12px;background:#241a52;font-size:1.2em}
+#mapInfo{position:absolute;left:8px;bottom:8px;right:60px;background:#241a52e6;border-radius:10px;padding:4px 10px;font-size:.86em;pointer-events:none}
 .job{display:flex;gap:10px;align-items:center;background:#ffffff12;border-radius:12px;padding:7px 10px;margin:6px 0}
 .job b{flex:1}.job i{font-style:normal;color:var(--gold);white-space:nowrap}
 .set{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:8px 0;flex-wrap:wrap}
@@ -158,7 +158,7 @@ input.code{width:7.5em;text-transform:uppercase;letter-spacing:.2em;text-align:c
   </div>
   <div class="pane" id="p-set" hidden>
     <div class="set"><span>Difficulty</span><div class="chips" id="sDiff"><button class="chip" data-v="1">Easy</button><button class="chip" data-v="0">Normal</button></div></div>
-    <div class="set"><span>Picture</span><div class="chips" id="sGfx"><button class="chip" data-v="0">Fastest</button><button class="chip" data-v="1">Medium</button><button class="chip" data-v="2">Best</button></div></div>
+    <div class="set"><span>Picture</span><div class="chips" id="sGfx"><button class="chip" data-v="3">Auto</button><button class="chip" data-v="0">Fastest</button><button class="chip" data-v="1">Medium</button><button class="chip" data-v="2">Best <small>(fast phones)</small></button></div></div>
     <div class="set"><span>Time of day</span><div class="chips" id="sTod"><button class="chip" data-v="0">Day</button><button class="chip" data-v="1">Evening</button><button class="chip" data-v="2">Night</button></div></div>
     <div class="set"><span>Text size</span><div class="chips" id="sBig"><button class="chip" data-v="0">Normal</button><button class="chip" data-v="1">Bigger</button></div></div>
     <div class="set"><span>Sound</span><div class="chips" id="sSnd"><button class="chip" data-v="1">On</button><button class="chip" data-v="0">Off</button></div></div>

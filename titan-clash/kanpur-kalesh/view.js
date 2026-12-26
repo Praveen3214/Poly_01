@@ -4,7 +4,7 @@
   'use strict';
   const { THREE } = window.T3, W = window.KKW, Art = window.MMArt, PU = 256, TILE = 500;
   const V = { ready: false, q: 1, tod: 0, stats: {} };
-  let R, scene, cam, sun, hemi, skyM, ground, F, mats = {}, tiles = new Map(), queue = [], edgeTile = null, lampGlow, routeM = null, beacons = [], sam = [], setp = null, labels = [];
+  let R, scene, cam, sun, hemi, skyM, ground, F, mats = {}, tiles = new Map(), jobs = [], edgeTile = null, lampGlow, routeM = null, beacons = [], sam = [], setp = null, labels = [];
   const X = x => x / PU, Z = y => -y / PU;
   const PAL = [0xf3e3c3, 0xf7d9c4, 0xdcecf2, 0xe4f0d8, 0xf9e7a8, 0xf2cfd6, 0xe8dcc8, 0xd9e2f5, 0xfff1d6, 0xe9d5b5, 0xcfe6df, 0xf6c9a8];
   const ROOF = [0x8f8b88, 0x7d8085, 0xa9a39c, 0x74777c, 0x9a7868, 0xb5b0a8, 0x86807a];
@@ -28,15 +28,20 @@
     const gt = tex(256, 256, (g, w, h) => { g.fillStyle = '#c9b48f'; g.fillRect(0, 0, w, h); noise(g, w, h, 2600, 0.06); for (let i = 0; i < 30; i++) { g.fillStyle = 'rgba(150,170,110,.25)'; g.beginPath(); g.arc(Math.random() * w, Math.random() * h, 4 + Math.random() * 12, 0, 7); g.fill(); } }, 220, 220);
     ground = new THREE.Mesh(new THREE.PlaneGeometry(2600, 2600).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ map: gt })); ground.receiveShadow = true; scene.add(ground);
     mats.tree = new THREE.MeshLambertMaterial({ vertexColors: true }); mats.board = new THREE.MeshLambertMaterial({ color: 0xffffff });
+    mats.kerb.polygonOffset = mats.lane.polygonOffset = mats.main.polygonOffset = true; mats.kerb.polygonOffsetFactor = -1; mats.lane.polygonOffsetFactor = -2; mats.main.polygonOffsetFactor = -3; mats.kerb.polygonOffsetUnits = mats.lane.polygonOffsetUnits = mats.main.polygonOffsetUnits = -2;
     mats.glow = new THREE.MeshBasicMaterial({ map: Art.glowTex(), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, color: 0xffd9a0, fog: false });
     V.scene = scene; V.cam = cam; V.R = R; V.mats = mats; V.tex = tex; V.setTod(0); V.ready = true; window.KKActors.init(V);
   };
   V.setQuality = q => { V.q = q; R.shadowMap.enabled = q > 1; sun.castShadow = q > 1; scene.fog.far = [230, 330, 560][q]; scene.fog.near = [70, 110, 160][q]; cam.far = scene.fog.far + 500; skyM.scale.setScalar(cam.far * 0.92 / 1200); cam.updateProjectionMatrix(); for (const m of Object.values(mats)) m.needsUpdate = true; V.resize(); };
-  V.resize = () => { const w = innerWidth, h = innerHeight, pr = Math.min(devicePixelRatio || 1, [1, 1.5, 2][V.q]) * [0.62, 0.8, 1][V.q] * (V.scale || 1); R.setPixelRatio(pr); R.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); };
+  V.resize = () => { const w = innerWidth, h = innerHeight, pr = Math.min(devicePixelRatio || 1, [1, 1.5, 1.5][V.q]) * [0.62, 0.8, 1][V.q] * (V.scale || 1); R.setPixelRatio(pr); R.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); };
   V.setTod = k => { V.tod = k; const t = TOD[k]; sun.color.set(t.sun); sun.intensity = t.si; hemi.color.set(t.hs); hemi.groundColor.set(t.hg); hemi.intensity = t.hi; scene.fog.color.set(t.fog); skyM.material.map = Art.sky(k); skyM.material.needsUpdate = true; mats.wall.emissiveIntensity = t.glow * 0.9; V.sunDir = new THREE.Vector3(...t.dir).normalize(); if (lampGlow) lampGlow.visible = k > 0; window.KKActors && window.KKActors.tod && window.KKActors.tod(k); };
   // ---------- geometry helpers ----------
-  function Geo() { return { p: [], n: [], u: [], c: [], add(ax, ay, az, nx, ny, nz, u, v, col) { this.p.push(ax, ay, az); this.n.push(nx, ny, nz); this.u.push(u, v); const cc = col || WHITE; this.c.push(cc.r, cc.g, cc.b); }, build() { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(this.u, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3)); g.computeBoundingSphere(); return g; } }; }
-  const WHITE = new THREE.Color(1, 1, 1), tc = new THREE.Color();
+  // vertices go straight into typed arrays that grow by doubling (no per-vertex garbage, no copy from a JS array at the end)
+  function Geo(cap) { cap = cap || 384; return { k: 0, cap, p: new Float32Array(cap * 3), n: new Float32Array(cap * 3), u: new Float32Array(cap * 2), c: new Float32Array(cap * 3),
+    add(ax, ay, az, nx, ny, nz, u, v, col) { let k = this.k; if (k === this.cap) { const g = a => { const b = new Float32Array(a.length * 2); b.set(a); return b; }; this.p = g(this.p); this.n = g(this.n); this.u = g(this.u); this.c = g(this.c); this.cap *= 2; }
+      const p = this.p, n = this.n, c = this.c, cc = col || WHITE, i = k * 3; p[i] = ax; p[i + 1] = ay; p[i + 2] = az; n[i] = nx; n[i + 1] = ny; n[i + 2] = nz; this.u[k * 2] = u; this.u[k * 2 + 1] = v; c[i] = cc.r; c[i + 1] = cc.g; c[i + 2] = cc.b; this.k = k + 1; },
+    build(sph) { const g = new THREE.BufferGeometry(), k = this.k; g.setAttribute('position', new THREE.BufferAttribute(this.p.slice(0, k * 3), 3)); g.setAttribute('normal', new THREE.BufferAttribute(this.n.slice(0, k * 3), 3)); g.setAttribute('uv', new THREE.BufferAttribute(this.u.slice(0, k * 2), 2)); g.setAttribute('color', new THREE.BufferAttribute(this.c.slice(0, k * 3), 3)); if (sph) g.boundingSphere = sph; else g.computeBoundingSphere(); this.p = this.n = this.u = this.c = null; return g; } }; }
+  const WHITE = new THREE.Color(1, 1, 1), tc = new THREE.Color(), PALC = PAL.map(c => new THREE.Color(c)), ROOFC = ROOF.map(c => new THREE.Color(c));
   function ribbon(G, pts, hw, y, vs, col) { // pts in metres [x,z,...]; a strip with mitred joints
     const n = pts.length >> 1; let acc = 0, plx = 0, plz = 0, prx = 0, prz = 0, pv = 0;
     for (let i = 0; i < n; i++) {
@@ -51,10 +56,10 @@
   const UVC = {}; function fuv(cell, c0, wide) { const k = cell + '_' + c0 + '_' + wide; if (UVC[k]) return UVC[k]; const a = Art.facadeUV(cell - cell % 4), w = (a[2] - a[0] + 6 / 2048) / 1; const u0 = c0 / 4 + 3 / 2048, u1 = (c0 + wide) / 4 - 3 / 2048; return UVC[k] = [u0, a[1], u1, a[3], u1, a[5], u0, a[7]]; }
   // one building: walls with painted fronts, a flat roof; `det` 0 gives plain massing
   function building(G, M, pts, h, seed, det, main) {
-    const n = pts.length >> 1, col = tc.setHex(PAL[seed % PAL.length]).clone(), rc = new THREE.Color(ROOF[seed % ROOF.length]), floors = Math.max(1, Math.round(h / 3.1)), fh = h / floors, shop = main && (seed & 3) !== 0, flat = floors >= 4;
+    const n = pts.length >> 1, col = PALC[seed % PAL.length], rc = ROOFC[seed % ROOF.length], floors = Math.max(1, Math.round(h / 3.1)), fh = h / floors, shop = main && (seed & 3) !== 0, flat = floors >= 4;
     for (let i = 0; i < n; i++) {
       const j = (i + 1) % n, ax = pts[i * 2], az = pts[i * 2 + 1], bx = pts[j * 2], bz = pts[j * 2 + 1], L = Math.hypot(bx - ax, bz - az); if (L < 0.6) continue; const nx = -(bz - az) / L, nz = (bx - ax) / L;
-      if (!det) { const sh = tc.copy(col).multiplyScalar(0.82 + 0.18 * Math.abs(nx)); const c2 = sh.clone(); M.add(ax, 0, az, nx, 0, nz, 0, 0, c2); M.add(bx, 0, bz, nx, 0, nz, 0, 0, c2); M.add(bx, h, bz, nx, 0, nz, 0, 0, c2); M.add(ax, 0, az, nx, 0, nz, 0, 0, c2); M.add(bx, h, bz, nx, 0, nz, 0, 0, c2); M.add(ax, h, az, nx, 0, nz, 0, 0, c2); continue; }
+      if (!det) { const c2 = tc.copy(col).multiplyScalar(0.82 + 0.18 * Math.abs(nx)); M.add(ax, 0, az, nx, 0, nz, 0, 0, c2); M.add(bx, 0, bz, nx, 0, nz, 0, 0, c2); M.add(bx, h, bz, nx, 0, nz, 0, 0, c2); M.add(ax, 0, az, nx, 0, nz, 0, 0, c2); M.add(bx, h, bz, nx, 0, nz, 0, 0, c2); M.add(ax, h, az, nx, 0, nz, 0, 0, c2); continue; }
       const parts = Math.max(1, Math.ceil(L / 40));
       for (let k = 0; k < parts; k++) {
         const t0 = k / parts, t1 = (k + 1) / parts, x0 = ax + (bx - ax) * t0, z0 = az + (bz - az) * t0, x1 = ax + (bx - ax) * t1, z1 = az + (bz - az) * t1, wide = Math.min(4, Math.max(0.3, L / parts / 10)), c0 = wide > 3 ? 0 : ((seed + i * 3 + k) % 4) * (4 - wide) / 3;
@@ -62,74 +67,120 @@
       }
     }
     // roof: a fan (footprints are simple), drawn in the massing material's colours for both levels of detail
-    const T = det ? G : M, ru = fuv(28, 0.2, 0.2), cx = pts.reduce((s, v, i) => i & 1 ? s : s + v, 0) / n, cz = pts.reduce((s, v, i) => i & 1 ? s + v : s, 0) / n;
+    const T = det ? G : M, ru = fuv(28, 0.2, 0.2); let cx = 0, cz = 0; for (let i = 0; i < n; i++) { cx += pts[i * 2]; cz += pts[i * 2 + 1]; } cx /= n; cz /= n;
     if (n <= 5) for (let i = 0; i < n; i++) { const j = (i + 1) % n; T.add(cx, h, cz, 0, 1, 0, ru[0], ru[1], rc); T.add(pts[j * 2], h, pts[j * 2 + 1], 0, 1, 0, ru[0], ru[1], rc); T.add(pts[i * 2], h, pts[i * 2 + 1], 0, 1, 0, ru[0], ru[1], rc); }
     else { const sh = []; for (let i = 0; i < n; i++) sh.push(new THREE.Vector2(pts[i * 2], pts[i * 2 + 1])); for (const t of THREE.ShapeUtils.triangulateShape(sh, [])) for (const i of [t[0], t[2], t[1]]) T.add(pts[i * 2], h, pts[i * 2 + 1], 0, 1, 0, ru[0], ru[1], rc); }
     if (det && (seed & 7) < 3 && n === 4) { const s = 0.7, tk = new THREE.Color(seed & 1 ? 0x2b2b30 : 0xe8e4da), y0 = h + 0.5, y1 = h + 1.9, tx = cx + (pts[0] - cx) * 0.4, tz = cz + (pts[1] - cz) * 0.4; [[-s, -s, s, -s], [s, -s, s, s], [s, s, -s, s], [-s, s, -s, -s]].forEach(q => wallQuad(G, tx + q[0], tz + q[1], tx + q[2], tz + q[3], y0, y1, ru, tk, q[1] - q[3], q[2] - q[0])); for (const q of [[-s, -s], [s, -s], [s, s], [-s, -s], [s, s], [-s, s]]) G.add(tx + q[0], y1, tz + q[1], 0, 1, 0, ru[0], ru[1], tk); }
   }
   // ---------- tiles ----------
   function bucket() { edgeTile = new Map(); for (let e = 0; e < W.nE; e++) { const k = Math.floor(W.NX[W.EA[e]] / PU / TILE) + Math.floor(W.NY[W.EA[e]] / PU / TILE) * 64; let l = edgeTile.get(k); if (!l) edgeTile.set(k, l = []); l.push(e); } }
-  function buildRoads(T) {
-    const Gm = Geo(), Gl = Geo(), Gk = Geo(), lamps = [], trees = []; let rs = T.tx * 7919 + T.ty * 104729; const rnd = () => (rs = (rs * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
-    for (const e of edgeTile.get(T.tx + T.ty * 64) || []) {
-      const p = W.pts(e), m = new Array(p.length), c = W.EC[e], hw = W.wid[c] / 2; for (let i = 0; i < p.length; i += 2) { m[i] = X(p[i]); m[i + 1] = Z(p[i + 1]); }
-      ribbon(c <= 3 ? Gm : Gl, m, hw, c <= 3 ? 0.07 : 0.05, 12); if (c <= 4) ribbon(Gk, m, hw + 1.4, 0.03, 4);
-      if (W.deg(W.EA[e]) !== 2) disc(c <= 3 ? Gm : Gl, m[0], m[1], hw, c <= 3 ? 0.075 : 0.055); if (W.deg(W.EB[e]) !== 2) disc(c <= 3 ? Gm : Gl, m[m.length - 2], m[m.length - 1], hw, c <= 3 ? 0.075 : 0.055);
-      let acc = rnd() * 30; for (let i = 0; i + 2 < m.length; i += 2) { const dx = m[i + 2] - m[i], dz = m[i + 3] - m[i + 1], l = Math.hypot(dx, dz) || 1; for (acc += l; acc > 46; acc -= 46) { const t = 1 - (acc - 46) / l, sd = rnd() < 0.5 ? 1 : -1, px = m[i] + dx * t + dz / l * (hw + 1) * sd, pz = m[i + 1] + dz * t - dx / l * (hw + 1) * sd; if (W.blk(px * PU, -pz * PU)) continue; if (c <= 3) lamps.push(px, pz, Math.atan2(-dz * sd, dx * sd)); else if (rnd() < 0.45) trees.push(px, pz, 0.8 + rnd() * 0.6); } }
-    }
-    const add = (G, mat, ro) => { if (!G.p.length) return; const me = new THREE.Mesh(G.build(), mat); me.receiveShadow = true; me.renderOrder = ro; T.g.add(me); };
-    mats.kerb.polygonOffset = mats.lane.polygonOffset = mats.main.polygonOffset = true; mats.kerb.polygonOffsetFactor = -1; mats.lane.polygonOffsetFactor = -2; mats.main.polygonOffsetFactor = -3; mats.kerb.polygonOffsetUnits = mats.lane.polygonOffsetUnits = mats.main.polygonOffsetUnits = -2;
-    add(Gk, mats.kerb, 1); add(Gl, mats.lane, 2); add(Gm, mats.main, 3); T.lamps = lamps; T.trees = trees;
+  /* Building a tile is cut into small steps (a few road edges, a few buildings, one mesh) so that no single frame has to
+     do a whole tile. Each step function works until the deadline and returns true when its part is finished. */
+  function roadJob(T) {
+    const Gm = Geo(), Gl = Geo(), Gk = Geo(), lamps = [], trees = [], list = edgeTile.get(T.tx + T.ty * 64) || []; let rs = T.tx * 7919 + T.ty * 104729, ei = 0, ph = 0, eDone = false; const rnd = () => (rs = (rs * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
+    const add = (G, mat, ro) => { if (!G.k) return; const me = new THREE.Mesh(G.build(new THREE.Sphere(new THREE.Vector3((T.tx + 0.5) * TILE, 0, -(T.ty + 0.5) * TILE), 1200)), mat); me.receiveShadow = true; me.renderOrder = ro; T.g.add(me); };
+    return function (dead) {
+      while (ei < list.length) {
+        const e = list[ei++], p = W.pts(e), m = new Array(p.length), c = W.EC[e], hw = W.wid[c] / 2; for (let i = 0; i < p.length; i += 2) { m[i] = X(p[i]); m[i + 1] = Z(p[i + 1]); }
+        ribbon(c <= 3 ? Gm : Gl, m, hw, c <= 3 ? 0.07 : 0.05, 12); if (c <= 4) ribbon(Gk, m, hw + 1.4, 0.03, 4);
+        if (W.deg(W.EA[e]) !== 2) disc(c <= 3 ? Gm : Gl, m[0], m[1], hw, c <= 3 ? 0.075 : 0.055); if (W.deg(W.EB[e]) !== 2) disc(c <= 3 ? Gm : Gl, m[m.length - 2], m[m.length - 1], hw, c <= 3 ? 0.075 : 0.055);
+        let acc = rnd() * 30; for (let i = 0; i + 2 < m.length; i += 2) { const dx = m[i + 2] - m[i], dz = m[i + 3] - m[i + 1], l = Math.hypot(dx, dz) || 1; for (acc += l; acc > 46; acc -= 46) { const t = 1 - (acc - 46) / l, sd = rnd() < 0.5 ? 1 : -1, px = m[i] + dx * t + dz / l * (hw + 1) * sd, pz = m[i + 1] + dz * t - dx / l * (hw + 1) * sd; if (W.blk(px * PU, -pz * PU)) continue; if (c <= 3) lamps.push(px, pz, Math.atan2(-dz * sd, dx * sd)); else if (rnd() < 0.45) trees.push(px, pz, 0.8 + rnd() * 0.6); } }
+        T.dbg = 'edge'; if ((ei & 1) === 0 && performance.now() > dead) return false;
+      }
+      if (!eDone) { eDone = true; return false; }
+      T.dbg = 'rph' + ph; if (ph === 0) { add(Gk, mats.kerb, 1); ph = 1; return false; } if (ph === 1) { add(Gl, mats.lane, 2); ph = 2; return false; }
+      T.dbg = 'rph'; add(Gm, mats.main, 3); T.lamps = lamps; T.trees = trees; T.roads = true; return true;
+    };
   }
-  function buildTile(T, buf) {
-    const Gd = Geo(), Gm = Geo(), Mm = Geo(), Gg = Geo(), Gw = Geo(), ox = T.tx * TILE, oy = T.ty * TILE; let nB = 0;
-    if (buf && buf.byteLength >= 4) {
-      const dv = new DataView(buf); let o = 4; nB = dv.getUint16(0, true); const nP = dv.getUint16(2, true);
-      for (let i = 0; i < nB; i++) {
-        const nv = dv.getUint8(o), h = dv.getUint8(o + 1) / 2, seed = dv.getUint8(o + 2) + i * 7; o += 3; let pts;
-        if (!nv) { const cx = dv.getInt16(o, true) / 8 + ox, cy = dv.getInt16(o + 2, true) / 8 + oy, w = dv.getUint16(o + 4, true) / 16, d = dv.getUint16(o + 6, true) / 16, a = dv.getInt16(o + 8, true) / 10000; o += 10; const ca = Math.cos(a), sa = Math.sin(a); pts = []; for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) pts.push(cx + sx * w * ca - sy * d * sa, -(cy + sx * w * sa + sy * d * ca)); }
+  const SQ = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
+  function tileJob(T, buf) {
+    const ox = T.tx * TILE, oy = T.ty * TILE; let nB = 0, nP = 0, dv = null, o = 4, bi = 0, pi = 0, ph = 0, bDone = false, pDone = false;
+    if (buf && buf.byteLength >= 4) { dv = new DataView(buf); nB = dv.getUint16(0, true); nP = dv.getUint16(2, true); }
+    // sized from the building count so the arrays rarely have to grow (growing copies everything so far)
+    const Gd = Geo(Math.max(256, nB * 120)), Gm = Geo(Math.max(128, nB * 16)), Mm = Geo(Math.max(128, nB * 44)), Gg = Geo(), Gw = Geo();
+    const add = (G, mat, sh) => { if (!G.k) return null; const me = new THREE.Mesh(G.build(new THREE.Sphere(new THREE.Vector3((T.tx + 0.5) * TILE, 20, -(T.ty + 0.5) * TILE), 520)), mat); me.castShadow = sh; me.receiveShadow = true; me.visible = false; T.g.add(me); return me; };
+    return function (dead) {
+      if (!T.roads) return false; // the road step of this tile makes the tree and lamp lists first
+      while (bi < nB) {
+        T.dbg = 'bld'; const i = bi++, nv = dv.getUint8(o), h = dv.getUint8(o + 1) / 2, seed = dv.getUint8(o + 2) + i * 7; o += 3; let pts;
+        if (!nv) { const cx = dv.getInt16(o, true) / 8 + ox, cy = dv.getInt16(o + 2, true) / 8 + oy, w = dv.getUint16(o + 4, true) / 16, d = dv.getUint16(o + 6, true) / 16, a = dv.getInt16(o + 8, true) / 10000; o += 10; const ca = Math.cos(a), sa = Math.sin(a); pts = []; for (let q = 0; q < 4; q++) { const sx = SQ[q][0], sy = SQ[q][1]; pts.push(cx + sx * w * ca - sy * d * sa, -(cy + sx * w * sa + sy * d * ca)); } }
         else { pts = []; for (let k = 0; k < nv; k++) { pts.push(dv.getInt16(o, true) / 8 + ox, -(dv.getInt16(o + 2, true) / 8 + oy)); o += 4; } }
         // walls must face outwards: order the corners clockwise as seen from above in three's x,z
         let ar = 0; for (let k = 0, n = pts.length >> 1; k < n; k++) { const j = (k + 1) % n; ar += pts[k * 2] * pts[j * 2 + 1] - pts[j * 2] * pts[k * 2 + 1]; } if (ar < 0) { const q = []; for (let k = (pts.length >> 1) - 1; k >= 0; k--) q.push(pts[k * 2], pts[k * 2 + 1]); pts = q; }
-        if (inPiece(pts)) continue;
-        const cx = pts[0], cz = pts[1], nr = W.near(cx * PU, -cz * PU, 0), main = nr && W.EC[nr.e] <= 4 && nr.d2 < (26 * PU) * (26 * PU);
-        building(Gd, Gm, pts, h, seed, 1, main); building(null, Mm, pts, h, seed, 0, main);
+        if (!inPiece(pts)) { const cx = pts[0], cz = pts[1], nr = W.near(cx * PU, -cz * PU, 0), main = nr && W.EC[nr.e] <= 4 && nr.d2 < (26 * PU) * (26 * PU); building(Gd, Gm, pts, h, seed, 1, main); building(null, Mm, pts, h, seed, 0, main); }
+        if ((bi & 1) === 0 && performance.now() > dead) return false;
       }
-      for (let i = 0; i < nP; i++) { const kind = dv.getUint8(o), n = dv.getUint16(o + 1, true); o += 3; const sh = [], G = kind === 1 ? Gw : Gg, y = kind === 1 ? 0.02 : 0.012; for (let k = 0; k < n; k++) { sh.push(new THREE.Vector2(dv.getInt16(o, true) / 8 + ox, -(dv.getInt16(o + 2, true) / 8 + oy))); o += 4; }
-        let tr; try { tr = THREE.ShapeUtils.triangulateShape(sh, []); } catch (e) { tr = []; } for (const t of tr) for (const k of [t[0], t[2], t[1]]) G.add(sh[k].x, y, sh[k].y, 0, 1, 0, sh[k].x / 6, sh[k].y / 6);
-        if (kind === 2 && T.trees) for (let k = 0; k < Math.min(14, n * 2); k++) { const a = sh[k % n], b = sh[(k * 5 + 3) % n], c = sh[(k * 11 + 7) % n], px = (a.x + b.x + c.x) / 3, pz = (a.y + b.y + c.y) / 3; if (!W.blk(px * PU, -pz * PU)) T.trees.push(px, pz, 1 + (k % 5) * 0.15); } }
-    }
-    const add = (G, mat, sh, name) => { if (!G.p.length) return null; const me = new THREE.Mesh(G.build(), mat); me.castShadow = sh; me.receiveShadow = true; T.g.add(me); return me; };
-    T.det = add(Gd, mats.wall, true); T.roof = add(Gm, mats.mass, false); T.mass = add(Mm, mats.mass, false); add(Gg, mats.green, false); add(Gw, mats.water, false); T.nB = nB;
-    if (T.trees && T.trees.length) { const n = T.trees.length / 3, im = new THREE.InstancedMesh(V.treeGeo(), mats.tree, n), m4 = new THREE.Matrix4(); for (let i = 0; i < n; i++) { const s = T.trees[i * 3 + 2]; m4.makeScale(s, s, s).setPosition(T.trees[i * 3], 0, T.trees[i * 3 + 1]); im.setMatrixAt(i, m4); } im.castShadow = true; T.g.add(im); T.treeM = im; }
-    if (T.lamps && T.lamps.length && window.KKActors.lampGeo) { const lg = window.KKActors.lampGeo(), n = T.lamps.length / 3; if (lg) { const im = new THREE.InstancedMesh(lg.geo, lg.mat, n), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), sc = new THREE.Vector3(6.5, 6.5, 6.5), gl = new THREE.InstancedMesh(new THREE.PlaneGeometry(5, 5).rotateX(-Math.PI / 2), mats.glow, n); for (let i = 0; i < n; i++) { q.setFromAxisAngle(up, T.lamps[i * 3 + 2]); m4.compose(new THREE.Vector3(T.lamps[i * 3], 0, T.lamps[i * 3 + 1]), q, sc); im.setMatrixAt(i, m4); m4.makeTranslation(T.lamps[i * 3], 0.12, T.lamps[i * 3 + 1]); gl.setMatrixAt(i, m4); } T.g.add(im); gl.userData.night = 1; gl.visible = V.tod > 0; T.g.add(gl); T.glow = gl; } }
-    T.ready = true;
+      if (bi === nB && !bDone) { bDone = true; return false; }
+      while (pi < nP) {
+        T.dbg = 'park'; pi++; const kind = dv.getUint8(o), n = dv.getUint16(o + 1, true); o += 3; const sh = [], G = kind === 1 ? Gw : Gg, y = kind === 1 ? 0.02 : 0.012; for (let k = 0; k < n; k++) { sh.push(new THREE.Vector2(dv.getInt16(o, true) / 8 + ox, -(dv.getInt16(o + 2, true) / 8 + oy))); o += 4; }
+        let tr; try { tr = THREE.ShapeUtils.triangulateShape(sh, []); } catch (e) { tr = []; } for (const t of tr) { G.add(sh[t[0]].x, y, sh[t[0]].y, 0, 1, 0, sh[t[0]].x / 6, sh[t[0]].y / 6); G.add(sh[t[2]].x, y, sh[t[2]].y, 0, 1, 0, sh[t[2]].x / 6, sh[t[2]].y / 6); G.add(sh[t[1]].x, y, sh[t[1]].y, 0, 1, 0, sh[t[1]].x / 6, sh[t[1]].y / 6); }
+        if (kind === 2 && T.trees) for (let k = 0; k < Math.min(14, n * 2); k++) { const a = sh[k % n], b = sh[(k * 5 + 3) % n], c = sh[(k * 11 + 7) % n], px = (a.x + b.x + c.x) / 3, pz = (a.y + b.y + c.y) / 3; if (!W.blk(px * PU, -pz * PU)) T.trees.push(px, pz, 1 + (k % 5) * 0.15); }
+        if (performance.now() > dead) return false;
+      }
+      // one mesh a step, so the uploads to the graphics chip are spread over several frames as well
+      if (!pDone) { pDone = true; return false; }
+      T.dbg = 'ph' + ph;
+      switch (ph++) {
+        case 0: T.det = add(Gd, mats.wall, true); return false;
+        case 1: T.roof = add(Gm, mats.mass, false); return false;
+        case 2: T.mass = add(Mm, mats.mass, false); return false;
+        case 3: { const a = add(Gg, mats.green, false), b = add(Gw, mats.water, false); if (a) a.visible = true; if (b) b.visible = true; T.nB = nB; return false; }
+        case 4: if (T.trees && T.trees.length) { const n = T.trees.length / 3, im = new THREE.InstancedMesh(V.treeGeo(), mats.tree, n), m4 = new THREE.Matrix4(); for (let i = 0; i < n; i++) { const s = T.trees[i * 3 + 2]; m4.makeScale(s, s, s).setPosition(T.trees[i * 3], 0, T.trees[i * 3 + 1]); im.setMatrixAt(i, m4); } im.castShadow = true; T.g.add(im); T.treeM = im; } return false;
+        default: if (T.lamps && T.lamps.length && window.KKActors.lampGeo) { const lg = window.KKActors.lampGeo(), n = T.lamps.length / 3; if (lg) { const im = new THREE.InstancedMesh(lg.geo, lg.mat, n), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), sc = new THREE.Vector3(6.5, 6.5, 6.5), ps = new THREE.Vector3(), gl = new THREE.InstancedMesh(glowGeo || (glowGeo = new THREE.PlaneGeometry(5, 5).rotateX(-Math.PI / 2)), mats.glow, n); for (let i = 0; i < n; i++) { q.setFromAxisAngle(up, T.lamps[i * 3 + 2]); m4.compose(ps.set(T.lamps[i * 3], 0, T.lamps[i * 3 + 1]), q, sc); im.setMatrixAt(i, m4); m4.makeTranslation(T.lamps[i * 3], 0.12, T.lamps[i * 3 + 1]); gl.setMatrixAt(i, m4); } T.g.add(im); gl.userData.night = 1; gl.userData.keepGeo = 1; gl.visible = V.tod > 0; T.g.add(gl); T.glow = gl; } }
+          T.ready = true; return true;
+      }
+    };
   }
-  let treeG = null; V.treeGeo = () => { if (treeG) return treeG; const G = Geo(), tr = new THREE.Color(0x7a5a3c), put = (g, col) => { const p = g.toNonIndexed(), a = p.attributes.position, nn = p.attributes.normal; for (let i = 0; i < a.count; i++) G.add(a.getX(i), a.getY(i), a.getZ(i), nn.getX(i), nn.getY(i), nn.getZ(i), 0, 0, col); }; put(new THREE.CylinderGeometry(0.18, 0.28, 3, 5, 1, true).translate(0, 1.5, 0), tr); put(new THREE.IcosahedronGeometry(2.1, 0).translate(0, 4.4, 0), new THREE.Color(0x4f9a3c)); put(new THREE.IcosahedronGeometry(1.5, 0).translate(1.1, 3.6, 0.6), new THREE.Color(0x66b04a)); put(new THREE.IcosahedronGeometry(1.4, 0).translate(-1, 3.8, -0.7), new THREE.Color(0x3f8a34)); return treeG = G.build(); };
+  let glowGeo = null;
+  let treeG = null, beamGeo = null, ringGeo = null; V.treeGeo = () => { if (treeG) return treeG; const G = Geo(), tr = new THREE.Color(0x7a5a3c), put = (g, col) => { const p = g.toNonIndexed(), a = p.attributes.position, nn = p.attributes.normal; for (let i = 0; i < a.count; i++) G.add(a.getX(i), a.getY(i), a.getZ(i), nn.getX(i), nn.getY(i), nn.getZ(i), 0, 0, col); }; put(new THREE.CylinderGeometry(0.18, 0.28, 3, 5, 1, true).translate(0, 1.5, 0), tr); put(new THREE.IcosahedronGeometry(2.1, 0).translate(0, 4.4, 0), new THREE.Color(0x4f9a3c)); put(new THREE.IcosahedronGeometry(1.5, 0).translate(1.1, 3.6, 0.6), new THREE.Color(0x66b04a)); put(new THREE.IcosahedronGeometry(1.4, 0).translate(-1, 3.8, -0.7), new THREE.Color(0x3f8a34)); return treeG = G.build(); };
   // real buildings standing where a shop front of ours goes are left out
   function inPiece(pts) { const P = window.KKSim.places().pieces, n = pts.length >> 1; let mx = 0, mz = 0; for (let i = 0; i < n; i++) { mx += pts[i * 2]; mz += pts[i * 2 + 1]; } mx /= n; mz /= n; for (const [q, hw] of P) { const a = q[2] * Math.PI / 2048, dx = mx - q[0] / PU, dy = -mz - q[1] / PU, d = -(dx * Math.cos(a) + dy * Math.sin(a)), u = -dx * Math.sin(a) + dy * Math.cos(a); if (d > -3 && d < 11 && Math.abs(u) < hw + 2) return true; } return false; }
+  const BACK = [1000, 3000, 8000, 15000];
+  function getTile(T) {
+    T.fetching = true; T.retryAt = 0; const t0 = performance.now();
+    fetch('map/t/' + T.tx + '_' + T.ty + '.bin').then(r => { if (!r.ok) throw new Error('http ' + r.status); return r.arrayBuffer(); }).then(b => {
+      T.fetching = false; T.fails = 0; if (tiles.get(T.k) !== T) return; V.stats.bytes = (V.stats.bytes || 0) + b.byteLength; V.stats.tiles = (V.stats.tiles || 0) + 1; V.stats.load = Math.max(V.stats.load || 0, performance.now() - t0); jobs.push({ T, bld: 1, step: tileJob(T, b) });
+    }).catch(() => { T.fetching = false; T.fails = (T.fails || 0) + 1; T.retryAt = performance.now() + BACK[Math.min(BACK.length - 1, T.fails - 1)]; });
+  }
   function wantTile(tx, ty) {
-    const k = tx + ty * 64; if (tiles.has(k) || tx < 0 || ty < 0 || tx >= W.meta.tx || ty >= W.meta.ty) return; const T = { tx, ty, g: new THREE.Group(), ready: false, k }; tiles.set(k, T); scene.add(T.g); buildRoads(T);
-    if (!V.tileSet) V.tileSet = new Set(W.meta.tiles); if (!V.tileSet.has(tx + ty * W.meta.tx)) { queue.push([T, null]); return; }
-    const t0 = performance.now(); fetch('map/t/' + tx + '_' + ty + '.bin').then(r => r.ok ? r.arrayBuffer() : null).then(b => { V.stats.bytes = (V.stats.bytes || 0) + (b ? b.byteLength : 0); V.stats.tiles = (V.stats.tiles || 0) + 1; queue.push([T, b, t0]); }).catch(() => queue.push([T, null]));
+    const k = tx + ty * 64; if (tiles.has(k) || tx < 0 || ty < 0 || tx >= W.meta.tx || ty >= W.meta.ty) return; const T = { tx, ty, g: new THREE.Group(), ready: false, roads: false, k, fails: 0, retryAt: 0, fetching: false }; tiles.set(k, T); scene.add(T.g); jobs.push({ T, step: roadJob(T) });
+    if (!V.tileSet) V.tileSet = new Set(W.meta.tiles); if (!V.tileSet.has(tx + ty * W.meta.tx)) { jobs.push({ T, bld: 1, step: tileJob(T, null) }); return; }
+    getTile(T);
   }
   function dropTile(T) { scene.remove(T.g); T.g.traverse(o => { if (o.geometry && o.geometry !== treeG && !o.userData.keepGeo && !(o.isInstancedMesh && o.material !== mats.glow && o.material !== mats.tree)) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); }); tiles.delete(T.k); }
-  V.pending = () => queue.length + [...tiles.values()].filter(t => !t.ready).length;
+  V.pending = () => { let n = 0; for (const t of tiles.values()) if (!t.ready && !t.fails) n++; return n; };
+  // 'ok', 'load' (tiles near you are still on their way) or 'retry' (a download near you failed and is being tried again)
+  V.mapState = () => V.mapSt || 'ok';
+  // run queued build steps, nearest tile first, for at most `ms` of this frame
+  function runJobs(px, pz, ms) {
+    const t0 = performance.now(), dead = t0 + ms; let guard = 0;
+    while (jobs.length && guard++ < 400) {
+      let bi = -1, bd = 1e18; for (let i = 0; i < jobs.length; i++) { const j = jobs[i], T = j.T; if (tiles.get(T.k) !== T) { jobs.splice(i--, 1); continue; } if (j.bld && !T.roads) continue; const d = Math.hypot((T.tx + 0.5) * TILE - px, -(T.ty + 0.5) * TILE - pz) + (T.roads ? 150 : 0); if (d < bd) { bd = d; bi = i; } }
+      if (bi < 0) break; const j = jobs[bi], s0 = performance.now(), dn = j.step(dead), sd = performance.now() - s0; if (sd > (V.stats.step || 0)) { V.stats.step = sd; V.stats.stepWhat = (j.bld ? 'b' : 'r') + (j.T.dbg || ''); } if (dn) jobs.splice(jobs.indexOf(j), 1); if (performance.now() >= dead) break;
+    }
+    const el = performance.now() - t0; V.stats.build = Math.max(V.stats.build || 0, el);
+  }
+  V.jobs = () => jobs.length;
   // ---------- frame ----------
+  const drops = []; let revealN = 0;
+  function reveal(m, want) { if (!m) return; if (want && !m.userData.up) { if (revealN > 0) { revealN--; m.userData.up = 1; m.visible = true; } else m.visible = false; } else m.visible = want; }
   const camS = { x: 0, y: 4, z: 0, yaw: 0, pitch: 0.3, d: 6 };
   V.camYaw = 0; V.camPitch = 0.22;
   V.frame = function (S, me, dt, alpha) {
     if (!V.ready) return; if (!edgeTile) bucket();
-    const P = S.P[me], inV = P.v >= 0, o = inV ? S.V[P.v] : P, px = X(o.x), pz = Z(o.y), tcx = Math.floor(px / TILE), tcy = Math.floor(-pz / TILE);
+    const AC = window.KKActors; AC.setAlpha(alpha); const P = S.P[me], inV = P.v >= 0, o = inV ? S.V[P.v] : P, ip = AC.at(inV ? 'V' : 'P', inV ? P.v : me, o), ipa = ip.a, ipz = ip.z, px = X(ip.x), pz = Z(ip.y), tcx = Math.floor(px / TILE), tcy = Math.floor(-pz / TILE);
     // tiles near the player: load, then pick the level of detail
     const far = scene.fog.far, rT = Math.ceil(far / TILE);
     for (let dy = -rT; dy <= rT; dy++) for (let dx = -rT; dx <= rT; dx++) { const cx = (tcx + dx + 0.5) * TILE, cz = -(tcy + dy + 0.5) * TILE; if (Math.hypot(cx - px, cz - pz) < far + 360) wantTile(tcx + dx, tcy + dy); }
-    if (queue.length) { const [T, b, t0] = queue.shift(); if (tiles.has(T.k)) { const t1 = performance.now(); buildTile(T, b); V.stats.build = Math.max(V.stats.build || 0, performance.now() - t1); if (t0) V.stats.load = Math.max(V.stats.load || 0, performance.now() - t0); } }
-    for (const T of [...tiles.values()]) { const cx = (T.tx + 0.5) * TILE, cz = -(T.ty + 0.5) * TILE, d = Math.hypot(cx - px, cz - pz); if (d > far + 900) { dropTile(T); continue; } if (!T.ready) continue; const near = d < [330, 380, 480][V.q]; if (T.det) T.det.visible = near; if (T.roof) T.roof.visible = near; if (T.mass) T.mass.visible = !near; T.g.visible = d < far + 360; if (T.treeM) T.treeM.visible = d < [300, 380, 600][V.q]; }
+    // a tile right around you that is not built yet gets a bigger share of the frame; far ones only a sliver
+    let st = 0, nearGap = false; const nowMs = performance.now(); revealN = 1;
+    for (const T of tiles.values()) { const cx = (T.tx + 0.5) * TILE, cz = -(T.ty + 0.5) * TILE, d = Math.hypot(cx - px, cz - pz); if (d > far + 900) { drops.push(T); continue; }
+      if (!T.ready) { if (d < far + 360) { if (T.fails) st = 2; else if (!st && d < TILE * 1.2) st = 1; if (d < TILE * 0.9) nearGap = true; if (T.retryAt && !T.fetching && nowMs > T.retryAt) getTile(T); } continue; } const near = d < [330, 380, 480][V.q]; reveal(T.roof, near); reveal(T.det, near); const up = (!T.det || T.det.userData.up) && (!T.roof || T.roof.userData.up); reveal(T.mass, !near || !up); T.g.visible = d < far + 360; if (T.treeM) T.treeM.visible = d < [300, 380, 600][V.q]; }
+    while (drops.length) dropTile(drops.pop()); V.mapSt = st === 2 ? 'retry' : st === 1 ? 'load' : 'ok'; if (jobs.length) runJobs(px, pz, V.boot ? 40 : nearGap ? 9 : 4);
     // camera: behind and above; pulled in if a wall is in the way
-    const heading = o.a * Math.PI / 2048, spd = inV ? Math.abs(o.sp) / 68.27 : 0;
+    const heading = ipa * Math.PI / 2048, spd = inV ? Math.abs(o.sp) / 68.27 : 0;
     if (inV) { let d = heading - Math.PI - V.camYaw; d = Math.atan2(Math.sin(d), Math.cos(d)); if (!V.dragging) V.camYaw += d * Math.min(1, dt * (1.5 + spd * 0.25)); }
-    const big = inV ? ({ 9: 7, 8: 3.5, 11: 2.5, 4: 1.2, 5: 1.5, 6: 1.5, 7: 1.5, 12: 1.6 })[o.k] || 0 : 0; const yaw = V.camYaw, want = inV ? 7.5 + big + spd * 0.12 : 4.6, pitch = V.camPitch + (inV ? 0.08 + big * 0.012 : 0), hy = inV ? 1.7 + big * 0.16 : 1.6 + P.z / PU;
+    const big = inV ? ({ 9: 7, 8: 3.5, 11: 2.5, 4: 1.2, 5: 1.5, 6: 1.5, 7: 1.5, 12: 1.6 })[o.k] || 0 : 0; const yaw = V.camYaw, want = inV ? 7.5 + big + spd * 0.12 : 4.6, pitch = V.camPitch + (inV ? 0.08 + big * 0.012 : 0), hy = inV ? 1.7 + big * 0.16 : 1.6 + ipz / PU;
     let dist = want; const cx = Math.cos(yaw), cz = -Math.sin(yaw);
     for (let s = 1; s <= 8; s++) { const dd = want * s / 8, qx = px + cx * dd * Math.cos(pitch), qz = pz + cz * dd * Math.cos(pitch); const d2 = dd + 1.6; if (W.blk(qx * PU, -qz * PU) || (s < 8 && W.blk((px + cx * d2 * Math.cos(pitch)) * PU, -(pz + cz * d2 * Math.cos(pitch)) * PU))) { dist = Math.max(1.2, want * (s - 1) / 8 - 0.3); break; } }
     camS.d += (dist - camS.d) * Math.min(1, dt * (dist < camS.d ? 14 : 3));
@@ -138,14 +189,14 @@
     cam.position.set(camS.x, camS.y, camS.z); cam.lookAt(px, hy + 0.2, pz); const fov = 58 + Math.min(16, spd * 0.6); if (Math.abs(cam.fov - fov) > 0.3) { cam.fov += (fov - cam.fov) * 0.1; cam.updateProjectionMatrix(); }
     sun.position.set(px + V.sunDir.x * 120, V.sunDir.y * 120, pz + V.sunDir.z * 120); sun.target.position.set(px, 0, pz); skyM.position.set(px, 0, pz); ground.position.set(Math.round(px / 11.8) * 11.8, 0, Math.round(pz / 11.8) * 11.8);
     window.KKActors.frame(S, me, dt, px, pz);
-    const now = performance.now() / 1000; for (const b of beacons) { b.visible = b.userData.on; if (b.visible) b.material.opacity = 0.4 + 0.2 * Math.sin(now * 4); } for (const s of sam) if (s.visible) s.rotation.y = now * 2;
+    const now = performance.now() / 1000; for (const b of beacons) { const on = b.userData.on, r = b.userData.ring; r.visible = on; if (on) { const d = Math.hypot(b.position.x - px, b.position.z - pz), f = Math.max(0, Math.min(1, (d - 8) / 17)); b.visible = f > 0.02; b.material.opacity = (0.5 + 0.14 * Math.sin(now * 4)) * f; r.material.opacity = 0.6 + 0.25 * Math.sin(now * 4); } else b.visible = false; } for (const s of sam) if (s.visible) s.rotation.y = now * 2;
     R.render(scene, cam); const inf = R.info.render; V.stats.calls = inf.calls; V.stats.tris = inf.triangles; V.stats.tex = R.info.memory.textures; V.stats.geo = R.info.memory.geometries; V.px = px; V.pz = pz;
   };
   V.project = function (x, y, h) { const v = new THREE.Vector3(X(x), h, Z(y)).project(cam); return v.z > 1 || v.z < -1 ? null : [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight, v.z]; };
   // ---------- markers ----------
   V.setBeacons = function (list) { // [[x, y, colour, radius m]...] in PU
-    while (beacons.length < list.length) { const m = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 60, 16, 1, true), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.5, depthWrite: false, side: THREE.DoubleSide, fog: false })); scene.add(m); beacons.push(m); }
-    beacons.forEach((b, i) => { const l = list[i]; b.userData.on = !!l; if (l) { b.position.set(X(l[0]), 30, Z(l[1])); b.material.color.set(l[2]); b.scale.set(l[3] || 3, 1, l[3] || 3); } });
+    while (beacons.length < list.length) { const m = new THREE.Mesh(beamGeo || (beamGeo = new THREE.CylinderGeometry(1, 1, 22, 12, 1, true)), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.5, depthWrite: false, fog: false })), r = new THREE.Mesh(ringGeo || (ringGeo = new THREE.RingGeometry(0.86, 1, 28).rotateX(-Math.PI / 2)), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.85, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -7, polygonOffsetUnits: -7 })); r.renderOrder = 5; scene.add(m, r); m.userData.ring = r; beacons.push(m); }
+    beacons.forEach((b, i) => { const l = list[i], r = b.userData.ring; b.userData.on = !!l; if (l) { const rad = l[3] || 3, br = Math.max(0.9, Math.min(2.2, rad * 0.4)); b.position.set(X(l[0]), 11, Z(l[1])); b.material.color.set(l[2]); b.scale.set(br, 1, br); r.position.set(X(l[0]), 0.2, Z(l[1])); r.material.color.set(l[2]); r.scale.set(rad, 1, rad); } else { b.visible = false; r.visible = false; } });
   };
   V.setRoute = function (pts) { if (routeM) { scene.remove(routeM); routeM.geometry.dispose(); routeM = null; } if (!pts || pts.length < 4) return; const G = Geo(), m = []; for (let i = 0; i < pts.length && i < 1600; i += 2) m.push(X(pts[i]), Z(pts[i + 1])); ribbon(G, m, 0.9, 0.16, 3); routeM = new THREE.Mesh(G.build(), new THREE.MeshBasicMaterial({ color: 0x35c8ff, transparent: true, opacity: 0.75, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 })); routeM.renderOrder = 5; scene.add(routeM); };
   V.setSamosas = function (S, POI) { if (!sam.length) { const g = new THREE.ConeGeometry(0.5, 0.7, 3), m = new THREE.MeshLambertMaterial({ color: 0xffc21f, emissive: 0xa86a00 }); for (const n of POI.sam) { const s = new THREE.Mesh(g, m); s.position.set(X(W.NX[n]), 1.2, Z(W.NY[n])); scene.add(s); sam.push(s); } } sam.forEach((s, i) => { s.visible = !S.got[i] && Math.hypot(s.position.x - (V.px || 0), s.position.z - (V.pz || 0)) < 400; }); };
@@ -156,7 +207,7 @@
   V.setRail = function (lines) {
     const G = Geo(), bed = new THREE.Color(0x6e6258), steel = new THREE.Color(0xc4c8cc);
     for (const l of lines) { const p = []; for (let i = 0; i < l.length; i += 2) p.push(l[i], -l[i + 1]); if (p.length < 4) continue; ribbon(G, p, 1.7, 0.035, 4, bed); const a = [], b = []; for (let i = 0; i < p.length; i += 2) { const j = Math.min(p.length - 4, i), dx = p[j + 2] - p[j], dz = p[j + 3] - p[j + 1], d = Math.hypot(dx, dz) || 1; a.push(p[i] + dz / d * 0.72, p[i + 1] - dx / d * 0.72); b.push(p[i] - dz / d * 0.72, p[i + 1] + dx / d * 0.72); } ribbon(G, a, 0.09, 0.11, 4, steel); ribbon(G, b, 0.09, 0.11, 4, steel); }
-    const m = new THREE.Mesh(G.build(), new THREE.MeshLambertMaterial({ vertexColors: true })); m.frustumCulled = false; scene.add(m); V.stats.railTris = G.p.length / 9;
+    const m = new THREE.Mesh(G.build(), new THREE.MeshLambertMaterial({ vertexColors: true })); m.frustumCulled = false; scene.add(m); V.stats.railTris = G.k / 3;
   };
   V.setPieces = function (POI) {
     if (setp) return; setp = new THREE.Group(); scene.add(setp);
@@ -170,9 +221,12 @@
     const lamp = new THREE.Mesh(new THREE.PlaneGeometry(9, 5).rotateX(-Math.PI / 2), mats.glow); lamp.position.set(0, 0.14, 2.6); lamp.userData.night = 1; bim.add(lamp);
     const PC = POI.pieces; front(PC[1][0], 32, 1, 'पुलिस चौकी', 'POLICE CHOWKI', '#17307a', '#ffe14a', 43); front(PC[2][0], 35, 1, 'बबलू मोटर्स', 'BABLOO MOTORS', '#d83a2a', '#fff6d6'); front(PC[3][0], 36, 1, 'नया फैशन', 'NAYA FASHION', '#d02a7a', '#fff6d6'); front(PC[4][0], 37, 1, 'ऑटो स्टैंड', 'AUTO STAND', '#f4b000', '#2a1a00');
     // locality arches: two posts and a name board over the road nearest each locality's centre
-    for (const l of W.meta.loc || []) { const n = W.near(l[1] * PU, l[2] * PU, 2); if (!n) continue; const hw = W.wid[W.EC[n.e]] / 2 + 0.6, a = Math.atan2(-n.dy, n.dx), g = new THREE.Group(), pm = new THREE.MeshLambertMaterial({ color: 0xd8482a }); for (const s of [-1, 1]) { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 6.4, 8), pm); p.position.set(0, 3.2, s * hw); g.add(p); } for (const s of [1, -1]) { const b = V.board(l[0], '', '#1c7a4a', '#fff6d6', hw * 2, 1.2); b.position.set(s * 0.06, 5.8, 0); b.rotation.y = s * Math.PI / 2; g.add(b); } g.position.set(X(n.x), 0, Z(n.y)); g.rotation.y = a; g.userData.far = 1; setp.add(g); labels.push(g); }
+    for (const l of W.meta.loc || []) { const n = W.near(l[1] * PU, l[2] * PU, 2); if (!n) continue; labels.push({ name: l[0], hw: W.wid[W.EC[n.e]] / 2 + 0.6, a: Math.atan2(-n.dy, n.dx), x: X(n.x), z: Z(n.y), g: null }); }
     V.setTod(V.tod);
   };
-  V.cull = () => { for (const g of labels) g.visible = Math.hypot(g.position.x - V.px, g.position.z - V.pz) < 420; if (setp) setp.traverse(o => { if (o.userData.night) o.visible = V.tod > 0; }); };
+  let postM = null, postG = null;
+  function arch(L) { const g = new THREE.Group(); postM = postM || new THREE.MeshLambertMaterial({ color: 0xd8482a }); postG = postG || new THREE.CylinderGeometry(0.16, 0.16, 6.4, 8); for (const s of [-1, 1]) { const p = new THREE.Mesh(postG, postM); p.position.set(0, 3.2, s * L.hw); g.add(p); } const b = V.board(L.name, '', '#1c7a4a', '#fff6d6', L.hw * 2, 1.2); b.position.set(0.06, 5.8, 0); b.rotation.y = Math.PI / 2; g.add(b); const b2 = new THREE.Mesh(b.geometry, b.material); b2.position.set(-0.06, 5.8, 0); b2.rotation.y = -Math.PI / 2; g.add(b2); g.position.set(L.x, 0, L.z); g.rotation.y = L.a; g.userData.board = b; setp.add(g); return g; }
+  let cullN = 0;
+  V.cull = () => { if (cullN++ % 6) return; let made = 0; for (const L of labels) { const d = Math.hypot(L.x - V.px, L.z - V.pz); if (d < 420) { if (!L.g && !made) { L.g = arch(L); made = 1; } if (L.g) L.g.visible = true; } else if (L.g) { if (d > 800) { const b = L.g.userData.board; setp.remove(L.g); b.geometry.dispose(); b.material.map.dispose(); b.material.dispose(); L.g = null; } else L.g.visible = false; } } if (setp) setp.traverse(o => { if (o.userData.night) o.visible = V.tod > 0; }); };
   window.KKView = V;
 })();

@@ -53,7 +53,7 @@
     J(() => L().loadAsync('../assets/hair.glb'), a => { for (const o of a.scene.children) { if (!o.isMesh) continue; o.updateMatrixWorld(true); const g = new THREE.BufferGeometry(), fl = at => { const b = new THREE.BufferAttribute(new Float32Array(at.count * at.itemSize), at.itemSize); for (let i = 0; i < at.count; i++) for (let k = 0; k < at.itemSize; k++) b.array[i * at.itemSize + k] = at.getComponent(i, k); return b; }; g.setIndex(o.geometry.index); g.setAttribute('position', fl(o.geometry.attributes.position).applyMatrix4(o.matrixWorld)); const nm = fl(o.geometry.attributes.normal); for (let i = 0; i < nm.count; i++) tv.fromBufferAttribute(nm, i).normalize().toArray(nm.array, i * 3); g.setAttribute('normal', nm); hairs[o.name] = { g, eyes: o.userData.eyes.map(p => v3(...p)) }; } });
     for (const k of Object.keys(CARFILE)) J(() => L().loadAsync('models/' + CARFILE[k] + '.gltf'), g => { cars[k] = prepCar(g.scene, CARLEN[k]); });
     J(() => L().loadAsync('models/streetlight.gltf'), g => { let m = null; g.scene.traverse(o => { if (o.isMesh && !m) m = o; }); if (m) { const geo = m.geometry.clone(); m.updateMatrixWorld(true); geo.applyMatrix4(m.matrixWorld); lamp = { geo, mat: new THREE.MeshLambertMaterial({ map: m.material.map }) }; } });
-    return Promise.all(jobs.map(j => j())).then(() => { gen++; A.ready = true; });
+    return Promise.all(jobs.map(j => j())).then(() => { gen++; A.ready = true; if (scene) A.warm(); });
   };
   A.lampGeo = () => lamp;
   function prepCar(sc, len) {
@@ -150,23 +150,44 @@
   A.tod = k => { tod = k; };
   /* ---------- vehicles ---------- */
   function vehMesh(i, v) {
-    let o = vehs[i]; const key = v.k + '_' + v.col + '_' + gen; if (o && o.key === key) return o; if (o) scene.remove(o.g);
+    let o = vehs[i]; if (o && o.vk === v.k && o.vc === v.col && o.gn === gen) return o; if (o) scene.remove(o.g);
     const pr = proto(v.k, v.col), g = new THREE.Group(), tilt = new THREE.Group(); g.add(tilt); const body = new THREE.Mesh(pr.geo, pr.mat); body.castShadow = true; tilt.add(body);
     const wheels = pr.wheels.map(w => { const piv = new THREE.Group(); piv.position.set(w.x, w.r, w.z); const m = new THREE.Mesh(w.geo, w.mat); if (w.car) { m.scale.setScalar(w.sc); m.rotation.y = Math.PI / 2; } const spin = new THREE.Group(); spin.add(m); piv.add(spin); tilt.add(piv); return { piv, spin, st: w.st, r: w.r }; });
     if (v.k !== 10) { const pl = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.15), plateT[(i + v.col) % 8]); pl.position.set(-pr.len / 2 - 0.02, pr.car ? 0.62 : v.k === 9 ? 0.8 : 0.5, 0); pl.rotation.y = -Math.PI / 2; tilt.add(pl); if (pr.car || v.k === 9 || v.k === 8) { const p2 = pl.clone(); p2.position.x = pr.len / 2 + 0.02; p2.position.y = pr.car ? 0.42 : 0.5; p2.rotation.y = Math.PI / 2; tilt.add(p2); } }
     if (v.k === 7 && pr.car) { const bar = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.12, 0.9), new THREE.MeshBasicMaterial({ color: 0xff3030 })); bar.position.set(-0.1, pr.car.geo.boundingBox.max.y + 0.05, 0); tilt.add(bar); g.userData.bar = bar; }
-    scene.add(g); return vehs[i] = { g, tilt, body, wheels, key, pr, spin: 0, la: v.a, lean: 0, steer: 0 };
+    scene.add(g); return vehs[i] = { g, tilt, body, wheels, vk: v.k, vc: v.col, gn: gen, pr, spin: 0, la: v.a, lean: 0, steer: 0 };
   }
   let puffI = 0; function puff(x, y, z, dark) { const p = smoke[puffI++ % smoke.length]; p.s.position.set(x, y, z); p.t = 1; p.s.visible = true; p.s.material.color.set(dark ? 0x333333 : 0xbbbbbb); }
   /* ---------- the frame ---------- */
-  const cand = [], last = {}; let time = 0, shopLook = null;
+  /* Smoothing between the game's 60 steps a second. After every step the app calls A.snap, which keeps where each player,
+     vehicle and townsperson was one step ago and where it is now; drawing blends the two by how far the frame sits between
+     steps. This is drawing only: nothing here is ever written back to the game state. A jump of more than 3 m (a reset, a
+     slot reused by someone else) is shown at once instead of being slid. */
+  const IPK = { P: null, V: null, N: null }, IPO = { x: 0, y: 0, z: 0, a: 0 }; let ipA = 1;
+  function ipSnap(key, L) { let b = IPK[key]; const n = L.length; if (!b || b.n < n) { const o = b; b = IPK[key] = { n, prev: new Float32Array(n * 4), cur: new Float32Array(n * 4), on: new Uint8Array(n) }; if (o) { b.prev.set(o.prev); b.cur.set(o.cur); b.on.set(o.on); } }
+    const pr = b.prev, cu = b.cur; for (let i = 0; i < n; i++) { const o = L[i], j = i * 4, x = o.x, y = o.y, z = o.z || 0, a = o.a || 0, live = o.on === undefined ? 1 : o.on ? 1 : 0; if (!b.on[i] || !live || Math.abs(x - cu[j]) + Math.abs(y - cu[j + 1]) > 768) { pr[j] = x; pr[j + 1] = y; pr[j + 2] = z; pr[j + 3] = a; } else { pr[j] = cu[j]; pr[j + 1] = cu[j + 1]; pr[j + 2] = cu[j + 2]; pr[j + 3] = cu[j + 3]; } cu[j] = x; cu[j + 1] = y; cu[j + 2] = z; cu[j + 3] = a; b.on[i] = live; } }
+  A.snap = S => { ipSnap('P', S.P); ipSnap('V', S.V); ipSnap('N', S.N); };
+  A.setAlpha = a => { ipA = a >= 0 && a <= 1 ? a : 1; };
+  // where to draw entry i of S.P / S.V / S.N this frame (game units, angle in 4096ths); falls back to the raw state
+  A.at = (key, i, o) => { const b = IPK[key], R = IPO; if (!b || i >= b.n) { R.x = o.x; R.y = o.y; R.z = o.z || 0; R.a = o.a || 0; return R; } const j = i * 4, pr = b.prev, cu = b.cur, t = ipA; let da = cu[j + 3] - pr[j + 3]; if (da > 2048) da -= 4096; else if (da < -2048) da += 4096; R.x = pr[j] + (cu[j] - pr[j]) * t; R.y = pr[j + 1] + (cu[j + 1] - pr[j + 1]) * t; R.z = pr[j + 2] + (cu[j + 2] - pr[j + 2]) * t; R.a = pr[j + 3] + da * t; return R; };
+  /* ---------- the frame ---------- */
+  const cand = [], candPool = [], last = {}, want = new Map(), KS = { p: [], n: [], v: [] }, e1 = new THREE.Euler(0, 0, 0, 'YXZ'), sv = new THREE.Vector3(), CAPS = [4, 6, 10], RNG = [30, 45, 80]; let time = 0, shopLook = null, nc = 0, fpx = 0, fpz = 0, fdt = 0.016;
+  const ks = (k, i) => KS[k][i] || (KS[k][i] = k + i);
+  // one entry per figure wanted this frame; the entries are reused from frame to frame
+  function C(key, x, y, h, a, anim, look, speed) { let c = candPool[nc]; if (!c) c = candPool[nc] = { key: '', x: 0, z: 0, y: 0, a: 0, anim: '', look: null, speed: 1, d: 0, pri: 0, lean: 0, rig: false }; nc++; c.key = key; c.x = x / PU; c.z = -y / PU; c.y = h; c.a = a; c.anim = anim; c.look = look; c.speed = speed; c.d = Math.hypot(c.x - fpx, c.z - fpz); c.pri = key.charCodeAt(0) === 112 ? -1000 : 0; c.lean = 0; c.rig = false; cand.push(c); return c; }
+  function moved(key, x, y) { const l = last[key]; let s = 0; if (l) { s = Math.hypot(x - l[0], y - l[1]) / PU / Math.max(fdt, 0.008); if (s > 30) s = 0; l[2] += (s - l[2]) * 0.3; l[0] = x; l[1] = y; return l[2]; } last[key] = [x, y, 0]; return 0; }
+  const byPri = (a, b) => a.pri + a.d - b.pri - b.d; let nb = 0;
+  function blob(x, z, s) { if (nb < 70) { m4.makeScale(s, 1, s).setPosition(x, 0.09, z); blobM.setMatrixAt(nb++, m4); } }
+  // rigs are made at load (and at most one more in any frame later), so a crowd never costs a long frame
+  A.warm = function () { if (!bodies.M || !bodies.F) return; for (const [s, n] of [['M', 5], ['F', 4]]) while (pool[s].length < n) { const R = makeRig(s); R.g.visible = false; pool[s].push(R); } };
   A.frame = function (S, me, dt, px, pz) {
-    time += dt; A.now = time; POI = POI || SIM.places(); const now = time, q = V.q; let nb = 0, ng = 0; const blob = (x, z, s) => { if (nb < 70) { m4.makeScale(s, 1, s).setPosition(x, 0.09, z); blobM.setMatrixAt(nb++, m4); } };
+    time += dt; A.now = time; POI = POI || SIM.places(); const now = time, q = V.q; let ng = 0, madeV = 0; nb = 0; fpx = px; fpz = pz; fdt = dt;
     // vehicles
     for (let i = 0; i < S.V.length; i++) {
-      const v = S.V[i], o = vehs[i]; if (!v.on) { if (o) o.g.visible = false; continue; } const x = v.x / PU, z = -v.y / PU, d = Math.hypot(x - px, z - pz); if (d > 260) { if (o) o.g.visible = false; continue; }
-      const M = vehMesh(i, v), K = SIM.VK[v.k], sp = v.sp / 68.27; M.g.visible = true; M.g.position.set(x, 0, z); const ang = v.a * Math.PI / 2048; M.g.rotation.y = ang;
-      let da = v.a - M.la; if (da > 2048) da -= 4096; if (da < -2048) da += 4096; M.la = v.a; const turn = Math.max(-1, Math.min(1, da / 30)); M.steer += (turn - M.steer) * 0.2; M.spin -= sp * dt; if (K.two) { M.lean += (Math.max(-0.5, Math.min(0.5, -turn * Math.min(1, Math.abs(sp) / 8) * 0.7)) - M.lean) * 0.15; M.tilt.rotation.x = M.lean; }
+      const v = S.V[i], o = vehs[i]; if (!v.on) { if (o) o.g.visible = false; continue; } const ip = A.at('V', i, v), x = ip.x / PU, z = -ip.y / PU, d = Math.hypot(x - px, z - pz); if (d > 260) { if (o) o.g.visible = false; continue; }
+      if (!o || o.vk !== v.k || o.vc !== v.col || o.gn !== gen) { if (madeV && d > 12) { if (o) o.g.visible = false; continue; } madeV++; } // at most one new vehicle model a frame
+      const M = vehMesh(i, v), K = SIM.VK[v.k], sp = v.sp / 68.27; M.g.visible = true; M.g.position.set(x, 0, z); const ang = ip.a * Math.PI / 2048; M.g.rotation.y = ang; M.ix = ip.x; M.iy = ip.y; M.ia = ip.a;
+      if (M.ls !== S.t) { M.ls = S.t; let da = v.a - M.la; if (da > 2048) da -= 4096; if (da < -2048) da += 4096; M.la = v.a; M.turn = Math.max(-1, Math.min(1, da / 30)); } const turn = M.turn || 0, k60 = Math.min(1, dt * 60); M.steer += (turn - M.steer) * Math.min(1, 0.2 * k60); M.spin -= sp * dt; if (K.two) { M.lean += (Math.max(-0.5, Math.min(0.5, -turn * Math.min(1, Math.abs(sp) / 8) * 0.7)) - M.lean) * Math.min(1, 0.15 * k60); M.tilt.rotation.x = M.lean; }
       else M.tilt.rotation.x = (-turn * Math.min(1, Math.abs(sp) / 12) * 0.05); M.tilt.rotation.z = v.hp < 45 ? Math.sin(now * 30 + i) * 0.006 : 0;
       for (const w of M.wheels) { w.spin.rotation.z = M.spin / w.r; if (w.st) w.piv.rotation.y = M.steer * 0.5; }
       if (M.g.userData.bar) M.g.userData.bar.material.color.set(v.ai === 2 && ((now * 4) | 0) & 1 ? 0x3060ff : 0xff3030);
@@ -176,34 +197,33 @@
     glows.count = ng; glows.instanceMatrix.needsUpdate = true;
     for (const p of smoke) if (p.s.visible) { p.t -= dt * 0.9; p.s.position.y += dt * 1.6; const s = 0.5 + (1 - p.t) * 1.6; p.s.scale.set(s, s, s); p.s.material.opacity = Math.max(0, p.t) * 0.5; if (p.t <= 0) p.s.visible = false; }
     // who needs a figure this frame
-    cand.length = 0; const C = (key, x, y, h, a, anim, look, speed, vis) => cand.push({ key, x: x / PU, z: -y / PU, y: h, a, anim, look, speed, d: Math.hypot(x / PU - px, -y / PU - pz), pri: key[0] === 'p' ? -1000 : 0 });
-    const moved = (key, x, y) => { const l = last[key]; let s = 0; if (l) { s = Math.hypot(x - l[0], y - l[1]) / PU / Math.max(dt, 0.008); if (s > 30) s = 0; l[2] += (s - l[2]) * 0.3; l[0] = x; l[1] = y; return l[2]; } last[key] = [x, y, 0]; return 0; };
-    for (let i = 0; i < S.P.length; i++) { const p = S.P[i]; if (p.v >= 0) { const v = S.V[p.v], M = vehs[p.v]; if (M && M.pr.open && M.pr.seat) { const a = v.a * Math.PI / 2048, sx = M.pr.seat[0]; C('p' + i, v.x + Math.cos(a) * sx * PU, v.y + Math.sin(a) * sx * PU, M.pr.seat[1] - 0.93, v.a, 'ride', lookFor('p', i), 1); cand[cand.length - 1].lean = M.lean; } continue; }
-      const s = moved('p' + i, p.x, p.y), an = p.st === 1 ? 'fall' : p.z > 20 ? 'jump' : s > 4.6 ? 'run' : s > 0.4 ? 'walk' : A.talking === i ? 'talk' : 'idle'; C('p' + i, p.x, p.y, p.z / PU, p.a, an, lookFor('p', i), an === 'walk' ? s / 1.5 : an === 'run' ? s / 5.5 : 1); }
-    for (let i = 0; i < S.V.length; i++) { const v = S.V[i], M = vehs[i]; if (!v.on || v.dr !== 2 || !M || !M.g.visible || !M.pr.open || !M.pr.seat) continue; const a = v.a * Math.PI / 2048, sx = M.pr.seat[0]; C('v' + i, v.x + Math.cos(a) * sx * PU, v.y + Math.sin(a) * sx * PU, M.pr.seat[1] - 0.93, v.a, 'ride', lookFor('n', i * 37 + v.col * 5 + 8), 1); cand[cand.length - 1].lean = M.lean; }
-    let na = 0;
+    cand.length = 0; nc = 0;
+    for (let i = 0; i < S.P.length; i++) { const p = S.P[i]; if (p.v >= 0) { const M = vehs[p.v]; if (M && M.pr.open && M.pr.seat && M.ls === S.t) { const a = M.ia * Math.PI / 2048, sx = M.pr.seat[0]; C(ks('p', i), M.ix + Math.cos(a) * sx * PU, M.iy + Math.sin(a) * sx * PU, M.pr.seat[1] - 0.93, M.ia, 'ride', lookFor('p', i), 1).lean = M.lean; } continue; }
+      const ip = A.at('P', i, p), ix = ip.x, iy = ip.y, iz = ip.z, ia = ip.a, s = moved(ks('p', i), ix, iy), an = p.st === 1 ? 'fall' : p.z > 20 ? 'jump' : s > 4.6 ? 'run' : s > 0.4 ? 'walk' : A.talking === i ? 'talk' : 'idle'; C(ks('p', i), ix, iy, iz / PU, ia, an, lookFor('p', i), an === 'walk' ? s / 1.5 : an === 'run' ? s / 5.5 : 1); }
+    for (let i = 0; i < S.V.length; i++) { const v = S.V[i], M = vehs[i]; if (!v.on || v.dr !== 2 || !M || !M.g.visible || !M.pr.open || !M.pr.seat) continue; const a = M.ia * Math.PI / 2048, sx = M.pr.seat[0]; C(ks('v', i), M.ix + Math.cos(a) * sx * PU, M.iy + Math.sin(a) * sx * PU, M.pr.seat[1] - 0.93, M.ia, 'ride', lookFor('n', i * 37 + v.col * 5 + 8), 1).lean = M.lean; }
     for (let i = 0; i < S.N.length; i++) {
-      const n = S.N[i], x = n.x / PU, z = -n.y / PU; if (!n.on || n.st === 6) { if (animals[i]) animals[i].visible = false; if (stalls[i]) stalls[i].visible = false; continue; }
-      if (n.k >= 3 && n.k <= 5) { let m = animals[i]; if (!m || m.userData.k !== n.k + '_' + n.id) { if (m) scene.remove(m); m = animals[i] = new THREE.Mesh(ANI[n.k](n.id), vmat); m.castShadow = true; m.userData.k = n.k + '_' + n.id; scene.add(m); } const s = moved('n' + i, n.x, n.y); m.visible = true; m.position.set(x, n.st === 1 ? 0.5 + Math.abs(Math.sin(now * 9)) * 0.4 : Math.abs(Math.sin(now * (4 + s * 2))) * 0.04 * Math.min(1, s), z); m.rotation.set(0, n.a * Math.PI / 2048, n.st === 1 ? now * 7 : 0, 'YXZ'); blob(x, z, n.k === 3 ? 2.4 : 1.1); continue; }
-      if (n.k === 1) { let m = stalls[i]; if (!m || m.userData.k !== n.id) { if (m) scene.remove(m); m = stalls[i] = new THREE.Mesh(stallGeo(n.id), vmat); m.castShadow = true; m.userData.k = n.id; scene.add(m); } const a = n.a * Math.PI / 2048; m.visible = true; m.position.set(x + Math.cos(a) * 1.1, n.st === 5 ? 0.45 : 0, z - Math.sin(a) * 1.1); m.rotation.set(n.st === 5 ? 1.25 : 0, a + Math.PI / 2, 0, 'YXZ'); blob(m.position.x, m.position.z, 2.6); }
-      const s = moved('n' + i, n.x, n.y), look = n.k === 2 ? lookFor('c', n.id) : n.k === 6 ? lookFor('m', n.id) : lookFor('n', n.id), sp = A.speaking && A.speaking['n' + i] > now;
+      const n = S.N[i]; if (!n.on || n.st === 6) { if (animals[i]) animals[i].visible = false; if (stalls[i]) stalls[i].visible = false; continue; }
+      const ip = A.at('N', i, n), nx = ip.x, ny = ip.y, na = ip.a, x = nx / PU, z = -ny / PU;
+      if (n.k >= 3 && n.k <= 5) { let m = animals[i]; if (!m || m.userData.k !== n.k + '_' + n.id) { if (m) scene.remove(m); m = animals[i] = new THREE.Mesh(ANI[n.k](n.id), vmat); m.castShadow = true; m.userData.k = n.k + '_' + n.id; scene.add(m); } const s = moved(ks('n', i), nx, ny); m.visible = true; m.position.set(x, n.st === 1 ? 0.5 + Math.abs(Math.sin(now * 9)) * 0.4 : Math.abs(Math.sin(now * (4 + s * 2))) * 0.04 * Math.min(1, s), z); m.rotation.set(0, na * Math.PI / 2048, n.st === 1 ? now * 7 : 0, 'YXZ'); blob(x, z, n.k === 3 ? 2.4 : 1.1); continue; }
+      if (n.k === 1) { let m = stalls[i]; if (!m || m.userData.k !== n.id) { if (m) scene.remove(m); m = stalls[i] = new THREE.Mesh(stallGeo(n.id), vmat); m.castShadow = true; m.userData.k = n.id; scene.add(m); } const a = na * Math.PI / 2048; m.visible = true; m.position.set(x + Math.cos(a) * 1.1, n.st === 5 ? 0.45 : 0, z - Math.sin(a) * 1.1); m.rotation.set(n.st === 5 ? 1.25 : 0, a + Math.PI / 2, 0, 'YXZ'); blob(m.position.x, m.position.z, 2.6); }
+      const key = ks('n', i), s = moved(key, nx, ny), look = n.k === 2 ? lookFor('c', n.id) : n.k === 6 ? lookFor('m', n.id) : lookFor('n', n.id), sp = A.speaking && A.speaking[key] > now;
       const an = n.st === 1 ? 'fall' : n.st === 3 ? 'fall' : n.st === 2 ? 'run' : n.st === 5 ? 'taunt' : n.wave || (n.k === 7 && n.st === 4) ? 'wave' : s > 3.4 ? 'run' : s > 0.3 ? 'walk' : sp ? 'talk' : 'idle';
-      C('n' + i, n.x, n.y, n.st === 3 ? 1.1 : 0, n.a, an, look, an === 'walk' ? s / 1.5 : an === 'run' ? Math.max(0.7, s / 5.5) : 1);
+      C(key, nx, ny, n.st === 3 ? 1.1 : 0, na, an, look, an === 'walk' ? s / 1.5 : an === 'run' ? Math.max(0.7, s / 5.5) : 1);
     }
     if (POI) { shopLook = shopLook || lookFor('m', 5); C('s0', POI.bimal[0], POI.bimal[1], 0, POI.bimal[2], A.speaking && A.speaking.s0 > now ? 'talk' : 'idle', shopLook, 1); }
-    cand.sort((a, b) => a.pri + a.d - b.pri - b.d);
+    cand.sort(byPri);
     // the nearest get rigged bodies; the rest get simple figures
-    const cap = bodies.M && bodies.F ? [4, 6, 10][q] : 0, used = new Set(); let nSk = 0, nf = 0; const want = new Map();
-    for (const c of cand) { if (nSk < cap && c.d < [30, 45, 80][q]) { want.set(c.key, c); nSk++; } }
-    for (const s of ['M', 'F']) for (const R of pool[s]) { if (R.key && want.has(R.key) && want.get(R.key).look.s === s) { used.add(R.key); R.keep = true; } else { R.key = null; R.keep = false; } }
-    for (const [key, c] of want) { if (used.has(key)) continue; const s = c.look.s; let R = pool[s].find(r => !r.key); if (!R) { if (pool[s].length >= 8) { want.delete(key); continue; } R = makeRig(s); pool[s].push(R); } R.key = key; R.cur = null; R.mixer.stopAllAction(); R.curA = null; }
+    const cap = bodies.M && bodies.F ? CAPS[q] : 0, rng = RNG[q]; let nSk = 0, nf = 0, made = 0; want.clear();
+    for (let i = 0; i < cand.length && nSk < cap; i++) { const c = cand[i]; if (c.d < rng) { want.set(c.key, c); nSk++; } }
+    for (let si = 0; si < 2; si++) { const s = si ? 'F' : 'M', pl = pool[s]; for (let i = 0; i < pl.length; i++) { const R = pl[i], c = R.key ? want.get(R.key) : null; if (c && c.look.s === s) c.rig = true; else R.key = null; } }
+    for (let i = 0; i < cand.length; i++) { const c = cand[i]; if (c.rig || want.get(c.key) !== c) continue; const s = c.look.s, pl = pool[s]; let R = null; for (let k = 0; k < pl.length; k++) if (!pl[k].key) { R = pl[k]; break; } if (!R) { if (pl.length >= 8 || made) { want.delete(c.key); continue; } R = makeRig(s); pl.push(R); made = 1; } R.key = c.key; c.rig = true; R.cur = null; R.mixer.stopAllAction(); R.curA = null; }
     A.stats.skinned = 0;
-    for (const s of ['M', 'F']) for (const R of pool[s]) {
-      const c = R.key && want.get(R.key); if (!c) { R.g.visible = false; continue; } R.g.visible = true; A.stats.skinned++; dress(R, c.look); R.side = 1;
+    for (let si = 0; si < 2; si++) { const pl = pool[si ? 'F' : 'M']; for (let i = 0; i < pl.length; i++) {
+      const R = pl[i], c = R.key && want.get(R.key); if (!c) { R.g.visible = false; continue; } R.g.visible = true; A.stats.skinned++; dress(R, c.look); R.side = 1;
       R.g.position.set(c.x, c.y * 1, c.z); R.g.rotation.set(0, c.a * Math.PI / 2048 + Math.PI / 2, c.lean ? -c.lean : 0, 'YXZ'); play(R, c.anim, c.speed); R.mixer.update(dt); if (c.anim === 'ride' || c.anim === 'wave' || c.anim === 'talk') posePost(R, now);
-      for (const f of R.face) f.visible = c.d < 16; R.body.castShadow = q > 1 && c.d < 40; if (c.anim !== 'ride') blob(c.x, c.z, 0.9);
-    }
-    for (const c of cand) { if (want.has(c.key) || c.d > 170 || nf >= 40) continue; const L = c.look, ride = c.anim === 'ride', bob = c.anim === 'walk' || c.anim === 'run' ? Math.abs(Math.sin(now * 8 + c.x)) * 0.05 : 0; q1.setFromEuler(new THREE.Euler(c.anim === 'fall' ? 1.4 : 0, c.a * Math.PI / 2048 + Math.PI / 2, 0, 'YXZ')); tv.set(c.x, c.y + bob + (c.anim === 'fall' ? 0.25 : 0) + (ride ? 0.12 : 0), c.z); m4.compose(tv, q1, v3(L.h, ride ? L.h * 0.8 : L.h, L.h)); const cols = [L.o[0], L.o[5] || L.o[1], L.skin]; for (let k = 0; k < 3; k++) { farM[k].setMatrixAt(nf, m4); farM[k].setColorAt(nf, tc.set(cols[k])); } nf++; if (!ride) blob(c.x, c.z, 0.9); }
+      for (let k = 0; k < R.face.length; k++) R.face[k].visible = c.d < 16; R.body.castShadow = q > 1 && c.d < 40; if (c.anim !== 'ride') blob(c.x, c.z, 0.9);
+    } }
+    for (let i = 0; i < cand.length; i++) { const c = cand[i]; if (c.rig || c.d > 170 || nf >= 40) continue; const L = c.look, ride = c.anim === 'ride', bob = c.anim === 'walk' || c.anim === 'run' ? Math.abs(Math.sin(now * 8 + c.x)) * 0.05 : 0; q1.setFromEuler(e1.set(c.anim === 'fall' ? 1.4 : 0, c.a * Math.PI / 2048 + Math.PI / 2, 0, 'YXZ')); tv.set(c.x, c.y + bob + (c.anim === 'fall' ? 0.25 : 0) + (ride ? 0.12 : 0), c.z); m4.compose(tv, q1, sv.set(L.h, ride ? L.h * 0.8 : L.h, L.h)); farM[0].setMatrixAt(nf, m4); farM[0].setColorAt(nf, tc.set(L.o[0])); farM[1].setMatrixAt(nf, m4); farM[1].setColorAt(nf, tc.set(L.o[5] || L.o[1])); farM[2].setMatrixAt(nf, m4); farM[2].setColorAt(nf, tc.set(L.skin)); nf++; if (!ride) blob(c.x, c.z, 0.9); }
     for (const m of farM) { m.count = nf; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
     blobM.count = nb; blobM.instanceMatrix.needsUpdate = true; A.cand = cand;
   };

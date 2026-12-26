@@ -263,7 +263,7 @@
   $('#bPause').onclick = () => openPause('map'); $('#mini').onclick = () => openPause('map'); $('#bResume').onclick = resume;
   $('#bQuit').onclick = () => { if (A.mode === 'solo' && A.S.job) ask('Leave the game? The job you are on will be given up.', toTitle); else if (A.mode === 'online') ask('Leave the game with your friend?', toTitle); else { sfx.ui(); toTitle(); } };
   $('#bQuitJob').onclick = () => ask('Give up “' + G.J[A.S.job.id].n + '”? You can start it again from the same person.', () => { A.quiet = 1; G.cancelJob(A.S); A.S.res = null; A.quiet = 0; show('game'); toast('Job given up.'); });
-  $('#bWipe').onclick = () => ask('Erase all your rupees, jobs and samosas and start again?', () => { SAVE = Object.assign(FRESH(), { gfx: SAVE.gfx, tod: SAVE.tod, big: SAVE.big, bub: SAVE.bub, tut: 1 }); D.ls.set('kalesh2-save', SAVE); if (A.mode === 'solo') { newSolo(); show('game'); } else titleNote(); });
+  $('#bWipe').onclick = () => ask('Erase all your rupees, jobs and samosas and start again?', () => { SAVE = Object.assign(FRESH(), { gfx: SAVE.gfx, auto: SAVE.auto, lo: SAVE.lo, bench: SAVE.bench, tod: SAVE.tod, big: SAVE.big, bub: SAVE.bub, tut: 1 }); D.ls.set('kalesh2-save', SAVE); if (A.mode === 'solo') { newSolo(); show('game'); } else titleNote(); });
   /* ---------- results ---------- */
   function result(r) {
     const d = G.J[r.id], S = A.S; if (r.win) { sfx.win(); delete SAVE.fails[r.id]; } else { sfx.fail(); SAVE.fails[r.id] = (SAVE.fails[r.id] || 0) + 1; } save(true); A.lastRes = r;
@@ -295,7 +295,8 @@
   $('#ovAgain').onclick = () => { sfx.ui(); $('#ovAgain').disabled = true; $('#ovWait').textContent = 'Waiting for ' + them() + '…'; $('#ovWait').hidden = false; N_.ready(); };
   $('#ovMenu').onclick = () => { sfx.ui(); toTitle(); };
   /* ---------- the loop ---------- */
-  function tick() {
+  function tick() { tick0(); if (A.S) AC.snap(A.S); } // after every step: remember positions for smooth drawing
+  function tick0() {
     A.tick++; const S = A.S; if (!S) return;
     if (A.mode === '') { if (A.scr === 'title') G.step(S, [0]); return; }
     if (A.mode === 'online') { if (!N_.eng) return; const s = N_.tick(buildInput()); if (s) A.S = s; }
@@ -304,16 +305,28 @@
     if (A.mode === 'online' && T.m && T.m.win > -2 && !A.ovShown) { A.ovShown = true; setTimeout(versusOver, 900); }
     if (T.t % 6 === 0) hud(); if (T.t % 12 === 0) guide(); if (T.t % 8 === 0) drawMini(); if (T.t % 30 === 0) V.setSamosas(T, POI);
   }
-  let fN = 0, fT = performance.now(), lastR = 0, slow = 0;
-  function render(now) {
+  let fN = 0, fT = performance.now(), lastR = 0, slow = 0, quick = 0, chgT = 0, raiseT = -1e9, noRaise = false, raises = 0, mapBad = 0, mapLoad = 0;
+  /* Picture quality. The ladder is: Fastest at a smaller size, Fastest, Medium, Best. On Auto the game steps down when it
+     cannot hold about 28 frames a second for three seconds, and carefully back up (never to Best, at most once a minute). */
+  const GFXN = ['Fastest', 'Medium', 'Best']; const autoOn = () => SAVE.auto !== 0 && !QS.has('noauto');
+  function applyGfx() { V.scale = SAVE.gfx === 0 && SAVE.lo ? 0.72 : 1; V.setQuality(SAVE.gfx); }
+  function autoGfx(now) {
+    if (!autoOn() || document.hidden || !(A.scr === 'game' || A.scr === 'title') || V.boot) { slow = quick = 0; return; }
+    if (A.fps < 28) { quick = 0; if (++slow >= (SAVE.bench ? 3 : 2)) { slow = 0; if (SAVE.gfx > 0) SAVE.gfx--; else if (!SAVE.lo) SAVE.lo = 1; else return; if (now - raiseT < 20000) noRaise = true; chgT = now; applyGfx(); gfxUpd(); if (A.scr === 'game') toast('Picture set to ' + GFXN[SAVE.gfx] + ' to keep things smooth.'); save(); } }
+    else { slow = 0; if (A.fps >= 50 && !noRaise && raises < 2 && (SAVE.lo || SAVE.gfx < 1)) { if (++quick >= 20 && now - chgT > 60000) { quick = 0; if (SAVE.lo) SAVE.lo = 0; else SAVE.gfx++; raises++; raiseT = chgT = now; applyGfx(); gfxUpd(); save(); } } else quick = 0; }
+    if (!SAVE.bench && now - benchT > 9000) { SAVE.bench = 1; save(); }
+  }
+  let benchT = 0;
+  function mapNote() { const st = V.mapState(); if (st === 'retry') { mapBad++; if (A.scr === 'game' && mapBad % 4 === 1) toast('No connection. Retrying the map…', 3600); } else { if (mapBad && A.scr === 'game') toast('The map is back.', 1600); mapBad = 0; if (st === 'load') { if (++mapLoad >= 2 && A.scr === 'game') toast('Loading map…', 1300); } else mapLoad = 0; } }
+  function render(now, alpha) {
     const dt = Math.min(0.1, (now - lastR) / 1000) || 0.016; lastR = now; if (!A.S || !V.ready) return; if (A.scr === 'title' || A.scr === 'online') V.camYaw += dt * 0.08;
-    V.frame(A.S, A.me, dt); V.cull(); placeBubbles(); drawMap(); const p = A.S.P[A.me]; if (A.scr === 'game' && p.v >= 0) { const v = A.S.V[p.v]; engine(true, Math.abs(v.sp) / 68.27, G.VK[v.k].two); } else engine(false, 0);
-    fN++; if (now - fT > 1000) { A.fps = fN * 1000 / (now - fT); fN = 0; fT = now; if (A.scr === 'game' && A.fps < 20 && SAVE.gfx > 0 && !QS.has('noauto')) { if (++slow >= 4) { slow = 0; SAVE.gfx--; V.setQuality(SAVE.gfx); gfxUpd(); toast('Picture set to ' + ['Fastest', 'Medium'][SAVE.gfx] + ' to keep things smooth.'); save(); } } else slow = 0; if (QS.has('debug')) { const s = V.stats; $('#dbg').hidden = false; $('#dbg').textContent = `${A.fps.toFixed(0)} fps  calls ${s.calls}  tris ${s.tris}  skinned ${AC.stats.skinned}  tex ${s.tex}  geo ${s.geo}  tiles ${s.tiles || 0}`; } }
+    V.frame(A.S, A.me, dt, alpha); V.cull(); placeBubbles(); drawMap(); const p = A.S.P[A.me]; if (A.scr === 'game' && p.v >= 0) { const v = A.S.V[p.v]; engine(true, Math.abs(v.sp) / 68.27, G.VK[v.k].two); } else engine(false, 0);
+    fN++; if (now - fT > 1000) { A.fps = fN * 1000 / (now - fT); fN = 0; fT = now; if (!benchT) benchT = now; autoGfx(now); mapNote(); if (QS.has('debug')) { const s = V.stats; $('#dbg').hidden = false; $('#dbg').textContent = `${A.fps.toFixed(0)} fps  calls ${s.calls}  tris ${s.tris}  skinned ${AC.stats.skinned}  tex ${s.tex}  geo ${s.geo}  tiles ${s.tiles || 0}`; } }
   }
   /* ---------- settings and buttons ---------- */
   let gfxUpd = () => {};
   function wire() {
-    chips('sDiff', () => SAVE.easy, v => { SAVE.easy = v; if (A.S && A.mode === 'solo') A.S.easy = v; }); gfxUpd = chips('sGfx', () => SAVE.gfx, v => { SAVE.gfx = v; V.setQuality(v); }); chips('sTod', () => SAVE.tod, v => { SAVE.tod = v; V.setTod(v); });
+    chips('sDiff', () => SAVE.easy, v => { SAVE.easy = v; if (A.S && A.mode === 'solo') A.S.easy = v; }); gfxUpd = chips('sGfx', () => SAVE.auto !== 0 ? 3 : SAVE.gfx, v => { if (v === 3) SAVE.auto = 1; else { SAVE.auto = 0; SAVE.gfx = v; SAVE.lo = 0; } applyGfx(); }); chips('sTod', () => SAVE.tod, v => { SAVE.tod = v; V.setTod(v); });
     chips('sBig', () => SAVE.big, v => { SAVE.big = v; document.body.classList.toggle('bigtext', !!v); }); chips('sSnd', () => Snd.on ? 1 : 0, v => { Snd.audio(); Snd.set(!!v); }); chips('sMus', () => Mu.on ? 1 : 0, v => Mu.set(!!v)); chips('sBub', () => SAVE.bub, v => { SAVE.bub = v; });
     document.body.classList.toggle('bigtext', !!SAVE.big);
     $('#bPlay').onclick = () => { sfx.ui(); if (!SAVE.pf && !SAVE.tut) SAVE.tut = 1; play(); }; $('#bOnline').onclick = () => { Snd.audio(); sfx.ui(); openOnline(); };
@@ -329,10 +342,10 @@
     const bar = $('#bar i'), tip = $('#loadTip'); let ti = (Math.random() * TK.TIPS.length) | 0; tip.textContent = 'Tip: ' + TK.TIPS[ti]; const tipT = setInterval(() => { tip.textContent = 'Tip: ' + TK.TIPS[++ti % TK.TIPS.length]; }, 3500);
     try {
       const t0 = performance.now(); await W.load('map/', p => { bar.style.width = Math.round(4 + p * 46) + '%'; }); A.loadMap = performance.now() - t0; POI = G.places(); loadOver();
-      $('#loadT').textContent = 'Waking up the neighbours…'; V.init($('#c')); V.setQuality(SAVE.gfx); V.setTod(SAVE.tod); await AC.load(p => { bar.style.width = Math.round(50 + p * 35) + '%'; }); V.setPieces(POI);
-      newSoloDemo(); wire(); $('#loadT').textContent = 'Sweeping the street outside Bimal Pan Palace…'; D.loop(tick, render);
+      $('#loadT').textContent = 'Waking up the neighbours…'; V.init($('#c')); applyGfx(); V.setTod(SAVE.tod); await AC.load(p => { bar.style.width = Math.round(50 + p * 35) + '%'; }); V.setPieces(POI);
+      newSoloDemo(); wire(); $('#loadT').textContent = 'Sweeping the street outside Bimal Pan Palace…'; V.boot = true; D.loop(tick, render);
       await new Promise(res => { let n = 0; const go = () => { n++; bar.style.width = Math.min(99, 85 + n) + '%'; if ((V.pending() === 0 && n > 10) || n > 400) res(); else setTimeout(go, 60); }; go(); });
-      clearInterval(tipT); A.loadAll = performance.now() - t0; show('title'); titleNote(); const r = N_.fromLink(); if (r) { openOnline(); N_.join(r, false); }
+      clearInterval(tipT); A.loadAll = performance.now() - t0; V.boot = false; show('title'); titleNote(); const r = N_.fromLink(); if (r) { openOnline(); N_.join(r, false); }
     } catch (e) { console.error(e); clearInterval(tipT); $('#loadT').textContent = 'The map of Kanpur would not load. Check your connection and reload the page.'; }
   }
   window.KK = { A, G, V, W, AC, I, N: N_, SAVE: () => SAVE, warp, play, objective, tourNext, openPause, POI: () => POI };
