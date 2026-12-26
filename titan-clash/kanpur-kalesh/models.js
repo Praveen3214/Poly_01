@@ -124,6 +124,7 @@
   }
   function autoGeo(body, roof, trim) { const m = MB(); m.at(0, 0, 0, 0); autoParts(m, body, roof, trim, false); return m.geo(); }
   function wheelGeo() { const m = MB(); m.at(0, 0, 0, 0); m.wheel(0, 0, 0, 0.29, 0.09, TYRE); for (const sx of [-0.095, 0.095]) { m.box(sx, 0, 0, 0.02, 0.4, 0.09, 0xd9d0bc, ''); m.box(sx, 0, 0, 0.02, 0.09, 0.4, 0xd9d0bc, ''); } return m.geo(); }
+  const plate = (m, x, y, z, w) => { m.box(x, y, z, w, w * 0.34, 0.025, 0xfff8e6, ''); m.box(x, y, z + (z > 0 ? 0.014 : -0.014), w * 0.7, w * 0.07, 0.01, 0x2c2a33, ''); };
   function carGeo(body, top) {
     const m = MB(); m.at(0, 0, 0, 0);
     const sec = (z, w, yb, yt) => [[-w * 0.9, yb, z], [-w, yb + 0.14, z], [-w, yt - 0.08, z], [-w * 0.92, yt, z], [w * 0.92, yt, z], [w, yt - 0.08, z], [w, yb + 0.14, z], [w * 0.9, yb, z]];
@@ -134,7 +135,7 @@
     for (const sx of [-0.79, 0.79]) for (const z of [-0.42, 0.26, 0.95]) m.box(sx * 0.93, 1.16, z, 0.06, 0.5, 0.08, top, 'tb');
     for (const sx of [-0.82, 0.82]) for (const sz of [-1.3, 1.3]) m.wheel(sx, 0.3, sz, 0.3, 0.11, TYRE);
     for (const sx of [-0.58, 0.58]) { m.box(sx, 0.68, 2.07, 0.3, 0.14, 0.03, 0xff4a3a, ''); m.box(sx, 0.66, -2.07, 0.3, 0.14, 0.03, 0xfff3a0, ''); }
-    m.box(0, 0.42, 2.08, 1.5, 0.12, 0.06, INKC, ''); m.box(0, 0.42, -2.08, 1.5, 0.12, 0.06, INKC, ''); m.box(0, 0.64, 2.08, 0.44, 0.16, 0.02, 0xfff8e6, '');
+    m.box(0, 0.42, 2.08, 1.5, 0.12, 0.06, INKC, ''); m.box(0, 0.42, -2.08, 1.5, 0.12, 0.06, INKC, ''); plate(m, 0, 0.64, 2.09, 0.46); plate(m, 0, 0.5, -2.1, 0.46);
     return m.geo();
   }
   function cowGeo() {   // stands across the road: its length runs along local x, head at +x
@@ -172,7 +173,7 @@
     m.box(0, 1.1, -0.4, 0.64, 0.05, 0.06, INKC, ''); for (const sx of [-0.34, 0.34]) m.box(sx, 1.22, -0.42, 0.1, 0.1, 0.03, 0x8f8a99, '');
     m.box(0, 0.81, 0.46, 0.32, 0.1, 0.64, seat || 0x3a3550);
     m.wheel(0, 0.22, -0.68, 0.22, 0.05, TYRE); m.wheel(0, 0.22, 0.7, 0.22, 0.05, TYRE);
-    m.box(0, 0.64, 1.01, 0.14, 0.08, 0.03, 0xff4a3a, '');
+    m.box(0, 0.66, 1.01, 0.14, 0.07, 0.03, 0xff4a3a, ''); plate(m, 0, 0.55, 1.02, 0.24); m.cyl(0, 0.9, -0.56, 0.11, 0.06, 0xfff3a0, 8); for (const sx of [-0.3, 0.3]) m.box(sx, 1.12, -0.36, 0.14, 0.07, 0.07, 0x2c2a33); m.box(0, 0.7, -0.5, 0.36, 0.5, 0.04, body);
     return m.geo();
   }
   function cycleGeo(frame) {
@@ -191,7 +192,7 @@
     m.box(0, 0.62, 0.55, 1.56, 0.22, 2.5, dim(body, 0.7)); for (const sx of [-0.76, 0.76]) m.box(sx, 0.98, 0.55, 0.06, 0.5, 2.5, bed); m.box(0, 0.98, 1.78, 1.56, 0.5, 0.06, bed);
     m.box(-0.3, 1.0, 0.2, 0.7, 0.5, 0.8, 0xc9a26a); m.box(0.34, 0.95, 0.9, 0.6, 0.42, 0.9, 0xb98a4f); m.box(-0.3, 1.36, 0.9, 0.6, 0.3, 0.6, 0xd9b47a);
     for (const [x, z] of [[-0.7, -1.2], [0.7, -1.2], [-0.7, 1.1], [0.7, 1.1]]) m.wheel(x, 0.32, z, 0.32, 0.1, TYRE);
-    m.box(0, 0.7, 1.82, 1.2, 0.1, 0.02, 0xff4a3a, '');
+    for (const sx of [-0.55, 0.55]) m.box(sx, 0.7, 1.82, 0.22, 0.12, 0.02, 0xff4a3a, ''); plate(m, 0, 0.7, 1.83, 0.5); plate(m, 0, 0.44, -1.84, 0.5);
     return m.geo();
   }
   function jeepGeo(body, trim, lamps) {
@@ -200,7 +201,7 @@
     for (const sx of [-0.55, 0.55]) m.box(sx, 0.82, -1.68, 0.24, 0.24, 0.04, 0xfff3a0, '');
     m.box(0, 1.5, -0.62, 1.5, 0.7, 0.05, GLASS); for (const sx of [-0.76, 0.76]) { m.box(sx, 1.55, 0.3, 0.06, 0.9, 0.06, INKC); m.box(sx, 1.55, 1.5, 0.06, 0.9, 0.06, INKC); }
     m.box(0, 2.02, 0.45, 1.62, 0.07, 2.3, trim); m.box(0, 1.1, 0.2, 1.3, 0.12, 0.5, 0x3a3550); m.box(0, 1.1, 1.1, 1.3, 0.12, 0.6, 0x3a3550);
-    m.box(0, 0.82, 1.66, 1.6, 0.08, 0.03, trim, ''); m.box(0, 1.0, 1.75, 0.5, 0.5, 0.18, TYRE);
+    m.box(0, 0.82, 1.66, 1.6, 0.08, 0.03, trim, ''); m.box(0, 1.0, 1.75, 0.5, 0.5, 0.18, TYRE); for (const sx of [-0.66, 0.66]) m.box(sx, 0.94, 1.67, 0.18, 0.14, 0.03, 0xff4a3a, ''); plate(m, 0.5, 0.62, 1.67, 0.44); plate(m, 0, 0.56, -1.7, 0.44);
     if (lamps) { m.box(-0.3, 2.14, 0.1, 0.5, 0.16, 0.24, 0xff2a2a); m.box(0.3, 2.14, 0.1, 0.5, 0.16, 0.24, 0x2a6fff); }
     for (const [x, z] of [[-0.78, -1.1], [0.78, -1.1], [-0.78, 1.1], [0.78, 1.1]]) m.wheel(x, 0.36, z, 0.36, 0.12, TYRE);
     return m.geo();
@@ -237,8 +238,18 @@
       return m.geo(); }
   };
   /* into a town piece: a tree, a street lamp, the clock tower */
-  function tree(m, k) { const g = [0x3fae4a, 0x58c24a, 0x2f9a52, 0x7ac043][k & 3], h = 2.2 + (k % 3) * 0.5; m.cyl(0, 0, 0, 0.22, h, 0x7a4a2a, 5, 0.16); m.cyl(0, h - 0.3, 0, 1.7, 1.4, g, 6, 1.3, dim(g, 1.12)); m.cyl(0, h + 1.1, 0, 1.3, 1.3, dim(g, 1.1), 6, 0.5, dim(g, 1.2)); }
-  function lamp(m) { m.cyl(0, 0, 0, 0.09, 4.6, 0x4a4658, 5, 0.06); m.box(0, 4.6, -0.5, 0.1, 0.08, 1.0, 0x4a4658); m.box(0, 4.5, -0.95, 0.3, 0.14, 0.4, 0xfff3a0); }
+  /* a tree: a leaning trunk and three or four lumpy crowns; k picks the kind (neem, gulmohar in flower, a young peepal, a palm) */
+  function blob(m, x, y, z, r, g) { m.cyl(x, y - r * 0.8, z, r * 0.55, r * 0.55, dim(g, 0.82), 7, r); m.cyl(x, y - r * 0.25, z, r, r * 0.6, g, 7, r * 0.92); m.cyl(x, y + r * 0.35, z, r * 0.92, r * 0.5, dim(g, 1.12), 7, r * 0.3, dim(g, 1.2)); }
+  function tree(m, k) {
+    const kind = k % 5, g = [0x3fae4a, 0x4fb84a, 0x2f9a52, 0x6ab83a, 0x3aa860][k % 5], h = 2.6 + (k % 3) * 0.6;
+    if (kind === 3) { m.cyl(0, 0, 0, 0.2, h + 2.4, 0x8a6a4a, 6, 0.13); for (let i = 0; i < 7; i++) { const a = i * 0.9, c = Math.cos(a), s = Math.sin(a); m.tri([0, h + 2.5, 0], [c * 2.3 - s * 0.35, h + 1.5, s * 2.3 + c * 0.35], [c * 2.3 + s * 0.35, h + 1.5, s * 2.3 - c * 0.35], i & 1 ? 0x3fae4a : 0x58c24a); m.tri([0, h + 2.5, 0], [c * 2.3 + s * 0.35, h + 1.5, s * 2.3 - c * 0.35], [c * 2.3 - s * 0.35, h + 1.5, s * 2.3 + c * 0.35], 0x2f8a3a); } return; }
+    m.cyl(0, 0, 0, 0.3, h * 0.6, 0x7a5236, 6, 0.2); m.cyl(0.05, h * 0.6, 0, 0.2, h * 0.45, 0x7a5236, 6, 0.12);
+    m.cyl(0, 0, 0, 0.62, 0.22, 0xc9b9a4, 8, 0.56, 0x8a6a4a);
+    blob(m, 0, h + 0.6, 0, 1.7, g); blob(m, 1.1, h + 0.1, 0.4, 1.15, dim(g, 0.94)); blob(m, -0.9, h + 0.2, -0.6, 1.25, dim(g, 1.06)); if (kind !== 2) blob(m, -0.1, h + 0.1, 1.0, 1.0, dim(g, 0.9));
+    if (kind === 1) for (let i = 0; i < 7; i++) { const a = i * 1.9; m.cyl(Math.cos(a) * 1.3, h + 0.8 + (i % 3) * 0.4, Math.sin(a) * 1.3, 0.34, 0.26, 0xff5a2a, 5, 0.1); }
+  }
+  /* a street lamp: a tapered post with a bracket, a box of light and a painted foot */
+  function lamp(m) { m.cyl(0, 0, 0, 0.16, 0.5, 0x26242c, 6, 0.12); m.cyl(0, 0.5, 0, 0.1, 4.3, 0x5a5868, 6, 0.06); m.box(0, 4.82, -0.46, 0.09, 0.08, 1.0, 0x5a5868); m.box(0, 4.72, -0.95, 0.34, 0.12, 0.5, 0x3a3848, '', 0x3a3848); m.box(0, 4.65, -0.95, 0.28, 0.05, 0.42, 0xfff3a0, ''); }
   function tower(m) { m.box(0, 0.4, 0, 3.6, 0.8, 3.6, 0xd9c7b0); m.box(0, 5.2, 0, 2.2, 9.2, 2.2, 0xe2553a); for (let i = 0; i < 4; i++) { m.box(0, 2 + i * 2.2, 0, 2.3, 0.2, 2.3, 0xfff3d6); }
     m.box(0, 10.6, 0, 2.6, 2.0, 2.6, 0xfff3d6); for (const [x, z, sx, sz] of [[0, -1.31, 1.5, 0.04], [0, 1.31, 1.5, 0.04], [-1.31, 0, 0.04, 1.5], [1.31, 0, 0.04, 1.5]]) { m.box(x, 10.6, z, sx, 1.5, sz, 0x2c2a33, ''); m.box(x * 1.02, 10.6, z * 1.02, sx * 0.8 + 0.02, 1.2, sz * 0.8 + 0.02, 0xfff8e6, ''); }
     m.cyl(0, 11.6, 0, 1.9, 1.6, 0x12a5b5, 4, 0.1); m.cyl(0, 13.2, 0, 0.08, 1.2, 0xf5b301, 4); }

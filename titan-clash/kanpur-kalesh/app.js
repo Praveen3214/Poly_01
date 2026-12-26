@@ -8,7 +8,7 @@
   const touch = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
 
   /* ---------- what is kept between visits ---------- */
-  const DEF = { cash: 0, snack: 0, crk: 3, up: 0, hat: 0, shirt: 3, own: { h: [0], s: [3] }, story: 1, stars: {}, best: {}, feats: {}, sam: [0, 0], tod: 0, set: { steer: 'stick', sens: 1, left: false, gfx: 'auto', btn: {} }, hints: {}, intro: false };
+  const DEF = { cash: 0, snack: 0, crk: 3, up: 0, hat: 0, shirt: 3, own: { h: [0], s: [3] }, story: 1, stars: {}, best: {}, feats: {}, sam: [0, 0], tod: 0, set: { steer: 'stick', sens: 1, left: false, gfx: 'auto', auto: false, btn: {} }, hints: {}, coach: {}, intro: false };
   const SAVE = (() => { const s = D.ls.get('kalesh-save', null) || {}, o = JSON.parse(JSON.stringify(DEF)); for (const k in o) if (s[k] != null && typeof s[k] === typeof o[k]) o[k] = s[k]; o.set = Object.assign({}, DEF.set, o.set); if (!o.set.btn || typeof o.set.btn !== 'object') o.set.btn = {}; o.own = { h: Array.isArray(o.own.h) ? o.own.h : [0], s: Array.isArray(o.own.s) ? o.own.s : [3] }; if (!Array.isArray(o.sam) || o.sam.length !== 2) o.sam = [0, 0]; o.sam = o.sam.map(v => v | 0); for (const k of ['cash', 'snack', 'crk', 'up', 'hat', 'shirt', 'story', 'tod']) o[k] = Math.max(0, o[k] | 0); o.up = Math.min(3, o.up); o.tod = o.tod % 3; o.story = Math.max(1, Math.min(11, o.story)); return o; })();
   const save = () => D.ls.set('kalesh-save', SAVE);
 
@@ -38,7 +38,8 @@
   const RANKS = [[27, 'Kanpur ki Shaan'], [20, 'Lal Bangla ka Badshah'], [12, 'Mohalla Hero'], [0, 'Naya Panchhi']];
   const PLACE = { station: 'Tempo stand', chowk: 'Lal Bangla Chauraha', bazaar: 'Chintu Kirana', ghat: 'Laddu Photo', park: 'Kite corner', school: 'Halwai corner', cinema: 'Chandni Talkies', pump: 'Petrol pump', chowki: 'Chowki', garage: 'Babloo Motors', dhaba: 'Bimal Pan Palace', wedding: 'Marriage lawn', mela: 'Mela corner', colony: 'Auto stand' };
   const BARKS = [['Samosa-wala', 'Garam samose! Ten rupees, and the chutney is free!'], ['Sabzi-wali', 'Tamatar, tamatar! Fresh from this morning, mostly!'], ['Chai-wala', 'One cutting chai fixes everything. Two fixes the rest.'], ['Uncle', 'In my day we walked to Ramadevi. And we liked it.'], ['Aunty', 'Beta, slow down. Where is the fire?'], ['Paan-wala', 'Meetha paan? No? Next time then.'], ['Kid', 'Bhaiya, one round on the scooter? Please?'], ['Tailor', 'Alteration in one day. Gossip is free.'], ['Tempo-wala', 'Ramadevi? Ramadevi? Twenty rupees. Okay, ten.'], ['Uncle', 'That cow has been standing there since Tuesday.'], ['Aunty', 'Kanpur ki garmi and you are running? Hero.']];
-  const BUST = ['“Licence? A library card will also do.”', '“This is a no-flying-fruit zone.”', '“You again. I was just telling my wife about you.”', '“Do you know how fast you were not stopping?”'];
+  const BUSTWHO = ['The havaldar has a word', 'The havaldar licks his pencil', 'The havaldar sighs deeply', 'The havaldar adjusts his cap'];
+  const BUST = ['“Fourteen years on this road and I have never seen a turn like that one.”', '“The cow has given a statement. It was not kind.”', '“My nephew drives better, and he is six, and it is a tricycle.”', '“Next time run past the other chowki. They have less paperwork.”', '“Licence? A library card will also do.”', '“This is a no-flying-fruit zone.”', '“You again. I was just telling my wife about you.”', '“Do you know how fast you were not stopping?”'];
   const SHIRTS = [0xf1ead8, 0xe23d28, 0x2a6fdb, 0xf5b301, 0x3fa34d, 0xe85d9f, 0x12a5b5, 0x7b4fd6];
   const HATS = [['Bare head', 0], ['Cap', 60], ['Pagdi', 150], ['Sun hat', 90], ['Helmet', 120], ['Party hat', 200]];
   const myLook = () => ({ shirt: SHIRTS[SAVE.shirt % 8], pants: 0x2a4a6b, skin: MV.SKIN[0], hair: 0x2c2a33, hat: SAVE.hat, hatc: SAVE.hat === 2 ? 0xe23d28 : SAVE.hat === 4 ? 0xf5b301 : SAVE.hat === 5 ? 0xff4f9a : 0x2a6fdb });
@@ -46,7 +47,7 @@
 
   /* ---------- state ---------- */
   const A = { S: null, mode: '', kind: '', me: 0, scr: 'load', paused: false, hold: false, sc: 0, way: -1, route: null, rk: '', offerId: 0, skip: 0, hintT: 0, hintK: '', toastT: 0, barkT: 0, nextBark: 600, tick: 0, fps: 60, fpsT: 0, fpsN: 0, low: 0, cine: 0, onMode: 1, mapImg: null, knock: 0, stalls: 0, engine: null, musT: 0, musWant: 'title', resT: 0, drag: false, edit: false, city: false };
-  const I = { sx: 0, sy: 0, sid: -1, keys: {}, btn: [0, 0, 0, 0, 0, 0], act: 0, grab: 0, crk: 0, tilt: 0, tiltOn: false, tilt0: null, look: -1, lx: 0, ly: 0 };
+  const I = { sx: 0, sy: 0, sid: -1, keys: {}, btn: [0, 0, 0, 0, 0, 0, 0, 0, 0], arrow: 0, act: 0, grab: 0, crk: 0, tilt: 0, tiltOn: false, tilt0: null, look: -1, lx: 0, ly: 0 };
 
   /* ---------- screens ---------- */
   const SCR = ['title', 'how', 'set', 'shop', 'online', 'load'];
@@ -174,19 +175,19 @@
   function feat(k) { if (SAVE.feats[k]) return; SAVE.feats[k] = 1; save(); toast('Feat: ' + FEATS[k][0] + '!', 2600); sfx.win(); }
 
   /* ---------- starting and stopping ---------- */
-  function resetRun() { A.paused = false; A.hold = false; A.sc = 0; A.way = -1; A.route = null; A.rk = ''; A.offerId = 0; A.skip = 0; A.knock = 0; A.stalls = 0; I.act = I.grab = I.crk = 0; I.btn.fill(0); V.prev = new Map(); V.yaw = Math.PI / 2; V.pitch = 0.42; }
+  function resetRun() { A.paused = false; A.hold = false; A.sc = 0; A.way = -1; A.route = null; A.rk = ''; A.offerId = 0; A.skip = 0; A.dwell = 0; A.noOffer = performance.now() + 5000; A.knock = 0; A.stalls = 0; I.act = I.grab = I.crk = 0; I.btn.fill(0); V.prev = new Map(); V.yaw = Math.PI / 2; V.pitch = 0.42; }
   function startSolo(kind) {
     Snd.audio();
     const S = G.newGame({ seed: (Math.random() * 2e9) | 0 || 1, mode: 0, cash: SAVE.cash, snack: SAVE.snack, crk: SAVE.crk, up: SAVE.up });
     S.sam = SAVE.sam.slice();
     A.S = S; A.mode = 'solo'; A.kind = kind; A.me = 0; resetRun(); show('game'); MV.setTod(SAVE.tod); hudMode();
     if (kind === 'story' && !SAVE.intro) { SAVE.intro = true; save(); A.hold = true; $('#ofT').textContent = 'Welcome to Lal Bangla'; $('#ofWho').textContent = 'Kanpur, on a warm afternoon'; $('#ofP').textContent = 'You step off the tempo on Shivkatra Avenue with one suitcase and a letter for your Mausi ji, who minds the counter at Bimal Pan Palace. This week the mohalla picks who gets the Sunehra Paan, the golden trophy for Lal Bangla\'s favourite person. Pappi Seth thinks it is already his. Walk into the gold marker to begin.'; $('#ofR').textContent = ''; A.offerId = -1; $('#ofNo').hidden = true; $('#offer').hidden = false; }
-    hint('walk', touch ? 'Push the stick to walk; all the way to run. Drag the screen to look around.' : 'WASD to move, drag the mouse to look around, E to ride anything with wheels.');
+    if (touch) { if (!SAVE.coach.foot && !A.hold) coach('foot'); } else hint('walk', 'WASD to move, drag the mouse to look around, E to get on anything with wheels.');
   }
   function keep() { const S = A.S; if (!S || A.mode !== 'solo') return; const p = S.p[0]; SAVE.cash = p.cash; SAVE.snack = p.snack; SAVE.crk = p.crk; SAVE.sam = S.sam.slice(); save(); }
   function toTitle() { keep(); if (A.mode === 'online') N_.leave(); A.mode = ''; engine(0); demo(); show('title'); }
   function demo() { A.S = G.newGame({ seed: 7, mode: 0 }); A.mode = ''; A.me = 0; V.prev = new Map(); MV.setTod(SAVE.tod); }
-  function hudMode() { const on = A.mode === 'online', vs = A.S && A.S.vs; $('#vs').hidden = !vs; $('#cash').hidden = !!vs && vs.k !== 4; $('#bag').hidden = !!vs; $('#net').textContent = ''; $('#mSlo').hidden = on; $('#cbF').hidden = on; $('#heatRow').hidden = true; $('#job').hidden = true; $('#drift').hidden = true; labK = ''; }
+  function hudMode() { const on = A.mode === 'online', vs = A.S && A.S.vs; $('#vs').hidden = !vs; $('#cash').hidden = !!vs && vs.k !== 4; $('#bag').hidden = !!vs; $('#net').textContent = ''; $('#mSlo').hidden = on; $('#cbF').classList.toggle('off', on); $('#cbF').hidden = on; $('#heatRow').hidden = true; $('#job').hidden = true; $('#drift').hidden = true; labK = ''; }
 
   /* ---------- jobs: offer, result ---------- */
   function offer(id) {
@@ -195,8 +196,16 @@
     const st = SAVE.stars[id] | 0, best = SAVE.best[id] | 0; $('#ofR').textContent = (J.pay ? 'Pays ₹' + J.pay + ' for each mirchi. ' : '') + (st ? 'Your best: ' + '🌶'.repeat(st) : '') + (best ? ' Best score: ' + best : '');
     $('#ofNo').hidden = false; $('#offer').hidden = false;
   }
-  $('#ofGo').onclick = () => { sfx.ui(); $('#offer').hidden = true; A.hold = false; const id = A.offerId; A.offerId = 0; if (id > 0) { G.startJob(A.S, id); onEv(A.S.ev); A.way = -1; A.rk = ''; Mu.play('job'); if (id === 8 || id === 17) hint('drift', 'Hold DRIFT while turning to slide. The longer the slide, the bigger the chain.'); } };
-  $('#ofNo').onclick = () => { sfx.ui(); $('#offer').hidden = true; A.hold = false; A.skip = A.offerId; A.offerId = 0; };
+  $('#ofGo').onclick = () => { sfx.ui(); $('#offer').hidden = true; A.hold = false; A.noOffer = performance.now() + 2500; const id = A.offerId; A.offerId = 0; if (id <= 0 && touch && !SAVE.coach.foot && A.mode === 'solo') coach('foot'); if (id > 0) { G.startJob(A.S, id); onEv(A.S.ev); A.way = -1; A.rk = ''; Mu.play('job'); if (id === 8 || id === 17) hint('drift', 'Hold DRIFT while turning to slide. The longer the slide, the bigger the chain.'); } };
+  $('#ofNo').onclick = () => { sfx.ui(); $('#offer').hidden = true; A.hold = false; A.skip = A.offerId; A.offerId = 0; if (touch && !SAVE.coach.foot && A.mode === 'solo') coach('foot'); };
+  /* caught: a proper slip of paper, with the havaldar's opinion */
+  function bust(fine) {
+    const n = (A.bustN = (A.bustN | 0) + 1); $('#buWho').textContent = BUSTWHO[n % BUSTWHO.length]; $('#buP').textContent = BUST[(A.tick + n) % BUST.length];
+    $('#buX').textContent = fine ? 'Fine paid: ₹' + fine + '. You are let off outside the chowki, and the lamps are out.' : 'Your pockets are empty, so he lets you off with a lecture. You are back outside the chowki.';
+    $('#bust').hidden = false; clearTimeout(A.bustT);
+    if (A.mode === 'solo') A.hold = true; else A.bustT = setTimeout(() => { $('#bust').hidden = true; }, 3800);
+  }
+  $('#buOk').onclick = () => { sfx.ui(); clearTimeout(A.bustT); $('#bust').hidden = true; if (A.mode === 'solo') A.hold = !$('#res').hidden || !$('#offer').hidden; A.noOffer = performance.now() + 3000; };
   const total = () => { let t = 0; for (let k = 1; k <= 10; k++) t += SAVE.stars[k] | 0; return t; };
   function result(e) {
     const S = A.S, m = S.m, id = m.id, won = e.t === 'win', j = JT[id]; A.hold = true; A.resId = id;
@@ -214,7 +223,7 @@
     } else { $('#rsP').textContent = WHY[e.n] || 'It did not work out.'; REC.solo('job', false); }
     $('#rsX').textContent = extra; $('#rsRe').textContent = won ? 'Do it again' : 'Try again'; $('#res').hidden = false; keep();
   }
-  $('#rsOk').onclick = () => { sfx.ui(); $('#res').hidden = true; A.hold = false; if (A.S) A.S.m = { k: 0 }; Mu.play('town'); };
+  $('#rsOk').onclick = () => { sfx.ui(); $('#res').hidden = true; A.hold = false; A.noOffer = performance.now() + 6000; A.dwell = 0; if (A.S) A.S.m = { k: 0 }; Mu.play('town'); };
   $('#rsRe').onclick = () => { sfx.ui(); $('#res').hidden = true; A.hold = false; G.startJob(A.S, A.resId); onEv(A.S.ev); };
 
   /* ---------- what just happened ---------- */
@@ -240,14 +249,14 @@
         case 'bang': sfx.bang(vol({ x: e.x, y: e.y }) || 0.15); break;
         case 'smash': { const v = vol({ x: e.x, y: e.y }); if (v) sfx.scat(v, e.k); break; }
         case 'dip': sfx.splash(vol({ x: e.x, y: e.y }) || 0.2); if (mine) { toast('Chhapaak!', 1500); feat('dip'); } break;
-        case 'borrow': if (mine) { sfx.grab(); if (e.big) bark('Driver', ['Arre! That is my scooter!', 'Oye! Bring it back by dinner!', 'Again? Third time this week!'][A.tick % 3]); hintDone('ride'); hint('drive', touch ? 'Stick up to go, sideways to steer, down to brake. DRIFT slides, TURBO bursts.' : 'W to go, A/D to steer, S or Space to brake, X to drift, Shift for turbo, H for the horn.'); } break;
+        case 'borrow': if (mine) { sfx.grab(); if (e.big) bark('Driver', ['Arre! That is my scooter!', 'Oye! Bring it back by dinner!', 'Again? Third time this week!'][A.tick % 3]); hintDone('ride'); if (touch) { if (!SAVE.coach.drive && A.mode === 'solo') setTimeout(() => { if (A.scr === 'game' && inVeh() && !A.hold && !A.paused) coach('drive'); }, 500); } else hint('drive', 'W or the up arrow goes, A and D steer, Space brakes, X drifts, Shift is turbo.'); } break;
         case 'bail': if (mine) { feat('bail'); toast('Filmy exit!', 1400); } break;
         case 'air': if (mine && e.n >= 72) feat('air'); break;
         case 'ramp': if (by) sfx.jump(); break;
         case 'vland': if (by) sfx.thud(1); break;
         case 'heat': if (mine) { sfx.heat(); toast(['', 'Someone is tutting.', 'A whistle blows!', 'Constables on the way!', 'A jeep is coming!', 'Full laal-batti!'][e.n] || 'Uh oh.', 1700); hint('heat', 'Red lamps! Get out of sight of the constables until the chip says HIDDEN, and stay there.'); } break;
         case 'clear': if (mine) { sfx.clear(); toast('They have lost interest.', 1700); hintDone('heat'); } break;
-        case 'bust': if (mine) { sfx.bust(); D.vib([60, 40, 60]); toast('Challan!', 2200); bark('Havaldar', BUST[A.tick % BUST.length] + (e.n ? ' Fine: ₹' + e.n + '.' : ' Pockets empty? Go on then.')); keep(); } break;
+        case 'bust': if (mine) { sfx.bust(); D.vib([60, 40, 60]); bust(e.n | 0); keep(); } break;
         case 'bribe': if (mine) { sfx.coin(); feat('bribe'); bark('Havaldar', 'Hm. Still warm. ...I saw nothing.'); } break;
         case 'nobribe': if (mine) bark('Havaldar', e.n ? 'This is a three-samosa matter at least. Come with me.' : 'No samosa, no mercy.'); break;
         case 'paint': if (mine) { sfx.coin(); toast('Fresh paint. Who, me?', 1800); } break;
@@ -284,25 +293,26 @@
     if (KEYMAP[k]) { I.keys[KEYMAP[k]] = 1; e.preventDefault(); return; }
     if (e.repeat) return;
     if (k === 'KeyE' || k === 'Enter') I.act++; else if (k === 'KeyG') press(3); else if (k === 'KeyQ') press(4); else if (k === 'Space') { I.keys.sp = 1; e.preventDefault(); } else if (k === 'KeyF' || k === 'KeyH') I.keys.f = 1; else if (k === 'KeyX') I.keys.x = 1; else if (k === 'ShiftLeft' || k === 'ShiftRight') I.keys.sh = 1; else if (k === 'KeyC') I.keys.c = 1;
-    else if ((k === 'KeyM' || k === 'Escape' || k === 'KeyP') && A.scr === 'game') { if ($('#pause').hidden) pause('map'); else unpause(); }
+    else if ((k === 'KeyM' || k === 'Escape' || k === 'KeyP') && A.scr === 'game') { if (!$('#coach').hidden) coachEnd(); else if ($('#pause').hidden) pause('map'); else unpause(); }
   });
   addEventListener('keyup', e => { const k = e.code; if (KEYMAP[k]) I.keys[KEYMAP[k]] = 0; else if (k === 'Space') I.keys.sp = 0; else if (k === 'KeyF' || k === 'KeyH') I.keys.f = 0; else if (k === 'KeyX') I.keys.x = 0; else if (k === 'ShiftLeft' || k === 'ShiftRight') I.keys.sh = 0; else if (k === 'KeyC') I.keys.c = 0; });
   addEventListener('blur', () => { I.keys = {}; I.btn.fill(0); I.sx = I.sy = 0; });
   const inVeh = () => A.S && A.S.p[A.me] && A.S.p[A.me].v >= 0;
   function press(s) { if (s === 0) I.act++; else if (!inVeh() && s === 3) I.grab++; else if (!inVeh() && s === 4) I.crk++; }
+  const tap = n => { try { if (navigator.vibrate) navigator.vibrate(n); } catch (e) {} };
   document.querySelectorAll('.cb').forEach(b => {
     const s = +b.dataset.s;
-    b.addEventListener('pointerdown', e => { e.preventDefault(); if (A.edit) return; Snd.audio(); try { b.setPointerCapture(e.pointerId); } catch (x) {} I.btn[s] = 1; b.classList.add('dn'); press(s); });
+    b.addEventListener('pointerdown', e => { e.preventDefault(); if (A.edit) return; Snd.audio(); try { b.setPointerCapture(e.pointerId); } catch (x) {} I.btn[s] = 1; b.classList.add('dn'); tap(s === 0 || s === 6 ? 14 : 9); press(s); });
     const up = () => { I.btn[s] = 0; b.classList.remove('dn'); }; b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('lostpointercapture', up);
   });
   { const st = $('#stick'), nub = st.firstElementChild;
     const mv = e => { const r = st.getBoundingClientRect(), R = r.width / 2; let x = (e.clientX - r.left - R) / (R * 0.72), y = (e.clientY - r.top - R) / (R * 0.72); const m = Math.hypot(x, y); if (m > 1) { x /= m; y /= m; } I.sx = x; I.sy = y; nub.style.transform = `translate(${x * R * 0.6}px,${y * R * 0.6}px)`; };
-    st.addEventListener('pointerdown', e => { e.preventDefault(); if (A.edit) return; Snd.audio(); try { st.setPointerCapture(e.pointerId); } catch (x) {} I.sid = e.pointerId; mv(e); });
+    st.addEventListener('pointerdown', e => { e.preventDefault(); if (A.edit) return; Snd.audio(); try { st.setPointerCapture(e.pointerId); } catch (x) {} I.sid = e.pointerId; mv(e); if (!SAVE.hints.stick) { SAVE.hints.stick = 1; save(); } st.classList.add('used'); });
     st.addEventListener('pointermove', e => { if (e.pointerId === I.sid) mv(e); });
     const up = e => { if (e.pointerId !== I.sid) return; I.sid = -1; I.sx = I.sy = 0; nub.style.transform = ''; }; st.addEventListener('pointerup', up); st.addEventListener('pointercancel', up); }
   { const cv = $('#cv'); let looked = 0;
     cv.addEventListener('pointerdown', e => { if (A.scr !== 'game' || I.look >= 0) return; Snd.audio(); I.look = e.pointerId; I.lx = e.clientX; I.ly = e.clientY; A.drag = true; try { cv.setPointerCapture(e.pointerId); } catch (x) {} });
-    cv.addEventListener('pointermove', e => { if (e.pointerId !== I.look) return; V.yaw += (e.clientX - I.lx) * 0.0075; V.pitch = Math.max(0.1, Math.min(1.25, V.pitch + (e.clientY - I.ly) * 0.005)); I.lx = e.clientX; I.ly = e.clientY; if (++looked > 20) hintDone('walk'); });
+    cv.addEventListener('pointermove', e => { if (e.pointerId !== I.look) return; V.yaw += (e.clientX - I.lx) * 0.0075; V.pitch = Math.max(0.1, Math.min(1.25, V.pitch + (e.clientY - I.ly) * 0.005)); I.lx = e.clientX; I.ly = e.clientY; if (++looked > 20) { hintDone('walk'); if (!SAVE.hints.look) { SAVE.hints.look = 1; save(); } $('#lookHint').classList.add('used'); } });
     const up = e => { if (e.pointerId === I.look) { I.look = -1; A.drag = false; } }; cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up); }
   function onTilt(e) { if (e.beta == null) return; const o = (screen.orientation && screen.orientation.angle) || window.orientation || 0, v = o === 90 ? e.beta : o === 270 || o === -90 ? -e.beta : e.gamma; if (I.tilt0 == null) I.tilt0 = v; I.tilt = Math.max(-1, Math.min(1, (v - I.tilt0) / 26)); }
   async function tiltOn(on) { if (!on) { removeEventListener('deviceorientation', onTilt); I.tiltOn = false; return true; } try { if (window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission === 'function') { const r = await DeviceOrientationEvent.requestPermission(); if (r !== 'granted') return false; } } catch (e) { return false; } if (!window.DeviceOrientationEvent || !touch) return false; I.tilt0 = null; addEventListener('deviceorientation', onTilt); I.tiltOn = true; return true; }
@@ -314,8 +324,8 @@
       const m = Math.hypot(sx, sy); if (m > 0.18) { const ang = V.yaw + Math.atan2(sx, -sy), dir = Math.round(ang / TAU * 64) & 63, mag = (kx || ky) ? (K.sh ? 1 : 2) : m > 0.74 ? 2 : 1; bits = dir | (mag << 6); }
       bits |= 8 << 8; if (B[1] || K.sp) bits |= 1 << 14; if (B[2] || K.f) bits |= 1 << 15;
     } else {
-      const tilt = SAVE.set.steer === 'tilt' && I.tiltOn && !(kx || ky); let s = tilt ? I.tilt : sx; const sens = [0.72, 1, 1.3][SAVE.set.sens] || 1; s = Math.sign(s) * Math.pow(Math.abs(s), 1.25) * sens; const steer = Math.max(-7, Math.min(7, Math.round(s * 7)));
-      const brake = sy > 0.35 || B[1] || K.sp, gas = !brake && (sy < -0.25 || tilt);
+      const tilt = SAVE.set.steer === 'tilt' && I.tiltOn && !(kx || ky), arr = (B[8] ? 1 : 0) - (B[7] ? 1 : 0); I.arrow = arr ? Math.max(-1, Math.min(1, I.arrow + arr * 0.09 + (Math.sign(I.arrow) !== arr ? arr * 0.2 : 0))) : Math.abs(I.arrow) < 0.2 ? 0 : I.arrow * 0.6; let s = tilt ? I.tilt : I.arrow ? I.arrow : sx; const sens = [0.72, 1, 1.3][SAVE.set.sens] || 1; s = Math.sign(s) * Math.pow(Math.abs(s), 1.25) * sens; const steer = Math.max(-7, Math.min(7, Math.round(s * 7)));
+      const brake = sy > 0.35 || B[1] || K.sp, gas = !brake && (sy < -0.25 || tilt || B[6] || K.u || (SAVE.set.auto && touch));
       bits = ((steer + 8) << 8) | (gas ? 1 << 12 : 0) | (brake ? 1 << 13 : 0); if (B[2] || K.f) bits |= 1 << 15; if (B[3] || K.x) bits |= 1 << 16; if (B[4] || K.sh) bits |= 1 << 17;
     }
     if ((B[5] || K.c) && A.mode === 'solo') bits |= 1 << 18;
@@ -324,14 +334,30 @@
 
   /* ---------- the HUD ---------- */
   const fmt = t => { t = Math.max(0, Math.ceil(t / 60)); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); };
-  const LAB = [['RIDE', 'JUMP', 'SHOVE', 'GRAB', 'BOOM', 'SLO'], ['EXIT', 'BRAKE', 'HORN', 'DRIFT', 'TURBO', 'SLO']];
+  const VNAME = ['Scooter', 'Auto', 'Car', 'Cycle', 'Tempo', 'Jeep'];
+  const setBtn = (id, icon, word) => { const b = $(id); b.querySelector('use').setAttribute('href', '#i-' + icon); const sp = b.querySelector('span'); if (sp.firstElementChild) sp.firstElementChild.textContent = word; else sp.textContent = word; };
   let labK = '';
   function hud() {
     const S = A.S, p = S.p[A.me], veh = p.v >= 0, M = G.map;
-    let a0 = veh ? 'EXIT' : 'RIDE';
-    if (!veh) { if (p.heat > 0 && S.q.some(q => q.k === 1 && q.st === 0 && Math.hypot(q.x - p.x, q.y - p.y) < 3600)) a0 = 'BRIBE'; else if (!S.v.some(v => v.k >= 0 && Math.hypot(v.x - p.x, v.y - p.y) - G.VT[v.k].r < 1900) && M.vend.some(s => Math.hypot(s.x - p.x, s.y - p.y) < 4200)) a0 = 'BUY'; }
-    const k = (veh ? 1 : 0) + a0 + (p.ca ? 'T' : '') + p.crk;
-    if (k !== labK) { labK = k; const L = LAB[veh ? 1 : 0]; ['A', 'B', 'C', 'D', 'E', 'F'].forEach((c, i) => { $('#cb' + c).textContent = i === 0 ? a0 : i === 3 && !veh && p.ca ? 'THROW' : i === 4 && !veh ? 'BOOM ' + p.crk : L[i]; }); }
+    // the gold button only shows when there is something to do with it, and says what
+    let a0 = '', a1 = '', ai = 'getin';
+    if (veh) { a0 = 'Get out'; ai = 'exit'; a1 = VNAME[S.v[p.v].k] || ''; }
+    else if (p.heat > 0 && S.q.some(q => q.k === 1 && q.st === 0 && Math.hypot(q.x - p.x, q.y - p.y) < 3600)) { a0 = 'Bribe'; a1 = 'one samosa'; ai = 'bribe'; }
+    else { let bv = null, bd = 1900; for (const v of S.v) if (v.k >= 0) { const d = Math.hypot(v.x - p.x, v.y - p.y) - G.VT[v.k].r; if (d < bd) { bd = d; bv = v; } }
+      if (bv) { a0 = 'Get in'; a1 = VNAME[bv.k] || ''; } else if (M.vend.some(s => Math.hypot(s.x - p.x, s.y - p.y) < 4200)) { a0 = 'Buy'; a1 = 'snack stall'; ai = 'buy'; } }
+    let grab = 0; if (!veh) { if (p.ca) grab = 2; else { for (const q of S.q) if (q.k >= 0 && Math.hypot(q.x - p.x, q.y - p.y) < 2600) { grab = 1; break; }
+      if (!grab) { const tx = Math.floor(p.x / G.T), ty = Math.floor(p.y / G.T), PK = G.PK; for (let dy = -1; dy <= 1 && !grab; dy++) for (let dx = -1; dx <= 1 && !grab; dx++) { const x = tx + dx, y = ty + dy; if (x < 0 || y < 0 || x >= N || y >= N) continue; const L = M.pt[y * N + x]; if (L) for (const n of L) { const pr = M.props[n]; if ((pr.k === PK.crate || pr.k === PK.matka || pr.k === PK.cone || pr.k === PK.bin) && !S.pr[n] && Math.hypot(pr.x - p.x, pr.y - p.y) < 2900) { grab = 1; break; } } } } } }
+    const k = (veh ? 1 : 0) + a0 + a1 + grab + '.' + p.crk + (A.mode === 'online' ? 'o' : '') + SAVE.set.steer + (SAVE.set.auto ? 'a' : '');
+    if (k !== labK) { labK = k; document.body.classList.toggle('veh', veh); document.body.classList.toggle('arrows', SAVE.set.steer === 'arrows'); document.body.classList.toggle('tilt', SAVE.set.steer === 'tilt');
+      const pr = $('#prompt'); pr.classList.toggle('off', !a0); if (a0) { setBtn('#prompt', ai, a0); pr.querySelector('small').textContent = a1; }
+      $('#cbB').className = 'cb ' + (veh ? 'stop' : 'go'); $('#cbC').className = 'cb ' + (veh ? 'time' : 'stop');
+      if (veh) { setBtn('#cbB', 'brake', 'Brake'); setBtn('#cbC', 'horn', 'Horn'); setBtn('#cbD', 'drift', 'Drift'); setBtn('#cbE', 'turbo', 'Turbo'); }
+      else { setBtn('#cbB', 'jump', 'Jump'); setBtn('#cbC', 'shove', 'Shove'); setBtn('#cbD', grab === 2 ? 'throw' : 'grab', grab === 2 ? 'Throw' : 'Grab'); setBtn('#cbE', 'boom', 'Boom'); }
+      $('#cbD').classList.toggle('off', !veh && !grab); $('#cbE').classList.toggle('off', !veh && !p.crk); $('#cbE').querySelector('em').hidden = veh; $('#cbE').querySelector('em').textContent = p.crk;
+      $('#cbG').classList.toggle('off', !!SAVE.set.auto); $('#cbF').classList.toggle('off', A.mode === 'online');
+      $('#stickLab').textContent = veh ? 'STEER' : 'MOVE'; if (veh && !SAVE.hints.steer) $('#stick').classList.remove('used'); else if (SAVE.hints.stick) $('#stick').classList.add('used'); if (veh && I.sid >= 0 && !SAVE.hints.steer) { SAVE.hints.steer = 1; save(); }
+      if (SAVE.hints.look) $('#lookHint').classList.add('used'); applyLayout(); }
+    if (veh) { $('#cbE').classList.toggle('dim', p.bst < 60); if (I.sid >= 0 && !SAVE.hints.steer) { SAVE.hints.steer = 1; save(); $('#stick').classList.add('used'); } }
     $('#cash').textContent = '₹' + p.cash; $('#bag').textContent = '🥟 ' + p.snack + '  ·  🧨 ' + p.crk;
     const L = G.level(p.heat), hr = $('#heatRow'); hr.hidden = !L;
     if (L) { const lamps = $('#lamps'); lamps.classList.toggle('hot', !!p.seen); [...lamps.children].forEach((c, i) => c.classList.toggle('on', i < L)); const sn = $('#seen'); sn.textContent = p.seen ? 'SEEN' : 'HIDDEN'; sn.classList.toggle('yes', !!p.seen); }
@@ -341,7 +367,7 @@
     const jb = $('#job'), m = S.m;
     if (A.mode === 'solo' && m.k && !m.res) {
       jb.hidden = false; jb.textContent = ''; const j = JT[m.id]; let t = j.go, x = '';
-      if (m.id === 1 && !veh) t = 'Hop on Mausi ji\'s scooter: stand next to it and tap RIDE';
+      if (m.id === 1 && !veh) t = touch ? 'Hop on Mausi ji\'s scooter: stand next to it and tap the gold Get in button' : 'Hop on Mausi ji\'s scooter: stand next to it and press E';
       if (m.k === 1) x = m.i + '/' + m.p.length + ((m.f & G.F.CARE) && S.v[m.v] ? ' · paint ' + S.v[m.v].hp + '%' : '') + ((m.f & G.F.RIVAL) ? ' · Seth ' + m.j + '/' + m.p.length : '');
       else if (m.k === 2) { t = !veh ? 'Get on something with wheels' : p.fs === 1 ? 'Stop beside the waving passenger' : 'Drop them at the gold beam. Gently!'; x = (m.need < 99 ? p.fn + '/' + m.need : p.fn + ' fares') + (p.fs === 2 ? ' · comfort ' + p.fc + '%' : ''); }
       else if (m.k === 3 || m.k === 4) x = m.sc + (m.goal ? '/' + m.goal : '') + ' pts' + (m.k === 4 && m.c > 0 && m.c2 > 1 ? ' · chain ×' + m.c2 : '');
@@ -383,32 +409,65 @@
   }
   document.querySelectorAll('#pause .tabs .chip').forEach(c => c.onclick = () => { sfx.ui(); setTab(c.dataset.tab); });
   $('#pauseB').onclick = () => { sfx.ui(); pause('map'); }; $('#mini').addEventListener('pointerdown', () => { if (!A.edit) pause('map'); });
+  $('#miniBig').addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); sfx.ui(); SAVE.hints.bigmap = SAVE.hints.bigmap ? 0 : 1; save(); document.body.classList.toggle('bigmap', !!SAVE.hints.bigmap); });
   $('#pzGo').onclick = () => { sfx.ui(); unpause(); }; $('#pzQuit').onclick = () => { sfx.ui(); toTitle(); };
   $('#pzQuitJob').onclick = () => { sfx.ui(); G.failJob(A.S, 9); A.S.m = { k: 0 }; A.resT = 0; unpause(); };
+
+  /* ---------- the tour of the controls: one ring, one sentence, one thing at a time ---------- */
+  const COACH = {
+    foot: [['#stick', 'Walk', 'Push this to walk. Push it all the way to run.'], ['#lookHint', 'Look around', 'Drag anywhere on the picture to turn the camera.', 1], ['#cbB', 'Jump and Shove', 'Green jumps. Red gives whatever is in front of you a good shove.', '#cbC'], ['#prompt', 'The gold button', 'It appears when there is something to do, and says what: Get in, Buy, Bribe. Stand by a scooter to see it.', 2], ['#mini', 'The map', 'Tap the map to open it and pick a place. The round button makes it bigger.', '#miniBig'], ['#tr', 'Money and trouble', 'Your rupees live here. Cause a scene and red lamps light up below them: get out of sight until they go out.']],
+    drive: [['#stick', 'Steer', 'Push left and right to steer. Settings has arrow buttons or tilt if you prefer.', 3], ['#cbG', 'Go', 'Hold the green pedal to drive.'], ['#cbB', 'Brake', 'The red pedal brakes, then reverses once you have stopped.'], ['#cbD', 'Drift, Turbo, Horn', 'Hold Drift in a corner to slide. Turbo is a short burst. The horn moves people. It does not move cows.', '#cbC'], ['#prompt', 'Get out', 'The gold button lets you hop off again.']] };
+  function coach(kind) {
+    if (!touch || A.scr !== 'game') return; A.coach = { kind, i: 0, held: A.mode === 'solo' && !A.hold }; if (A.coach.held) A.hold = true; I.btn.fill(0); I.sx = I.sy = 0; $('#coach').hidden = false; coachStep();
+  }
+  function coachStep() {
+    const c = A.coach, L = COACH[c.kind], st = L[c.i]; let e = $(st[0]), fake = false;
+    if (st[3] === 3 && SAVE.set.steer === 'arrows') e = $('#steer');
+    if (e.id === 'lookHint') e.classList.remove('used'); if (e.classList.contains('off')) { e.classList.remove('off'); fake = true; c.fake = e; }
+    let r = e.getBoundingClientRect(); if (typeof st[3] === 'string') { const r2 = $(st[3]).getBoundingClientRect(); if (r2.width) r = { left: Math.min(r.left, r2.left), top: Math.min(r.top, r2.top), right: Math.max(r.right, r2.right), bottom: Math.max(r.bottom, r2.bottom) }; }
+    if (!r.right || r.right - r.left < 4) r = { left: innerWidth / 2 - 60, right: innerWidth / 2 + 60, top: innerHeight / 2 - 30, bottom: innerHeight / 2 + 30 };
+    const ring = $('#coachRing'), pad = 8; ring.style.left = r.left - pad + 'px'; ring.style.top = r.top - pad + 'px'; ring.style.width = r.right - r.left + pad * 2 + 'px'; ring.style.height = r.bottom - r.top + pad * 2 + 'px';
+    $('#coachT').textContent = st[1]; $('#coachP').textContent = st[2]; $('#coachN').textContent = (c.i + 1) + ' of ' + L.length; $('#coachNext').textContent = c.i === L.length - 1 ? 'Got it' : 'Next';
+    const card = $('#coachCard'), cw = card.offsetWidth, ch = card.offsetHeight, cx = (r.left + r.right) / 2, cy = (r.top + r.bottom) / 2; let x, y;
+    if (innerWidth > innerHeight) { x = cx < innerWidth / 2 ? r.right + 20 : r.left - 20 - cw; y = cy - ch / 2; if (x < 8 || x + cw > innerWidth - 8) { x = cx - cw / 2; y = cy < innerHeight / 2 ? r.bottom + 18 : r.top - 18 - ch; } }
+    else { x = cx - cw / 2; y = cy < innerHeight / 2 ? r.bottom + 18 : r.top - 18 - ch; }
+    card.style.left = Math.max(8, Math.min(innerWidth - cw - 8, x)) + 'px'; card.style.top = Math.max(8, Math.min(innerHeight - ch - 8, y)) + 'px';
+  }
+  function coachEnd() { const c = A.coach; if (!c) return; if (c.fake) { labK = ''; c.fake = null; } $('#coach').hidden = true; if (c.held) A.hold = false; SAVE.coach[c.kind] = 1; save(); A.coach = null; labK = ''; A.noOffer = performance.now() + 2500; if (SAVE.hints.look) $('#lookHint').classList.add('used'); }
+  $('#coachNext').onclick = () => { sfx.ui(); const c = A.coach; if (!c) return; if (c.fake) { c.fake.classList.add('off'); c.fake = null; } if (++c.i >= COACH[c.kind].length) coachEnd(); else coachStep(); };
+  $('#coachSkip').onclick = () => { sfx.ui(); if (A.coach && A.coach.fake) A.coach.fake.classList.add('off'); coachEnd(); };
+  /* the picture of the controls in How to play */
+  { const ic = n => '<svg class="ic" viewBox="0 0 24 24"><use href="#i-' + n + '"/></svg>', u = (x, y, w, col, icon, word, h) => '<u style="right:' + x + 'px;bottom:' + y + 'px;width:' + w + 'px;height:' + (h || w) + 'px;background:' + col + (h ? ';border-radius:9px' : '') + '">' + ic(icon) + word + '</u>';
+    const stick = lab => '<u style="left:10px;bottom:10px;width:58px;height:58px;background:#1b144088;color:#fff4d8">' + lab + '</u>';
+    $('#dia').innerHTML = '<div><h4>On foot</h4>' + stick('MOVE') + '<q style="left:34%;top:34px">drag to look</q>' + u(8, 8, 44, '#58d67a', 'jump', 'Jump') + u(56, 8, 38, '#ff6f5e', 'shove', 'Shove') + u(8, 56, 36, '#ff9ac8', 'grab', 'Grab') + u(48, 52, 34, '#fff4d8', 'boom', 'Boom') + u(98, 14, 32, '#8fd8ff', 'slo', 'Slo') + '<u style="right:8px;bottom:98px;width:74px;height:26px;border-radius:13px;background:#ffc93c;flex-direction:row;gap:3px">' + ic('getin') + 'Get in</u></div>' +
+      '<div><h4>Driving</h4>' + stick('STEER') + u(8, 8, 46, '#58d67a', 'go', 'Go', 54) + u(58, 8, 40, '#ff6f5e', 'brake', 'Brake', 46) + u(8, 66, 32, '#ff9ac8', 'drift', 'Drift') + u(43, 66, 32, '#fff4d8', 'turbo', 'Turbo') + u(78, 66, 32, '#ff6f5e', 'horn', 'Horn') + '<u style="right:8px;bottom:104px;width:74px;height:26px;border-radius:13px;background:#ffc93c;flex-direction:row;gap:3px">' + ic('exit') + 'Get out</u></div>'; }
 
   /* ---------- settings ---------- */
   function settings(root) {
     root.textContent = ''; const g = el('div', 'setg');
     const row = (label, opts, cur, fn) => { const d = el('div'), c = el('div', 'chips'); d.append(el('span', '', label), c); for (const [v, t] of opts) { const b = el('button', 'chip' + (v === cur ? ' on' : ''), t); b.onclick = async () => { sfx.ui(); const msg = await fn(v); settings(root); if (msg) { const m = $('#setMsg'); if (m) m.textContent = msg; } }; c.append(b); } g.append(d); };
-    row('Steering', [['stick', 'Stick'], ['tilt', 'Tilt the phone']], SAVE.set.steer, async v => { let msg = ''; if (v === 'tilt') { const ok = await tiltOn(true); if (!ok) { v = 'stick'; msg = 'Tilt is not available on this device.'; } } else tiltOn(false); SAVE.set.steer = v; save(); return msg; });
+    row('Steering', [['stick', 'Stick'], ['arrows', 'Arrow buttons'], ['tilt', 'Tilt the phone']], SAVE.set.steer, async v => { let msg = ''; if (v === 'tilt') { const ok = await tiltOn(true); if (!ok) { v = 'stick'; msg = 'Tilt is not available on this device.'; } } else tiltOn(false); SAVE.set.steer = v; save(); return msg; });
     row('Steering strength', [[0, 'Soft'], [1, 'Normal'], [2, 'Strong']], SAVE.set.sens, v => { SAVE.set.sens = v; save(); });
+    row('Go pedal', [[false, 'I press it'], [true, 'Auto-go']], !!SAVE.set.auto, v => { SAVE.set.auto = v; save(); labK = ''; });
     row('Buttons on the', [[false, 'Right'], [true, 'Left']], !!SAVE.set.left, v => { SAVE.set.left = v; save(); applyLayout(); });
     row('Graphics', [['auto', 'Auto'], ['low', 'Fastest'], ['med', 'Medium'], ['high', 'Best']], SAVE.set.gfx, v => { SAVE.set.gfx = v; save(); A.low = 0; MV.setQuality(v === 'auto' ? (touch ? 'med' : 'high') : v); });
     row('Time of day', [[0, 'Afternoon'], [1, 'Golden hour'], [2, 'Night']], SAVE.tod, v => { SAVE.tod = v; save(); MV.setTod(v); });
     row('Sound', [[true, 'On'], [false, 'Off']], !!Snd.on, v => { Snd.audio(); Snd.set(v); });
     row('Music', [[true, 'On'], [false, 'Off']], !!Mu.state().on, v => { Snd.audio(); Mu.set(v); });
-    const d = el('div'), b = el('button', 'b sm alt', 'Move the buttons'); b.onclick = () => { sfx.ui(); editOn(); }; d.append(el('span', '', 'Touch layout'), b); g.append(d);
+    const d = el('div'), b = el('button', 'b sm alt', 'Move the buttons'); b.onclick = () => { sfx.ui(); editOn(); }; d.append(el('span', '', 'Touch layout'), b); if (A.scr === 'game' && touch) { const c = el('button', 'b sm alt', 'Show me the controls'); c.id = 'ctlShow'; c.style.marginLeft = '6px'; c.onclick = () => { sfx.ui(); unpause(); coach(inVeh() ? 'drive' : 'foot'); }; d.append(c); } g.append(d);
     const m = el('p', 'dim'); m.id = 'setMsg'; m.style.minHeight = '1.3em'; root.append(g, m);
   }
-  function applyLayout() { document.body.classList.toggle('left', !!SAVE.set.left); document.querySelectorAll('[data-mv]').forEach(e => { const o = SAVE.set.btn[e.dataset.mv]; e.style.translate = o ? (o.x | 0) + 'px ' + (o.y | 0) + 'px' : ''; }); }
-  function editOn() { A.edit = true; A.editFrom = A.scr; document.body.classList.add('edit'); for (const s of SCR) $('#' + s).hidden = true; $('#pause').hidden = true; $('#hud').hidden = false; $('#editBar').hidden = false; }
-  $('#edDone').onclick = () => { A.edit = false; document.body.classList.remove('edit'); $('#editBar').hidden = true; save(); if (A.editFrom === 'game') { A.scr = 'game'; pause('opts'); } else { settings($('#setBody')); show('set'); } };
+  const mvKey = e => e.dataset.mv + (e.classList.contains('cb') && document.body.classList.contains('veh') ? 'v' : '');
+  function applyLayout() { document.body.classList.toggle('left', !!SAVE.set.left); document.body.classList.toggle('touch', touch); document.body.classList.toggle('bigmap', !!SAVE.hints.bigmap); document.querySelectorAll('[data-mv]').forEach(e => { const o = SAVE.set.btn[mvKey(e)]; e.style.translate = o ? (o.x | 0) + 'px ' + (o.y | 0) + 'px' : ''; }); }
+  function editOn() { A.edit = true; A.editFrom = A.scr; A.editVeh = document.body.classList.contains('veh'); document.body.classList.add('edit'); for (const s of SCR) $('#' + s).hidden = true; $('#pause').hidden = true; $('#hud').hidden = false; $('#editBar').hidden = false; $('#edMode').textContent = A.editVeh ? 'Show on foot' : 'Show driving'; applyLayout(); }
+  $('#edMode').onclick = () => { const v = !document.body.classList.contains('veh'); document.body.classList.toggle('veh', v); $('#edMode').textContent = v ? 'Show on foot' : 'Show driving'; applyLayout(); };
+  $('#edDone').onclick = () => { A.edit = false; document.body.classList.remove('edit'); document.body.classList.toggle('veh', !!A.editVeh); labK = ''; $('#editBar').hidden = true; save(); applyLayout(); if (A.editFrom === 'game') { A.scr = 'game'; pause('opts'); } else { document.body.classList.remove('veh'); settings($('#setBody')); show('set'); } };
   $('#edReset').onclick = () => { SAVE.set.btn = {}; save(); applyLayout(); };
   document.querySelectorAll('[data-mv]').forEach(e => {
     let id = -1, sx = 0, sy = 0, ox = 0, oy = 0;
-    e.addEventListener('pointerdown', ev => { if (!A.edit) return; ev.preventDefault(); ev.stopPropagation(); id = ev.pointerId; try { e.setPointerCapture(id); } catch (x) {} const o = SAVE.set.btn[e.dataset.mv] || { x: 0, y: 0 }; sx = ev.clientX; sy = ev.clientY; ox = o.x | 0; oy = o.y | 0; }, true);
-    e.addEventListener('pointermove', ev => { if (!A.edit || ev.pointerId !== id) return; const x = Math.max(-innerWidth, Math.min(innerWidth, ox + ev.clientX - sx)), y = Math.max(-innerHeight, Math.min(innerHeight, oy + ev.clientY - sy)); SAVE.set.btn[e.dataset.mv] = { x: Math.round(x), y: Math.round(y) }; e.style.translate = Math.round(x) + 'px ' + Math.round(y) + 'px'; });
-    const up = ev => { if (ev.pointerId !== id) return; id = -1; const r = e.getBoundingClientRect(); if (r.right < 30 || r.bottom < 30 || r.left > innerWidth - 30 || r.top > innerHeight - 30) { delete SAVE.set.btn[e.dataset.mv]; e.style.translate = ''; } }; e.addEventListener('pointerup', up); e.addEventListener('pointercancel', up);
+    e.addEventListener('pointerdown', ev => { if (!A.edit) return; ev.preventDefault(); ev.stopPropagation(); id = ev.pointerId; try { e.setPointerCapture(id); } catch (x) {} const o = SAVE.set.btn[mvKey(e)] || { x: 0, y: 0 }; sx = ev.clientX; sy = ev.clientY; ox = o.x | 0; oy = o.y | 0; }, true);
+    e.addEventListener('pointermove', ev => { if (!A.edit || ev.pointerId !== id) return; const x = Math.max(-innerWidth, Math.min(innerWidth, ox + ev.clientX - sx)), y = Math.max(-innerHeight, Math.min(innerHeight, oy + ev.clientY - sy)); SAVE.set.btn[mvKey(e)] = { x: Math.round(x), y: Math.round(y) }; e.style.translate = Math.round(x) + 'px ' + Math.round(y) + 'px'; });
+    const up = ev => { if (ev.pointerId !== id) return; id = -1; const r = e.getBoundingClientRect(); if (r.right < 30 || r.bottom < 30 || r.left > innerWidth - 30 || r.top > innerHeight - 30) { delete SAVE.set.btn[mvKey(e)]; e.style.translate = ''; } }; e.addEventListener('pointerup', up); e.addEventListener('pointercancel', up);
   });
 
   /* ---------- wardrobe and garage ---------- */
@@ -437,7 +496,7 @@
   /* ---------- two phones ---------- */
   const MDNOTE = { 1: 'Wander the same Lal Bangla together. Constables, cows and golden samosas included. No jobs.', 2: 'Eight gold gates through the lanes on scooters. First through the last one wins.', 3: 'One is the chor, one the sipahi. The chor gets a head start; then you swap. Longest time free wins.', 4: 'Three minutes in autos. Most passengers delivered wins.' };
   const N_ = D.Online({
-    app: 'kanpur-kalesh-v1', proto: 1, game: 'Kanpur Kalesh', invite: 'Come and run around Lal Bangla with me!',
+    app: 'kanpur-kalesh-v1', proto: 2, game: 'Kanpur Kalesh', invite: 'Come and run around Lal Bangla with me!',
     makeStart: () => ({ md: A.onMode }),
     onPeer(side) { $('#onReady').hidden = false; $('#onReady').disabled = false; $('#onPick').hidden = false; document.querySelectorAll('#onModes .chip').forEach(c => { c.disabled = side !== 0; }); $('#pickNote').textContent = side === 0 ? 'Pick the game' : 'Your friend picks the game'; pickMode(A.onMode, false); if (side === 0) N_.send({ t: 'md', md: A.onMode }); lobby(); },
     onMsg(m) { if (m && m.t === 'md' && N_.side === 1 && [1, 2, 3, 4].includes(m.md)) pickMode(m.md, false); if (m && m.t === 'ready' && A.scr === 'game' && !$('#over').hidden && !N_.readyMe) { $('#ovWait').textContent = them() + ' wants another go.'; $('#ovWait').hidden = false; } lobby(); },
@@ -476,8 +535,8 @@
     } else return;
     const p = A.S.p[A.me];
     if (!(A.tick % 12)) {
-      if (A.mode === 'solo' && !A.hold && !A.paused && !A.S.m.k && p.st === 0) { let near = 0; for (const m of markers()) { const d = Math.hypot(m.x - p.x, m.y - p.y); if (d < 5500) near = m.k; if (d < 30000 && SAVE.hints.walk) hint('job', 'Walk into the spinning marker to hear about a job.'); } if (near && near !== A.skip && (p.v < 0 || Math.hypot(A.S.v[p.v].vx, A.S.v[p.v].vy) < 3 * G.V1)) { hintDone('job'); offer(near); } else if (!near) A.skip = 0; }
-      if (p.v < 0 && !SAVE.hints.ride && SAVE.hints.walk) for (const v of A.S.v) if (v.k >= 0 && Math.hypot(v.x - p.x, v.y - p.y) < 6000) { hint('ride', 'Stand next to anything with wheels and tap RIDE. Yes, even if someone is on it.'); break; }
+      if (A.mode === 'solo' && !A.hold && !A.paused && !A.S.m.k && p.st === 0) { let near = 0; for (const m of markers()) { const d = Math.hypot(m.x - p.x, m.y - p.y); if (d < 5500) near = m.k; if (d < 30000 && SAVE.hints.walk) hint('job', 'Walk into the spinning marker to hear about a job.'); } if (near && near !== A.skip && (p.v < 0 || Math.hypot(A.S.v[p.v].vx, A.S.v[p.v].vy) < 3 * G.V1)) { A.dwell = (A.dwell | 0) + 1; if (A.dwell >= 4 && performance.now() > (A.noOffer || 0) && $('#coach').hidden) { A.dwell = 0; hintDone('job'); offer(near); } } else { A.dwell = 0; if (!near) A.skip = 0; } }
+      if (p.v < 0 && !SAVE.hints.ride && SAVE.hints.walk) for (const v of A.S.v) if (v.k >= 0 && Math.hypot(v.x - p.x, v.y - p.y) < 6000) { hint('ride', touch ? 'Stand next to anything with wheels and a gold Get in button appears. Yes, even if someone is on it.' : 'Stand next to anything with wheels and press E. Yes, even if someone is on it.'); break; }
       if (A.hintK === 'walk' && Math.hypot(p.x - mid(G.map.spawn % N), p.y - mid((G.map.spawn / N) | 0)) > 9000) hintDone('walk');
       const tg = jobTarget(); A.route = tg && tg.t != null ? routeTo(tg.t) : A.way >= 0 ? routeTo(A.way) : null; if (A.way >= 0 && G.map.near[G.tidx(p.x, p.y)] === A.way && !tg) { A.way = -1; A.route = null; }
       const L = G.level(p.heat), z = G.map.zn[G.tidx(p.x, p.y)], Z = G.Z, want = L >= 2 ? 'chase' : (A.S.m.k && !A.S.m.res) || A.S.mode >= 2 ? 'job' : z === Z.bazaar || z === Z.chowk || z === Z.mela || z === Z.dhaba ? 'bazaar' : z === Z.park || z === Z.ghat || z === Z.wedding || z === Z.river ? 'calm' : z === Z.colony ? 'old' : 'town';

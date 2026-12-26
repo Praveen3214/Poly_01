@@ -481,7 +481,7 @@
     const done = r => { vs.res = r; ev(S, 'over', r); };
     if (vs.k === 2) {
       for (let i = 0; i < 2; i++) { const p = S.p[i], tg = vs.pts[p.cp]; if (dist(p.x - mid(tg % N), p.y - mid((tg / N) | 0)) < 7 * P) { p.cp++; ev(S, 'cp', i, { n: p.cp, k: vs.pts.length }); if (p.cp >= vs.pts.length) { done(1 + i); return; } } }
-      if (vs.tm <= 0) { const a = S.p[0], b = S.p[1]; if (a.cp !== b.cp) done(a.cp > b.cp ? 1 : 2); else { const tg = vs.pts[a.cp], da = dist(a.x - mid(tg % N), a.y - mid((tg / N) | 0)), db = dist(b.x - mid(tg % N), b.y - mid((tg / N) | 0)); done(da === db ? 3 : da < db ? 1 : 2); } }
+      if (vs.tm <= 0) { const a = S.p[0], b = S.p[1]; if (a.cp !== b.cp) done(a.cp > b.cp ? 1 : 2); else if (!a.cp) done(3); else { const tg = vs.pts[a.cp], da = dist(a.x - mid(tg % N), a.y - mid((tg / N) | 0)), db = dist(b.x - mid(tg % N), b.y - mid((tg / N) | 0)); done(da === db ? 3 : da < db ? 1 : 2); } }
     } else if (vs.k === 3) {
       const it = vs.it, th = 1 - it, a = S.p[it], b = S.p[th];
       if (vs.hs > 0) { vs.hs--; if (!vs.hs) ev(S, 'go', 1); }
