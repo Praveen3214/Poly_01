@@ -65,6 +65,7 @@ input.code{width:7.5em;text-transform:uppercase;letter-spacing:.2em;text-align:c
 #bHint{border-color:var(--gold);color:var(--gold)}
 #bRoad{position:absolute;left:50%;bottom:calc(120px + var(--sa-b));transform:translateX(-50%);background:var(--teal);color:#042a26;border-radius:14px;padding:.5em 1em;box-shadow:0 4px 0 #0a6a60}
 #veh{position:absolute;left:calc(130px + var(--sa-l));top:calc(8px + var(--sa-t));background:#120c34e6;border-radius:12px;padding:3px 9px;font-size:.82em;line-height:1.25;pointer-events:none}
+#frag{display:flex;align-items:center;gap:6px;margin-top:4px;font-size:11px}#frag u{display:block;flex:1;min-width:70px;height:7px;border-radius:4px;background:#ffffff30;overflow:hidden}#frag u i{display:block;height:100%;width:100%;background:#ffc23a}
 #veh u{display:block;width:70px;height:6px;border-radius:4px;background:#ffffff30;margin-top:2px;text-decoration:none;overflow:hidden}#veh u i{display:block;height:100%;background:#5fe08a}
 #stick{position:absolute;left:calc(14px + var(--sa-l));bottom:calc(14px + var(--sa-b));width:132px;height:132px;border-radius:50%;background:#ffffff1c;border:3px solid #ffffff66;touch-action:none}
 #stick i{position:absolute;left:50%;top:50%;width:58px;height:58px;margin:-29px;border-radius:50%;background:#fff6e6cc;box-shadow:0 3px 8px #0008}
@@ -123,7 +124,7 @@ body.touring #toast{top:calc(160px + var(--sa-t))}#objT{white-space:nowrap;overf
   <button id="mini" aria-label="Open the map"><canvas width="224" height="224"></canvas><b>MAP</b></button>
   <div id="where"></div>
   <div id="veh" hidden><span id="vehN"></span> · <span id="vehS">0</span> km/h<u><i id="vehH"></i></u></div>
-  <div id="obj"><span id="objT"></span><small id="objD"></small><span id="timer" hidden></span></div>
+  <div id="obj"><span id="objT"></span><small id="objD"></small><span id="timer" hidden></span><div id="frag" hidden><b id="fragL">Load</b><u><i id="fragB"></i></u></div></div>
   <div id="tr"><div id="stat"><div id="rs">₹0</div><div id="heat" title="How cross the constables are"><span id="heatT"></span><i></i><i></i><i></i><i></i><i></i></div></div><button class="rb" id="bHint" aria-label="What do I do now?">?</button><button class="rb" id="bPause" aria-label="Pause">II</button></div>
   <button id="bRoad" hidden>↺ Back to the road</button>
   <div id="stick"><b id="stickT">MOVE</b><i></i></div>
@@ -218,6 +219,7 @@ body.touring #toast{top:calc(160px + var(--sa-t))}#objT{white-space:nowrap;overf
 <script src="detail.js"></script>
 <script src="view.js"></script>
 <script src="actors.js"></script>
+<script src="fx.js"></script>
 <script src="talk.js"></script>
 <script src="music.js"></script>
 <script src="app.js"></script>
