@@ -84,7 +84,7 @@ input.code{width:7.5em;text-transform:uppercase;letter-spacing:.2em;text-align:c
 .bub.cop{background:#ffe9e4;border-color:#b3261e}.bub.me{background:#e4f6ff}
 #toast{position:fixed;left:50%;top:calc(64px + var(--sa-t));transform:translateX(-50%);z-index:12;background:#120c34f0;border:2px solid var(--teal);border-radius:14px;padding:6px 14px;max-width:min(60vw,440px);text-align:center;pointer-events:none}
 #tour{position:fixed;left:50%;top:calc(58px + var(--sa-t));transform:translateX(-50%);z-index:11;background:#fffdf4;color:#241040;border:3px solid var(--pink);border-radius:16px;padding:7px 12px;width:min(300px,calc(100vw - 420px));min-width:210px;text-align:center;line-height:1.25;font-size:.92em}
-body.touring #toast{top:calc(160px + var(--sa-t))}#objT{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}#p-set{box-shadow:inset 0 -16px 14px -14px #0009}@media (pointer:coarse) and (orientation:landscape){#talk{width:min(560px,calc(100vw - 400px));min-width:300px}}
+body.touring #toast{top:calc(160px + var(--sa-t))}#objT{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}#p-set{box-shadow:inset 0 -16px 14px -14px #0009}
 #tour b{display:block;color:#b3125c;font-size:.8em}
 #tour button{background:none;color:#5a4ab0;text-decoration:underline;font-size:.82em;padding:4px 8px;min-height:30px}
 #saved{position:fixed;right:calc(10px + var(--sa-r));top:calc(60px + var(--sa-t));z-index:12;font-size:.75em;background:#000a;border-radius:8px;padding:1px 8px;opacity:0;transition:opacity .3s;pointer-events:none}#saved.on{opacity:1}
@@ -92,6 +92,7 @@ body.touring #toast{top:calc(160px + var(--sa-t))}#objT{white-space:nowrap;overf
 #talk h3{margin:0;font:800 1.1em "Baloo 2",sans-serif;color:#b3125c}#talk h3 small{font:800 .7em Nunito;color:#5a4a80;margin-left:6px}
 #talk p{margin:4px 0 8px;font-size:1.02em}
 #talk .rep{display:flex;flex-wrap:wrap;gap:6px}
+@media (orientation:landscape) and (max-height:520px){#talk{width:min(560px,calc(100vw - 530px));min-width:280px}}
 #talk .rep button{background:#241a52;color:#fff6e6;border-radius:12px;padding:.5em .8em;min-height:42px;text-align:left}
 .tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
 .tabs button{background:#ffffff18;border-radius:12px;padding:.45em .8em;min-height:44px}.tabs button.on{background:var(--gold);color:#3a1a00}
@@ -110,7 +111,7 @@ body.touring #toast{top:calc(160px + var(--sa-t))}#objT{white-space:nowrap;overf
 #rot button{background:#241a52;color:#fff;border-radius:10px;padding:.4em .8em;min-height:40px}
 #dbg{position:fixed;left:4px;bottom:4px;z-index:50;font:11px monospace;background:#000a;padding:2px 6px;pointer-events:none;white-space:pre}
 .stars{color:var(--gold);font-size:1.6em;letter-spacing:.1em}
-@media (max-width:560px){#obj{max-width:calc(100vw - 250px);font-size:.85em;top:calc(128px + var(--sa-t));left:calc(8px + var(--sa-l));transform:none;max-width:70vw}#where{display:none}#veh{left:calc(128px + var(--sa-l))}#tour{top:calc(176px + var(--sa-t));width:min(300px,92vw)}body.touring #toast{top:calc(290px + var(--sa-t))}#toast{top:calc(190px + var(--sa-t));max-width:90vw}#pad{transform:scale(.86);transform-origin:100% 100%}#stick{width:116px;height:116px}}
+@media (max-width:560px){#obj{max-width:calc(100vw - 250px);font-size:.85em;top:calc(128px + var(--sa-t));left:calc(8px + var(--sa-l));transform:none;max-width:70vw}#where{display:none}#veh{left:calc(128px + var(--sa-l))}#tour{top:calc(176px + var(--sa-t));width:min(300px,92vw)}#talk{bottom:calc(214px + var(--sa-b))}body.touring #toast{top:calc(290px + var(--sa-t))}#toast{top:calc(190px + var(--sa-t));max-width:90vw}#pad{transform:scale(.86);transform-origin:100% 100%}#stick{width:116px;height:116px}}
 @media (max-height:340px){#pad{transform:scale(.84);transform-origin:100% 100%}#stick{width:108px;height:108px}}
 </style>
 </head>
@@ -160,6 +161,7 @@ body.touring #toast{top:calc(160px + var(--sa-t))}#objT{white-space:nowrap;overf
   <div class="pane" id="p-set" hidden>
     <div class="set"><span>Difficulty</span><div class="chips" id="sDiff"><button class="chip" data-v="1">Easy</button><button class="chip" data-v="0">Normal</button></div></div>
     <div class="set"><span>Picture</span><div class="chips" id="sGfx"><button class="chip" data-v="3">Auto</button><button class="chip" data-v="0">Fastest</button><button class="chip" data-v="1">Medium</button><button class="chip" data-v="2">Best <small>(fast phones)</small></button></div></div>
+    <div class="set"><span>Camera</span><div class="chips" id="sCam"><button class="chip" data-v="1">Auto</button><button class="chip" data-v="0">Manual</button></div></div>
     <div class="set"><span>Time of day</span><div class="chips" id="sTod"><button class="chip" data-v="0">Day</button><button class="chip" data-v="1">Evening</button><button class="chip" data-v="2">Night</button></div></div>
     <div class="set"><span>Text size</span><div class="chips" id="sBig"><button class="chip" data-v="0">Normal</button><button class="chip" data-v="1">Bigger</button></div></div>
     <div class="set"><span>Sound</span><div class="chips" id="sSnd"><button class="chip" data-v="1">On</button><button class="chip" data-v="0">Off</button></div></div>

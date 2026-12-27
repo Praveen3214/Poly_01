@@ -215,9 +215,15 @@
       if (d < 560) { const rin = V.noDet ? -99 : DETR[V.q]; for (let ci = 0; ci < T.cells.length; ci++) { const c = T.cells[ci]; if (!c.b.length && !c.poles.length) continue; const dc = Math.hypot(c.x - px, c.z - pz); if (dc < rin) { if (!c.m && !c.l && !c.job) { c.job = true; c.cancel = false; jobs.push({ T, cell: c, step: cellJob(T, c) }); } else if (c.job) c.cancel = false; } else if (dc > rin + 45 && (c.m || c.l || c.job)) dropCell(T, c); } } }
     while (drops.length) dropTile(drops.pop()); V.mapSt = st === 2 ? 'retry' : st === 1 ? 'load' : 'ok'; if (jobs.length) runJobs(px, pz, V.boot ? 40 : nearGap ? 9 : 4);
     // camera: behind and above; pulled in if a wall is in the way
-    const heading = ipa * Math.PI / 2048, spd = inV ? Math.abs(o.sp) / 68.27 : 0;
-    if (inV) { let d = heading - Math.PI - V.camYaw; d = Math.atan2(Math.sin(d), Math.cos(d)); if (!V.dragging) V.camYaw += d * Math.min(1, dt * (1.5 + spd * 0.25)); }
-    const big = inV ? ({ 9: 7, 8: 3.5, 11: 2.5, 4: 1.2, 5: 1.5, 6: 1.5, 7: 1.5, 12: 1.6 })[o.k] || 0 : 0; const yaw = V.camYaw, want = (inV ? 7.5 + big + spd * 0.12 : 4.6) * (V.zoom || 1), pitch = V.camPitch + (inV ? 0.08 + big * 0.012 : 0), hy = inV ? 1.7 + big * 0.16 : 1.6 + ipz / PU;
+    const heading = ipa * Math.PI / 2048, spd = inV ? Math.abs(o.sp) / 68.27 : 0, port = cam.aspect < 1;
+    // auto camera: swings behind the way you are going by itself; a look-drag takes over and it drifts back 1.5 s after you let go
+    { const mv = Math.hypot(px - (camS.px || px), pz - (camS.pz || pz)) / Math.max(dt, 0.001); camS.px = px; camS.pz = pz; camS.mv = (camS.mv || 0) + (Math.min(mv, 40) - (camS.mv || 0)) * Math.min(1, dt * 6);
+      let d = heading - Math.PI - V.camYaw; d = Math.atan2(Math.sin(d), Math.cos(d)); const free = V.camAuto !== false && !V.dragging && performance.now() - (V.dragT || 0) > 1500, ad = Math.abs(d);
+      let lk = 0; if (inV) { const tr = Math.atan2(Math.sin(heading - (camS.ph === undefined ? heading : camS.ph)), Math.cos(heading - (camS.ph === undefined ? heading : camS.ph))) / Math.max(dt, 0.001); lk = Math.max(-0.22, Math.min(0.22, tr * 0.16)) * Math.min(1, spd / 6); } camS.ph = heading; camS.lk = (camS.lk || 0) + (lk - (camS.lk || 0)) * Math.min(1, dt * 4);
+      if (free) { if (inV) { if (camS.mv > 0.6 || ad > 0.5) V.camYaw += d * Math.min(1, dt * (2.4 + spd * 0.3)); }
+        else if (camS.mv > 0.8 && ad < 2.6) V.camYaw += d * Math.min(1, dt * 2.6) * (ad > 2.1 ? (2.6 - ad) * 2 : 1); } // running straight at the camera does not spin it
+    }
+    const big = inV ? ({ 9: 7, 8: 3.5, 11: 2.5, 4: 1.2, 5: 1.5, 6: 1.5, 7: 1.5, 12: 1.6 })[o.k] || 0 : 0; const yaw = V.camYaw + (inV ? camS.lk || 0 : 0), want = (inV ? 5.4 + big * 0.85 + spd * 0.13 : 4.6) * (V.zoom || 1) * (port ? 1.45 : 1), pitch = V.camPitch + (inV ? -0.02 + big * 0.012 : 0) + (port ? 0.06 : 0), hy = inV ? 1.45 + big * 0.16 : 1.6 + ipz / PU;
     let dist = want; const cx = Math.cos(yaw), cz = -Math.sin(yaw);
     for (let s = 1; s <= 8; s++) { const dd = want * s / 8, qx = px + cx * dd * Math.cos(pitch), qz = pz + cz * dd * Math.cos(pitch); const d2 = dd + 1.6; if (W.blk(qx * PU, -qz * PU) || (s < 8 && W.blk((px + cx * d2 * Math.cos(pitch)) * PU, -(pz + cz * d2 * Math.cos(pitch)) * PU))) { dist = Math.max(1.2, want * (s - 1) / 8 - 0.3); break; } }
     camS.d += (dist - camS.d) * Math.min(1, dt * (dist < camS.d ? 14 : 3));

@@ -237,20 +237,20 @@
       if (n && abs(dd) < 800 && abs(adiff(v.va, v.a)) < 160) { // kerbs and house fronts: nudged back towards the middle of the road, turned along it, most of the speed kept
         const ux = clamp(n.x - v.x, -48, 48), uy = clamp(n.y - v.y, -48, 48), rr = tr(K.r * M * 0.7); if (free(v.x + ux, v.y, rr)) v.x += ux; if (free(v.x, v.y + uy, rr)) v.y += uy;
         v.a = (v.a + clamp(dd, -70, 70)) & 4095; v.va = v.a; v.sp -= tr(v.sp * (2 + (abs(dd) >> 6)) / 256);
-        if (abs(dd) > 420 && sa > SP(7) && !v.cd) { jolt(S, vi, 12); v.cd = 40; v.hp = Math.max(0, v.hp - tr(sa / 140)); ev(S, 'crash', v.x, v.y, vi, tr(sa / 136)); } else if (!v.cd && sa > SP(3)) { v.cd = 20; ev(S, 'scrape', v.x, v.y, vi, tr(sa / 136)); }
+        if (abs(dd) > 420 && sa > SP(7) && !v.cd) { jolt(S, vi, 6); v.cd = 40; v.hp = Math.max(0, v.hp - tr(sa / 140)); ev(S, 'crash', v.x, v.y, vi, tr(sa / 136)); } else if (!v.cd && sa > SP(3)) { v.cd = 20; ev(S, 'scrape', v.x, v.y, vi, tr(sa / 136)); }
       } else if (off < 720) { // a glancing touch: scrape along the wall and turn with it
         if (abs(adiff(v.va, v.a)) < 160) { v.a = (v.a + clamp(d, -70, 70)) & 4095; v.va = v.a; } v.sp -= tr(v.sp * (2 + (off >> 6)) / 256); // a sliding vehicle keeps its slide
-        if (off > 380 && sa > SP(7) && !v.cd) { jolt(S, vi, 12); v.cd = 40; v.hp = Math.max(0, v.hp - tr(sa / 140)); ev(S, 'crash', v.x, v.y, vi, tr(sa / 136)); }
-      } else { if (sa > SP(4)) jolt(S, vi, 34); if (sa > SP(4) && !v.cd) { v.cd = 40; v.hp = Math.max(0, v.hp - tr(sa / 60)); ev(S, 'crash', v.x, v.y, vi, tr(sa / 68)); } v.sp = -tr(v.sp / 4); v.va = v.a; }
+        if (off > 380 && sa > SP(7) && !v.cd) { jolt(S, vi, 6); v.cd = 40; v.hp = Math.max(0, v.hp - tr(sa / 140)); ev(S, 'crash', v.x, v.y, vi, tr(sa / 136)); }
+      } else { if (sa > SP(4)) jolt(S, vi, 20); if (sa > SP(4) && !v.cd) { v.cd = 40; v.hp = Math.max(0, v.hp - tr(sa / 60)); ev(S, 'crash', v.x, v.y, vi, tr(sa / 68)); } v.sp = -tr(v.sp / 4); v.va = v.a; }
     }
   }
-  function jolt(S, vi, amt) { const j = S.job; if (j && j.fr != null && j.go && S.P[0].v === vi && S.t - (j.jt | 0) > 30) { j.jt = S.t; j.fr = Math.max(0, j.fr - amt); ev(S, 'spill', S.V[vi].x, S.V[vi].y, j.fr, amt); } }
+  function jolt(S, vi, amt) { const j = S.job; if (j && j.fr != null && j.go && S.P[0].v === vi && S.t - (j.jt | 0) > 45) { j.jt = S.t; j.fr = Math.max(0, j.fr - amt); ev(S, 'spill', S.V[vi].x, S.V[vi].y, j.fr, amt); } }
   function red(t, nd, e) { return ((t >> 9) + nd + (e & 1)) & 1; }
   function stepN(S, i) {
     const n = S.N[i]; if (n.cd) n.cd--;
     if (n.st === 1) { n.tm--; slide(n, n.vx, n.vy, 80); n.vx = tr(n.vx * 15 / 16); n.vy = tr(n.vy * 15 / 16); if (n.tm <= 0) { const d = dist(n.x - n.ox, n.y - n.oy); if (S.pf && n.by === 0 && d > 25 * M) S.pf.feats.fling = 1; n.st = n.k === 6 || n.k === 7 ? 4 : n.k === 2 ? 0 : 2; n.tm = 120; ev(S, 'getup', n.x, n.y, i, tr(d / M)); } return; }
     if (n.k === 2 && S.mode <= 1 && n.st !== 3) {
-      if (S.h > 0) { // a constable after the nearest player; the one at the chowki stays put until trouble comes close
+      if (S.h >= (S.easy ? 300 : 200)) { // a constable after the nearest player (one small slip is only frowned at); the one at the chowki stays put until trouble comes close
         const [pi, d2] = nearP(S, n.x, n.y), q = SIM.pos(S, pi); if (n.keep && n.st === 4 && d2 > (60 * M) * (60 * M)) return; n.st = 0; n.tm = 0;
         const a = atan2i(q.y - n.y, q.x - n.x), sp = SP(S.easy ? 3.7 : 4.3); n.a = a; if (d2 > (1.1 * M) * (1.1 * M)) slide(n, tr(sp * cos(a) / 65536), tr(sp * sin(a) / 65536), 80); n.wl = 3; return;
       }
@@ -262,13 +262,13 @@
     let dx = n.tx - n.x, dy = n.ty - n.y; if (dx * dx + dy * dy < (1.2 * M) * (1.2 * M)) { nextEdge(S, n, walkOff(n.e, n.sd)); dx = n.tx - n.x; dy = n.ty - n.y; }
     n.a = (n.a + clamp(adiff(atan2i(dy, dx), n.a), -120, 120)) & 4095; n.x += tr(sp * cos(n.a) / 65536); n.y += tr(sp * sin(n.a) / 65536);
   }
-  function spawn(S) {
+  function spawn(S, slot) {
     const cap = DEN[S.den]; let nt = 0, np = 0, nw = 0, nc = 0, nj = 0; for (let i = 0; i < NV; i++) { const v = S.V[i]; if (!v.on) continue; if (v.ai === 1) nt++; else if (v.ai === 2) nj++; else if (!v.keep && v.dr < 0) np++; }
     for (let i = NAMED; i < NN; i++) { const n = S.N[i]; if (!n.on) continue; if (n.k === 2) nc++; else if (!n.keep) nw++; }
     const pl = S.P[(S.t >> 3) % S.P.length], pv = pl.v >= 0 ? S.V[pl.v] : null, px = pv ? pv.x : pl.x, py = pv ? pv.y : pl.y, lvl = S.mode <= 1 ? Math.ceil(S.h / 1000) : 0;
     let busy = 100; for (const l of POI.lmk) if (abs(l.rx - px) < 220 * M && abs(l.ry - py) < 220 * M) { busy = 130; break; } if (S.ngt) busy = tr(busy * 6 / 10); // busier at the landmarks, thinner at night
-    const mp = cap[1], mt = Math.min(NV - mp - 8, tr(cap[0] * busy / 100)), mw = Math.min(NN - NAMED - 6, tr(cap[2] * busy / 100));
-    const what = lvl >= 3 && nj < Math.min(2, lvl - 2) ? 4 : lvl && nc < Math.min(3, lvl) ? 3 : nt < mt && (S.t >> 3 & 1) ? 0 : nw < mw ? 2 : np < mp ? 1 : nt < mt ? 0 : -1; if (what < 0) return;
+    const mp = cap[1], mt = Math.min(NV - mp - 10, tr(cap[0] * busy / 100)), mw = Math.min(NN - NAMED - 6, tr(cap[2] * busy / 100));
+    const what = !slot && lvl >= 3 && nj < Math.min(2, lvl - 2) ? 4 : !slot && lvl && nc < Math.min(3, lvl) ? 3 : nt < mt && (S.t >> 3 & 1) ? 0 : nw < mw ? 2 : np < mp ? 1 : nt < mt ? 0 : -1; if (what < 0) return;
     let bx = px, by = py; if (pv && abs(pv.sp) > SP(6)) { const sg = pv.sp < 0 ? -1 : 1; bx += tr(cos(pv.va) * 70 * M / 4096) * sg; by += tr(sin(pv.va) * 70 * M / 4096) * sg; } // a moving player meets the street ahead
     const l = W.edgesAt(bx + (rnd(S, 3) - 1) * 32768, by + (rnd(S, 3) - 1) * 32768); if (!l || !l.length) return; const e = l[rnd(S, l.length)], p = W.pts(e), n = p.length >> 1, i = rnd(S, n), x = p[i * 2], y = p[i * 2 + 1], cls = W.EC[e];
     if (what === 0 && rnd(S, 100) >= TRAF[cls]) return; if (what === 2 && cls >= 4 && rnd(S, 100) < 30) return;
@@ -288,7 +288,7 @@
         const o = S.V[j]; if (!o.on) continue; const R = (K.r + VK[o.k].r) * M * 0.85, dx = o.x - v.x, dy = o.y - v.y; if (abs(dx) > R || abs(dy) > R) continue; const d = dist(dx, dy); if (d >= R) continue;
         const nx = d ? dx / d : 1, ny = d ? dy / d : 0, push = (R - d) / 2 + 1, rel = abs(v.sp - o.sp), pj = o.dr >= 0 && o.dr < 2;
         if (!(v.ai && v.dr === 2) || pj) slide(v, -Math.round(nx * push), -Math.round(ny * push), 100); if (!(o.ai && o.dr === 2) || pl) slide(o, Math.round(nx * push), Math.round(ny * push), 100);
-        if (rel > SP(3)) { const dm = tr(rel / 70); v.hp = Math.max(0, v.hp - dm); o.hp = Math.max(0, o.hp - dm); ev(S, 'ram', v.x, v.y, pl ? j : i, tr(rel / 68)); if (pl) jolt(S, i, 25); if (pj) jolt(S, j, 25); if (pl || pj) { heat(S, 'ram'); const tg = pl ? o : v, hi = pl ? j : i; if (S.job && S.job.tv === hi && S.job.t === 'chase' && !tg.st) { S.job.sc++; tg.st = 90; } S.smp += 20; if (S.job && S.job.t === 'smash') S.job.sc += 40; for (const q of S.P) if (q.f && q.f.st === 2 && (q.v === i || q.v === j)) ev(S, 'f_bump', v.x, v.y, q.f.n, 0); }
+        if (rel > SP(3)) { const dm = tr(rel / 70); v.hp = Math.max(0, v.hp - dm); o.hp = Math.max(0, o.hp - dm); ev(S, 'ram', v.x, v.y, pl ? j : i, tr(rel / 68)); if (pl) jolt(S, i, rel > SP(6) ? 16 : 7); if (pj) jolt(S, j, rel > SP(6) ? 16 : 7); if (pl || pj) { heat(S, 'ram'); const tg = pl ? o : v, hi = pl ? j : i; if (S.job && S.job.tv === hi && S.job.t === 'chase' && !tg.st) { S.job.sc++; tg.st = 90; } S.smp += 20; if (S.job && S.job.t === 'smash') S.job.sc += 40; for (const q of S.P) if (q.f && q.f.st === 2 && (q.v === i || q.v === j)) ev(S, 'f_bump', v.x, v.y, q.f.n, 0); }
           const a = v.sp; v.sp = tr((v.sp + o.sp) / 3); o.sp = tr((a + o.sp) / 3); }
       }
       if (v.st) v.st--;
@@ -305,6 +305,7 @@
   }
   function police(S) {
     const lvl = Math.ceil(S.h / 1000); let seen = 0;
+    if (S.h < (S.easy ? 300 : 200)) { S.seen = 0; for (const p of S.P) p.cp = 0; if (S.hid++ > 0 && S.h > 0 && (S.t & 3) === 0 && !--S.h) ev(S, 'lost', S.P[0].x, S.P[0].y, 0, 0); return; } // a small slip is forgotten wherever you stand
     for (let pi = 0; pi < S.P.length; pi++) {
       const p = S.P[pi], q = SIM.pos(S, pi), px = q.x, py = q.y, inV = p.v >= 0, slow = inV ? abs(q.sp) < SP(2.5) : !p.st; let close = 0;
       for (let i = 0; i < NN; i++) {
@@ -317,7 +318,7 @@
       if (close) { if (++p.cp > (inV ? 60 : S.easy ? 110 : 90)) { bust(S, pi); return; } } else if (p.cp && (S.t & 1)) p.cp--;
     }
     if ((S.t & 7) === 0 || seen) S.seen = seen;
-    if (lvl >= 4 && S.t - S.rb > 1200) { const p = S.P[0], v = p.v >= 0 ? S.V[p.v] : null; if (v && v.sp > SP(8)) { const n = W.near(v.x + tr(cos(v.va) * 90 * M / 4096), v.y + tr(sin(v.va) * 90 * M / 4096), 1); if (n && W.EC[n.e] <= 4 && (n.x - v.x) * (n.x - v.x) + (n.y - v.y) * (n.y - v.y) > (60 * M) * (60 * M)) { const b = mkV(S, 7, n.x, n.y, atan2i(n.dy, n.dx) + 1024, 0); if (b >= 0) { S.rb = S.t; ev(S, 'block', n.x, n.y, b, lvl); } } } }
+    if (lvl >= 4 && (!S.rb || S.t - S.rb > 900)) { const p = S.P[0], v = p.v >= 0 ? S.V[p.v] : null; if (v && v.sp > SP(8)) { const n = W.near(v.x + tr(cos(v.va) * 90 * M / 4096), v.y + tr(sin(v.va) * 90 * M / 4096), 1); if (n && W.EC[n.e] <= 4 && (n.x - v.x) * (n.x - v.x) + (n.y - v.y) * (n.y - v.y) > (60 * M) * (60 * M)) { const b = mkV(S, 7, n.x, n.y, atan2i(n.dy, n.dx) + 1024, 0); if (b >= 0) { S.rb = S.t; ev(S, 'block', n.x, n.y, b, lvl); } } } }
     if (S.seen) { if (S.hid > 0) S.hid = 0; } else { S.hid++; if (S.hid > (S.easy ? 240 : 360)) { S.h = Math.max(0, S.h - (S.P[0].pk === 3 ? 6 : 3)); if (!S.h) { for (let i = 0; i < NV; i++) if (S.V[i].on && S.V[i].ai === 2) { S.V[i].ai = 1; S.V[i].rt = null; } ev(S, 'lost', S.P[0].x, S.P[0].y, 0, lvl); if (S.pf && lvl >= 4) S.pf.feats.escape = 1; } } }
   }
   function bust(S, pi) {
@@ -331,7 +332,7 @@
   function routeM(a, b) { const r = W.route(W.nearNode(a[0], a[1]), W.nearNode(b[0], b[1])); return r ? r.m : dist(a[0] - b[0], a[1] - b[1]) / M * 1.4; }
   function startJob(S, id, retry) {
     const d = J[id], p = S.P[0]; if (!d || S.job) return 0; places(); const here = [p.v >= 0 ? S.V[p.v].x : p.x, p.v >= 0 ? S.V[p.v].y : p.y];
-    if (retry && p.v < 0) seat(S); const job = { id, t: d.t, st: 0, sc: 0, tv: -1, lv: -1, pts: [], tm: 0, tot: 0, go: 0, hd: 0, far: 0 }; if (d.frag) job.fr = 100; let pts = d.at ? d.at() : []; const base = d.from ? d.from() : here;
+    if (id === 1) S.h = 0; if (retry && p.v < 0) seat(S); const job = { id, t: d.t, st: 0, sc: 0, tv: -1, lv: -1, pts: [], tm: 0, tot: 0, go: 0, hd: 0, far: 0 }; if (d.frag) job.fr = 100; let pts = d.at ? d.at() : []; const base = d.from ? d.from() : here;
     if (d.rand) { pts = []; for (let i = 0; i < (d.rand === 4 ? 4 : 3); i++) { const l = W.edgesAt(base[0] + (rnd(S, 7) - 3) * 32768, base[1] + (rnd(S, 7) - 3) * 32768); if (l && l.length) { const e = l[rnd(S, l.length)]; pts.push([W.NX[W.EA[e]], W.NY[W.EA[e]]]); } } if (!pts.length) pts = [POI.road]; if (d.rand === 5) pts.push(POI.road); }
     const from = d.from ? base : null; let m = 0, at = from || here; if (from) job.pts.push([from[0], from[1], 1]);
     for (const q of pts) { m += routeM(at, q); at = q; job.pts.push([q[0], q[1], 0]); }
@@ -361,7 +362,7 @@
     const job = S.job, d = J[job.id], p = S.P[0], inV = p.v >= 0, x = inV ? S.V[p.v].x : p.x, y = inV ? S.V[p.v].y : p.y;
     if (job.t === 'fare') return;
     if (job.go && job.tot) { job.tm--; if (job.tm <= 0) { endJob(S, job.t === 'drift' || job.t === 'smash' ? job.sc >= d.need : 0, job.t === 'drift' ? 'The crowd wanted more sideways.' : job.t === 'smash' ? 'Time is up and the bazaar is still tidy.' : 'Too slow. The clock ran out.'); return; } }
-    if ((job.t === 'drift' || job.t === 'smash') && job.go) { if (job.sc >= d.need) endJob(S, 1); return; }
+    if ((job.t === 'drift' || job.t === 'smash') && job.go) { if (job.sc + (job.t === 'drift' ? S.P[0].dp : 0) >= d.need) endJob(S, 1); return; } // a slide still going counts
     if (job.fr != null && job.fr <= 0) { endJob(S, 0, 'The dal is all over the footboard.'); return; }
     if (job.t === 'tail' && job.go && job.tv >= 0) { // stay behind the tempo: close enough to see it, never on its bumper
       const v = S.V[job.tv]; if (!v.on) { endJob(S, 0, 'The tempo is gone.'); return; } if (v.arr) { endJob(S, 1); return; } if (v.wt > 0) { job.t0 = S.t; return; }
@@ -396,7 +397,7 @@
     S.t++; if (S.end) return S;
     for (let i = 0; i < S.P.length; i++) stepPlayer(S, i, inp[i] | 0);
     if ((S.t & 7) === 0) {
-      spawn(S); spawn(S); spawn(S);
+      spawn(S, 0); spawn(S, 1); spawn(S, 2);
       for (let i = 0; i < NV; i++) { const v = S.V[i]; if (!v.on || v.keep || !(v.dr < 0 || v.dr === 2)) continue; const d2 = nearP(S, v.x, v.y)[1]; if (d2 > (240 * M) * (240 * M) || d2 > (120 * M) * (120 * M) && behind(S, v.x, v.y)) v.on = 0; }
       for (let i = NAMED; i < NN; i++) { const n = S.N[i]; if (n.on && !n.keep && n.st !== 3) { const d2 = nearP(S, n.x, n.y)[1]; if (d2 > (215 * M) * (215 * M) || d2 > (110 * M) * (110 * M) && behind(S, n.x, n.y)) n.on = 0; } if (n.on && n.k === 2 && !S.h && S.mode <= 1 && nearP(S, n.x, n.y)[1] > (60 * M) * (60 * M)) n.on = 0; }
     }
