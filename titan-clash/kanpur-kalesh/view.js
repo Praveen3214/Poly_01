@@ -8,11 +8,31 @@
   const X = x => x / PU, Z = y => -y / PU;
   const PAL = [0xf3e3c3, 0xf7d9c4, 0xdcecf2, 0xe4f0d8, 0xf9e7a8, 0xf2cfd6, 0xe8dcc8, 0xd9e2f5, 0xfff1d6, 0xe9d5b5, 0xcfe6df, 0xf6c9a8];
   const ROOF = [0x8f8b88, 0x7d8085, 0xa9a39c, 0x74777c, 0x9a7868, 0xb5b0a8, 0x86807a];
-  const TOD = [{ sun: 0xfff2d8, si: 2.4, hs: 0xcfe6ff, hg: 0xb8a888, hi: 1.25, fog: 0xd8e6ee, dir: [0.5, 0.82, 0.3], glow: 0 }, { sun: 0xffb070, si: 2.2, hs: 0xffc8a0, hg: 0x8a6a5a, hi: 0.95, fog: 0xf2c49a, dir: [0.85, 0.36, 0.4], glow: 0.35 }, { sun: 0x8090d0, si: 0.55, hs: 0x38457a, hg: 0x1c2034, hi: 0.75, fog: 0x1a2244, dir: [-0.4, 0.8, 0.45], glow: 1 }];
+  const TOD = [{ sun: 0xfff2d8, si: 1.9, hs: 0xcfe6ff, hg: 0xb8a888, hi: 1.55, fog: 0xd8e6ee, dir: [0.5, 0.82, 0.3], glow: 0 }, { sun: 0xffb070, si: 2.0, hs: 0xffc8a0, hg: 0x8a6a5a, hi: 1.15, fog: 0xf2c49a, dir: [0.85, 0.36, 0.4], glow: 0.35 }, { sun: 0x8090d0, si: 0.6, hs: 0x38457a, hg: 0x1c2034, hi: 0.95, fog: 0x1a2244, dir: [-0.4, 0.8, 0.45], glow: 1 }];
+  /* ---------- the look: tone mapping, a film-style grade, light from the sky, relief on flat paint ---------- */
+  const EXPO = 0.92; let pmrem = null, envRT = null, post = null, blurAmt = 0;
+  // the one extra pass (Medium and Best): speed blur towards the edges, exposure, filmic curve, a warm tint, contrast, vignette
+  function mkPost() {
+    if (!(R.capabilities.isWebGL2 && (R.extensions.has('EXT_color_buffer_float') || R.extensions.has('EXT_color_buffer_half_float')))) return null;
+    const rt = new THREE.WebGLRenderTarget(8, 8, { type: THREE.HalfFloatType, depthBuffer: true, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
+    const mat = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, toneMapped: false, uniforms: { tD: { value: rt.texture }, uBlur: { value: 0 }, uExp: { value: EXPO }, uTint: { value: new THREE.Vector3(1.04, 1.0, 0.94) }, uVig: { value: 0.26 }, uCon: { value: 1.0 }, uSat: { value: 1.1 } },
+      vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+      fragmentShader: 'uniform sampler2D tD; uniform float uBlur, uExp, uVig, uCon, uSat; uniform vec3 uTint; varying vec2 vUv;\nvec3 film(vec3 x) { return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }\nvoid main() { vec2 d = vUv - 0.5; float r2 = dot(d, d); vec3 c = texture2D(tD, vUv).rgb;\n if (uBlur > 0.001) { vec2 st = d * uBlur * r2 * 4.0; c = (c + texture2D(tD, vUv - st).rgb + texture2D(tD, vUv - st * 2.0).rgb + texture2D(tD, vUv - st * 3.0).rgb) * 0.25; }\n c = film(c * uExp * uTint); float l = dot(c, vec3(0.2126, 0.7152, 0.0722)); c = mix(vec3(l), c, uSat); c = (c - 0.5) * uCon + 0.5; c *= 1.0 - uVig * smoothstep(0.12, 0.5, r2);\n gl_FragColor = vec4(pow(max(c, 0.0), vec3(1.0 / 2.2)), 1.0); }' });
+    const sc = new THREE.Scene(), me = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat); me.frustumCulled = false; sc.add(me); return { rt, mat, sc, cam: new THREE.Camera() };
+  }
+  // light from the sky: the painted sky of this time of day, blurred into an environment map (shines on vehicles and water)
+  function mkEnv(k) { if (!pmrem) return; const sc = new THREE.Scene(), t = TOD[k]; sc.add(new THREE.Mesh(new THREE.SphereGeometry(40, 24, 12), new THREE.MeshBasicMaterial({ map: skyM.material.map, side: THREE.BackSide }))); const gr = new THREE.Mesh(new THREE.CircleGeometry(60, 12).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: new THREE.Color(t.hg).multiplyScalar(0.8) })); gr.position.y = -1.5; sc.add(gr); const rt = pmrem.fromScene(sc, 0.04); if (envRT) envRT.dispose(); envRT = rt; scene.environment = rt.texture; scene.environmentIntensity = [0.9, 0.8, 0.5][k]; sc.children[0].geometry.dispose(); gr.geometry.dispose(); }
+  // relief from paint: brightness read as height, turned into a normal map (so painted shutters, frames and cracks catch the sun)
+  function reliefOf(src, size, str, rx, ry) { const w = size, h = Math.round(size * src.height / src.width), c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.drawImage(src, 0, 0, w, h); const im = g.getImageData(0, 0, w, h), d = im.data, L = new Float32Array(w * h); for (let i = 0; i < w * h; i++) L[i] = (d[i * 4] * 0.3 + d[i * 4 + 1] * 0.59 + d[i * 4 + 2] * 0.11) / 255;
+    for (let y = 0; y < h; y++) { const y0 = (y + h - 1) % h * w, y1 = (y + 1) % h * w, yy = y * w; for (let x = 0; x < w; x++) { const x0 = (x + w - 1) % w, x1 = (x + 1) % w, dx = (L[yy + x1] - L[yy + x0]) * str, dy = (L[y1 + x] - L[y0 + x]) * str, il = 1 / Math.sqrt(dx * dx + dy * dy + 1), o = (yy + x) * 4; d[o] = (-dx * il * 0.5 + 0.5) * 255; d[o + 1] = (dy * il * 0.5 + 0.5) * 255; d[o + 2] = (il * 0.5 + 0.5) * 255; d[o + 3] = 255; } }
+    g.putImageData(im, 0, 0); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; if (rx) t.repeat.set(rx, ry); t.anisotropy = 2; return t; }
+  let relief = null;
+  function setRelief(on) { if (on && !relief) relief = { wall: reliefOf(F.map.image, 1024, 3.2), main: reliefOf(mats.main.map.image, 128, 5), lane: reliefOf(mats.lane.map.image, 128, 5), kerb: reliefOf(mats.kerb.map.image, 128, 4), ground: reliefOf(ground.material.map.image, 256, 4, 220, 220) }; if (relief) { relief.wall.wrapS = relief.wall.wrapT = THREE.ClampToEdgeWrapping; }
+    const set = (m, t, k) => { m.normalMap = on ? t : null; if (on) m.normalScale.set(k, k); m.needsUpdate = true; }; set(mats.wall, relief && relief.wall, 1); set(mats.main, relief && relief.main, 0.9); set(mats.lane, relief && relief.lane, 0.9); set(mats.kerb, relief && relief.kerb, 0.7); set(ground.material, relief && relief.ground, 0.8); }
   V.init = function (canvas) {
-    R = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }); R.outputColorSpace = THREE.SRGBColorSpace; R.shadowMap.type = THREE.PCFShadowMap;
+    R = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }); R.outputColorSpace = THREE.SRGBColorSpace; R.shadowMap.type = THREE.PCFShadowMap; R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = EXPO; pmrem = new THREE.PMREMGenerator(R); post = mkPost();
     scene = new THREE.Scene(); cam = new THREE.PerspectiveCamera(58, 1, 0.3, 1400); scene.fog = new THREE.Fog(0xd8e6ee, 120, 620);
-    hemi = new THREE.HemisphereLight(0xcfe6ff, 0xb8a888, 1.2); scene.add(hemi); sun = new THREE.DirectionalLight(0xfff2d8, 2.4); sun.shadow.mapSize.set(1024, 1024); const sc = sun.shadow.camera; sc.left = sc.bottom = -38; sc.right = sc.top = 38; sc.near = 1; sc.far = 260; sun.shadow.bias = -0.0015; sun.shadow.normalBias = 0.6; scene.add(sun, sun.target);
+    hemi = new THREE.HemisphereLight(0xcfe6ff, 0xb8a888, 1.2); scene.add(hemi); sun = new THREE.DirectionalLight(0xfff2d8, 2.4); sun.shadow.mapSize.set(1024, 1024); const sc = sun.shadow.camera; sc.left = sc.bottom = -38; sc.right = sc.top = 38; sc.near = 1; sc.far = 260; sun.shadow.bias = -0.0012; sun.shadow.normalBias = 0.35; sun.shadow.radius = 2.2; scene.add(sun, sun.target);
     skyM = new THREE.Mesh(new THREE.SphereGeometry(1200, 24, 12), new THREE.MeshBasicMaterial({ side: THREE.BackSide, fog: false, depthWrite: false })); skyM.renderOrder = -10; scene.add(skyM);
     F = Art.facade(); F.map.anisotropy = 4;
     mats.wall = new THREE.MeshLambertMaterial({ map: F.map, vertexColors: true, emissiveMap: F.glow, emissive: 0xffffff, emissiveIntensity: 0 });
@@ -24,7 +44,7 @@
     mats.main = new THREE.MeshLambertMaterial({ map: road(1) }); mats.lane = new THREE.MeshLambertMaterial({ map: road(0) });
     mats.kerb = new THREE.MeshLambertMaterial({ map: tex(128, 128, (g, w, h) => { g.fillStyle = '#b9b0a2'; g.fillRect(0, 0, w, h); noise(g, w, h, 500, 0.08); g.strokeStyle = 'rgba(0,0,0,.12)'; for (let i = 0; i < w; i += 16) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, h); g.stroke(); g.beginPath(); g.moveTo(0, i); g.lineTo(w, i); g.stroke(); } for (let i = 0; i < 4; i++) { g.fillStyle = i & 1 ? '#f4c21f' : '#1c1c20'; g.fillRect(0, i * 32, 6, 32); g.fillRect(w - 6, i * 32, 6, 32); } }) });
     mats.green = new THREE.MeshLambertMaterial({ map: tex(128, 128, (g, w, h) => { g.fillStyle = '#6fae4c'; g.fillRect(0, 0, w, h); for (let i = 0; i < 700; i++) { g.fillStyle = ['#5c9a3e', '#82c05a', '#679f48'][i % 3]; g.fillRect(Math.random() * w, Math.random() * h, 2, 3); } }, 1, 1) });
-    mats.water = new THREE.MeshLambertMaterial({ color: 0x4f9fc8, emissive: 0x123a55, emissiveIntensity: 0.35 });
+    mats.water = new THREE.MeshStandardMaterial({ color: 0x3f86ad, roughness: 0.12, metalness: 0.55, emissive: 0x0c2a3e, emissiveIntensity: 0.3 });
     const gt = tex(256, 256, (g, w, h) => { g.fillStyle = '#c9b48f'; g.fillRect(0, 0, w, h); noise(g, w, h, 2600, 0.06); for (let i = 0; i < 30; i++) { g.fillStyle = 'rgba(150,170,110,.25)'; g.beginPath(); g.arc(Math.random() * w, Math.random() * h, 4 + Math.random() * 12, 0, 7); g.fill(); } }, 220, 220);
     ground = new THREE.Mesh(new THREE.PlaneGeometry(2600, 2600).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ map: gt })); ground.receiveShadow = true; scene.add(ground);
     mats.tree = new THREE.MeshLambertMaterial({ vertexColors: true }); mats.board = new THREE.MeshLambertMaterial({ color: 0xffffff });
@@ -32,9 +52,9 @@
     mats.glow = new THREE.MeshBasicMaterial({ map: Art.glowTex(), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, color: 0xffd9a0, fog: false });
     V.scene = scene; V.cam = cam; V.R = R; V.mats = mats; V.tex = tex; V.setTod(0); V.ready = true; window.KKActors.init(V);
   };
-  V.setQuality = q => { V.q = q; R.shadowMap.enabled = q > 1; sun.castShadow = q > 1; scene.fog.far = [230, 330, 560][q]; scene.fog.near = [70, 110, 160][q]; cam.far = scene.fog.far + 500; skyM.scale.setScalar(cam.far * 0.92 / 1200); cam.updateProjectionMatrix(); for (const m of Object.values(mats)) m.needsUpdate = true; V.resize(); for (const T of tiles.values()) for (const c of T.cells) dropCell(T, c); };
-  V.resize = () => { const w = innerWidth, h = innerHeight, pr = Math.min(devicePixelRatio || 1, [1, 1.5, 1.5][V.q]) * [0.62, 0.8, 1][V.q] * (V.scale || 1); R.setPixelRatio(pr); R.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); };
-  V.setTod = k => { V.tod = k; const t = TOD[k]; sun.color.set(t.sun); sun.intensity = t.si; hemi.color.set(t.hs); hemi.groundColor.set(t.hg); hemi.intensity = t.hi; scene.fog.color.set(t.fog); skyM.material.map = Art.sky(k); skyM.material.needsUpdate = true; mats.wall.emissiveIntensity = t.glow * 0.9; mats.lit.emissiveIntensity = t.glow * 0.85; V.sunDir = new THREE.Vector3(...t.dir).normalize(); if (lampGlow) lampGlow.visible = k > 0; window.KKActors && window.KKActors.tod && window.KKActors.tod(k); };
+  V.setQuality = q => { V.q = q; R.shadowMap.enabled = q > 1; sun.castShadow = q > 1; { const m = q > 1 ? 2048 : 1024, e = q > 1 ? 46 : 30, sc = sun.shadow.camera; if (sun.shadow.mapSize.x !== m) { sun.shadow.mapSize.set(m, m); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } } sc.left = sc.bottom = -e; sc.right = sc.top = e; sc.updateProjectionMatrix(); } setRelief(q > 0); for (const T of tiles.values()) if (T.det) T.det.castShadow = q > 1; scene.fog.far = [230, 330, 560][q]; scene.fog.near = [70, 110, 160][q]; cam.far = scene.fog.far + 500; skyM.scale.setScalar(cam.far * 0.92 / 1200); cam.updateProjectionMatrix(); for (const m of Object.values(mats)) m.needsUpdate = true; V.resize(); for (const T of tiles.values()) for (const c of T.cells) dropCell(T, c); };
+  V.resize = () => { const w = innerWidth, h = innerHeight, pr = Math.min(devicePixelRatio || 1, [1, 1.5, 1.5][V.q]) * [0.62, 0.8, 1][V.q] * (V.scale || 1); R.setPixelRatio(pr); R.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); if (post) { const v = R.getDrawingBufferSize(new THREE.Vector2()); post.rt.setSize(v.x, v.y); } };
+  V.setTod = k => { V.tod = k; const t = TOD[k]; sun.color.set(t.sun); sun.intensity = t.si; hemi.color.set(t.hs); hemi.groundColor.set(t.hg); hemi.intensity = t.hi; scene.fog.color.set(t.fog); skyM.material.map = Art.sky(k); skyM.material.needsUpdate = true; skyM.material.color.setScalar([1.25, 1.2, 1.0][k]); mkEnv(k); mats.wall.emissiveIntensity = t.glow * 0.9; mats.lit.emissiveIntensity = t.glow * 0.85; V.sunDir = new THREE.Vector3(...t.dir).normalize(); if (lampGlow) lampGlow.visible = k > 0; window.KKActors && window.KKActors.tod && window.KKActors.tod(k); };
   // ---------- geometry helpers ----------
   // vertices go straight into typed arrays that grow by doubling (no per-vertex garbage, no copy from a JS array at the end)
   function Geo(cap) { cap = cap || 384; return { k: 0, cap, p: new Float32Array(cap * 3), n: new Float32Array(cap * 3), u: new Float32Array(cap * 2), c: new Float32Array(cap * 3),
@@ -122,7 +142,7 @@
       if (!pDone) { pDone = true; return false; }
       T.dbg = 'ph' + ph;
       switch (ph++) {
-        case 0: T.det = add(Gd, mats.wall, true); return false;
+        case 0: T.det = add(Gd, mats.wall, V.q > 1); return false;
         case 1: T.roof = add(Gm, mats.mass, false); return false;
         case 2: T.mass = add(Mm, mats.mass, false); return false;
         case 3: { const a = add(Gg, mats.green, false), b = add(Gw, mats.water, false); if (a) a.visible = true; if (b) b.visible = true; T.nB = nB; return false; }
@@ -150,7 +170,7 @@
       c.l = mk(Gl, mats.lit); c.job = false; V.stats.cells = (V.stats.cells || 0) + 1; return true;
     };
   }
-  const DETR = [85, 125, 170];
+  const DETR = [55, 75, 170];
   const BACK = [1000, 3000, 8000, 15000];
   function getTile(T) {
     T.fetching = true; T.retryAt = 0; const t0 = performance.now();
@@ -192,7 +212,7 @@
     let st = 0, nearGap = false; const nowMs = performance.now(); revealN = 1;
     for (const T of tiles.values()) { const cx = (T.tx + 0.5) * TILE, cz = -(T.ty + 0.5) * TILE, d = Math.hypot(cx - px, cz - pz); if (d > far + 900) { drops.push(T); continue; }
       if (!T.ready) { if (d < far + 360) { if (T.fails) st = 2; else if (!st && d < TILE * 1.2) st = 1; if (d < TILE * 0.9) nearGap = true; if (T.retryAt && !T.fetching && nowMs > T.retryAt) getTile(T); } continue; } const near = d < [330, 380, 480][V.q]; reveal(T.roof, near); reveal(T.det, near); const up = (!T.det || T.det.userData.up) && (!T.roof || T.roof.userData.up); reveal(T.mass, !near || !up); T.g.visible = d < far + 360; if (T.treeM) T.treeM.visible = d < [300, 380, 600][V.q];
-      if (d < 560) { const rin = DETR[V.q]; for (let ci = 0; ci < T.cells.length; ci++) { const c = T.cells[ci]; if (!c.b.length && !c.poles.length) continue; const dc = Math.hypot(c.x - px, c.z - pz); if (dc < rin) { if (!c.m && !c.l && !c.job) { c.job = true; c.cancel = false; jobs.push({ T, cell: c, step: cellJob(T, c) }); } else if (c.job) c.cancel = false; } else if (dc > rin + 45 && (c.m || c.l || c.job)) dropCell(T, c); } } }
+      if (d < 560) { const rin = V.noDet ? -99 : DETR[V.q]; for (let ci = 0; ci < T.cells.length; ci++) { const c = T.cells[ci]; if (!c.b.length && !c.poles.length) continue; const dc = Math.hypot(c.x - px, c.z - pz); if (dc < rin) { if (!c.m && !c.l && !c.job) { c.job = true; c.cancel = false; jobs.push({ T, cell: c, step: cellJob(T, c) }); } else if (c.job) c.cancel = false; } else if (dc > rin + 45 && (c.m || c.l || c.job)) dropCell(T, c); } } }
     while (drops.length) dropTile(drops.pop()); V.mapSt = st === 2 ? 'retry' : st === 1 ? 'load' : 'ok'; if (jobs.length) runJobs(px, pz, V.boot ? 40 : nearGap ? 9 : 4);
     // camera: behind and above; pulled in if a wall is in the way
     const heading = ipa * Math.PI / 2048, spd = inV ? Math.abs(o.sp) / 68.27 : 0;
@@ -203,11 +223,16 @@
     camS.d += (dist - camS.d) * Math.min(1, dt * (dist < camS.d ? 14 : 3));
     const ty = hy + Math.sin(pitch) * camS.d + (want - camS.d) * 0.25, tx = px + cx * camS.d * Math.cos(pitch), tz = pz + cz * camS.d * Math.cos(pitch), k = Math.min(1, dt * 12);
     camS.x += (tx - camS.x) * k; camS.y += (ty - camS.y) * k; camS.z += (tz - camS.z) * k; if (Math.hypot(tx - camS.x, tz - camS.z) > 30) { camS.x = tx; camS.y = ty; camS.z = tz; }
-    cam.position.set(camS.x, camS.y, camS.z); cam.lookAt(px, hy + 0.2, pz); const fov = 58 + Math.min(16, spd * 0.6); if (Math.abs(cam.fov - fov) > 0.3) { cam.fov += (fov - cam.fov) * 0.1; cam.updateProjectionMatrix(); }
+    // a bump of shake when the vehicle hits something, a faint tremble at speed
+    if (inV && camS.ls - spd > 5) camS.sh = Math.min(0.5, (camS.ls - spd) * 0.03); camS.ls = spd; camS.sh = Math.max(0, (camS.sh || 0) - dt * 1.4); const shk = (camS.sh || 0) + (inV ? Math.max(0, spd - 17) * 0.0016 : 0), tn = performance.now() * 0.001;
+    cam.position.set(camS.x + Math.sin(tn * 47) * shk * 0.5, camS.y + Math.sin(tn * 61 + 1) * shk * 0.6, camS.z + Math.sin(tn * 53 + 2) * shk * 0.5); cam.lookAt(px, hy + 0.2, pz); const fov = 58 + Math.min(16, spd * 0.6); if (Math.abs(cam.fov - fov) > 0.3) { cam.fov += (fov - cam.fov) * 0.1; cam.updateProjectionMatrix(); }
     sun.position.set(px + V.sunDir.x * 120, V.sunDir.y * 120, pz + V.sunDir.z * 120); sun.target.position.set(px, 0, pz); skyM.position.set(px, 0, pz); ground.position.set(Math.round(px / 11.8) * 11.8, 0, Math.round(pz / 11.8) * 11.8);
     window.KKActors.frame(S, me, dt, px, pz);
     const now = performance.now() / 1000; for (const b of beacons) { const on = b.userData.on, r = b.userData.ring; r.visible = on; if (on) { const d = Math.hypot(b.position.x - px, b.position.z - pz), f = Math.max(0, Math.min(1, (d - 8) / 17)); b.visible = f > 0.02; b.material.opacity = (0.5 + 0.14 * Math.sin(now * 4)) * f; r.material.opacity = 0.6 + 0.25 * Math.sin(now * 4); } else b.visible = false; } for (const s of sam) if (s.visible) s.rotation.y = now * 2;
-    R.render(scene, cam); const inf = R.info.render; V.stats.calls = inf.calls; V.stats.tris = inf.triangles; V.stats.tex = R.info.memory.textures; V.stats.geo = R.info.memory.geometries; V.px = px; V.pz = pz;
+    // speed blur only when really moving; the grade runs through the same pass (Fastest: the renderer's own tone mapping, no pass)
+    blurAmt += ((inV && V.q > 1 ? Math.max(0, Math.min(1, (spd - 13) / 16)) * 0.5 : 0) - blurAmt) * Math.min(1, dt * 3);
+    if (post && V.q > 1 && !V.noPost) { post.mat.uniforms.uBlur.value = blurAmt; R.setRenderTarget(post.rt); R.render(scene, cam); V.stats.calls = R.info.render.calls; V.stats.tris = R.info.render.triangles; R.setRenderTarget(null); R.render(post.sc, post.cam); } else {
+    R.render(scene, cam); V.stats.calls = R.info.render.calls; V.stats.tris = R.info.render.triangles; } const inf = R.info.render; V.stats.tex = R.info.memory.textures; V.stats.geo = R.info.memory.geometries; V.px = px; V.pz = pz;
   };
   V.project = function (x, y, h) { const v = new THREE.Vector3(X(x), h, Z(y)).project(cam); return v.z > 1 || v.z < -1 ? null : [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight, v.z]; };
   // ---------- markers ----------

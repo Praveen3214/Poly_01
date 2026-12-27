@@ -37,9 +37,9 @@
      Gm takes everything but the windows that are lit at night, which go to Gl. q: 0 fastest, 1 medium, 2 best. */
   D.building = function (Gm, Gl, b, q) {
     if (!PU0) D.init();
-    const pts = b.pts, n = pts.length >> 1, h = b.h, seed = b.seed, ci = seed % 12, col = PAL[ci], side = SIDE[ci], trim = TRIM[ci], ao = AO[ci], sof = SOF[ci], rev = REV[ci], acc = ACC[seed % 8], accd = ACCD[seed % 8];
+    let pts = b.pts; const n = pts.length >> 1, h = b.h, seed = b.seed, ci = seed % 12, col = PAL[ci], side = SIDE[ci], trim = TRIM[ci], ao = AO[ci], sof = SOF[ci], rev = REV[ci], acc = ACC[seed % 8], accd = ACCD[seed % 8];
     const floors = Math.max(1, Math.round(h / 3.1)), fh = h / floors, shop = b.main && (seed & 3) !== 0, flat = floors >= 4;
-    let cx = 0, cz = 0, area = 0; for (let i = 0; i < n; i++) { const j = (i + 1) % n; cx += pts[i * 2]; cz += pts[i * 2 + 1]; area += pts[i * 2] * pts[j * 2 + 1] - pts[j * 2] * pts[i * 2 + 1]; } cx /= n; cz /= n; area = Math.abs(area) / 2;
+    let cx = 0, cz = 0, area = 0; for (let i = 0; i < n; i++) { const j = (i + 1) % n; cx += pts[i * 2]; cz += pts[i * 2 + 1]; area += pts[i * 2] * pts[j * 2 + 1] - pts[j * 2] * pts[i * 2 + 1]; } cx /= n; cz /= n; /* walls face outwards only when the outline runs one way round: turn the others */ if (area > 0) { const r = new Float32Array(n * 2); for (let i = 0; i < n; i++) { r[i * 2] = pts[(n - 1 - i) * 2]; r[i * 2 + 1] = pts[(n - 1 - i) * 2 + 1]; } pts = r; } D.flip = (D.flip || 0) + (area > 0 ? 1 : 0); D.all = (D.all || 0) + 1; area = Math.abs(area) / 2;
     let rdx = b.rx - cx, rdz = b.rz - cz; const rl = Math.hypot(rdx, rdz) || 1; rdx /= rl; rdz /= rl; const small = area < 16, PH = floors === 1 && (seed & 1) ? 0.6 : 0.95, top = h + PH;
     let bestL = 0, bestI = -1, sx0 = 0, sz0 = 0, sx1 = 0, sz1 = 0;
     // a road that runs through the outline (a compound mapped as one building): no inside faces, nothing on the roof

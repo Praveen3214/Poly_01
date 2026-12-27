@@ -83,7 +83,8 @@ input.code{width:7.5em;text-transform:uppercase;letter-spacing:.2em;text-align:c
 .bub{position:absolute;transform:translate(-50%,-100%);background:#fffdf4;color:#241040;border:2px solid #241040;border-radius:12px;padding:3px 9px;font-size:.84em;line-height:1.2;max-width:190px;text-align:center;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;box-shadow:0 3px 0 #0005}
 .bub.cop{background:#ffe9e4;border-color:#b3261e}.bub.me{background:#e4f6ff}
 #toast{position:fixed;left:50%;top:calc(64px + var(--sa-t));transform:translateX(-50%);z-index:12;background:#120c34f0;border:2px solid var(--teal);border-radius:14px;padding:6px 14px;max-width:min(60vw,440px);text-align:center;pointer-events:none}
-#tour{position:fixed;left:50%;bottom:calc(10px + var(--sa-b));transform:translateX(-50%);z-index:11;background:#fffdf4;color:#241040;border:3px solid var(--pink);border-radius:16px;padding:7px 12px;width:min(300px,calc(100vw - 420px));min-width:210px;text-align:center;line-height:1.25;font-size:.92em}
+#tour{position:fixed;left:50%;top:calc(58px + var(--sa-t));transform:translateX(-50%);z-index:11;background:#fffdf4;color:#241040;border:3px solid var(--pink);border-radius:16px;padding:7px 12px;width:min(300px,calc(100vw - 420px));min-width:210px;text-align:center;line-height:1.25;font-size:.92em}
+body.touring #toast{top:calc(160px + var(--sa-t))}#objT{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}#p-set{box-shadow:inset 0 -16px 14px -14px #0009}@media (pointer:coarse) and (orientation:landscape){#talk{width:min(560px,calc(100vw - 400px));min-width:300px}}
 #tour b{display:block;color:#b3125c;font-size:.8em}
 #tour button{background:none;color:#5a4ab0;text-decoration:underline;font-size:.82em;padding:4px 8px;min-height:30px}
 #saved{position:fixed;right:calc(10px + var(--sa-r));top:calc(60px + var(--sa-t));z-index:12;font-size:.75em;background:#000a;border-radius:8px;padding:1px 8px;opacity:0;transition:opacity .3s;pointer-events:none}#saved.on{opacity:1}
@@ -96,7 +97,7 @@ input.code{width:7.5em;text-transform:uppercase;letter-spacing:.2em;text-align:c
 .tabs button{background:#ffffff18;border-radius:12px;padding:.45em .8em;min-height:44px}.tabs button.on{background:var(--gold);color:#3a1a00}
 #pause .box{max-width:min(760px,98vw);height:min(96vh,560px);display:flex;flex-direction:column}
 .pane{flex:1;overflow:auto;min-height:0;touch-action:pan-y}
-#mapWrap{position:relative;height:100%;min-height:200px;border-radius:14px;overflow:hidden;background:#e9e2d0;touch-action:none}
+#mapWrap{position:relative;height:100%;min-height:min(62vh,560px);border-radius:14px;overflow:hidden;background:#e9e2d0;touch-action:none}
 #mapC{width:100%;height:100%;display:block;touch-action:none}
 #mapBtns{position:absolute;right:8px;top:8px;display:flex;flex-direction:column;gap:6px}
 #mapBtns button{width:44px;height:44px;border-radius:12px;background:#241a52;font-size:1.2em}
@@ -109,7 +110,7 @@ input.code{width:7.5em;text-transform:uppercase;letter-spacing:.2em;text-align:c
 #rot button{background:#241a52;color:#fff;border-radius:10px;padding:.4em .8em;min-height:40px}
 #dbg{position:fixed;left:4px;bottom:4px;z-index:50;font:11px monospace;background:#000a;padding:2px 6px;pointer-events:none;white-space:pre}
 .stars{color:var(--gold);font-size:1.6em;letter-spacing:.1em}
-@media (max-width:560px){#obj{max-width:calc(100vw - 250px);font-size:.85em;top:calc(128px + var(--sa-t));left:calc(8px + var(--sa-l));transform:none;max-width:70vw}#where{display:none}#veh{left:calc(128px + var(--sa-l))}#tour{bottom:calc(210px + var(--sa-b));width:min(300px,92vw)}#toast{top:calc(190px + var(--sa-t));max-width:90vw}#pad{transform:scale(.86);transform-origin:100% 100%}#stick{width:116px;height:116px}}
+@media (max-width:560px){#obj{max-width:calc(100vw - 250px);font-size:.85em;top:calc(128px + var(--sa-t));left:calc(8px + var(--sa-l));transform:none;max-width:70vw}#where{display:none}#veh{left:calc(128px + var(--sa-l))}#tour{top:calc(176px + var(--sa-t));width:min(300px,92vw)}body.touring #toast{top:calc(290px + var(--sa-t))}#toast{top:calc(190px + var(--sa-t));max-width:90vw}#pad{transform:scale(.86);transform-origin:100% 100%}#stick{width:116px;height:116px}}
 @media (max-height:340px){#pad{transform:scale(.84);transform-origin:100% 100%}#stick{width:108px;height:108px}}
 </style>
 </head>

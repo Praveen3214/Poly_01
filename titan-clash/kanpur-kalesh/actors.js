@@ -39,7 +39,7 @@
   /* how a rider sits: hip joint [x, y], grips [x, y, half width], ankles [x, y, half width], forward lean, crank radius */
   const RIDE = { 0: { hip: [-0.2, 0.99], grip: [0.3, 1.1, 0.25], foot: [0.2, 0.41, 0.1], lean: 0.26 }, 1: { hip: [-0.3, 0.99], grip: [0.26, 1.13, 0.27], foot: [-0.02, 0.4, 0.19], lean: 0.36 }, 2: { hip: [0.06, 0.92], grip: [0.45, 1.0, 0.2], foot: [0.52, 0.42, 0.13], lean: 0.14 }, 3: { hip: [0.32, 0.96], grip: [0.67, 1.06, 0.2], foot: [0.74, 0.7, 0.13], lean: 0.12 }, 10: { hip: [-0.15, 1.06], grip: [0.3, 1.02, 0.21], foot: [-0.02, 0.44, 0.1], lean: 0.5, crank: 0.13 }, 11: { hip: [-0.62, 1.12], grip: [-0.31, 1.6, 0.15], foot: [-0.22, 0.99, 0.2], lean: 0.06 } };
   const CARFILE = { 4: 'car_hatchback', 5: 'car_sedan', 6: 'car_taxi', 7: 'car_police', 12: 'car_stationwagon' }, CARLEN = { 4: 3.8, 5: 4.4, 6: 4.4, 7: 4.5, 12: 4.6 };
-  const vmat = new THREE.MeshLambertMaterial({ vertexColors: true }), vmatS = new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 60, specular: 0x555555 });
+  const vmat = new THREE.MeshLambertMaterial({ vertexColors: true }), vmatS = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.25 });
   const protoC = {};
   function proto(k, col) { // -> {geo, mat, wheels, seat, len, head, open, car}
     const key = k + '_' + (k === 6 || k === 7 ? 0 : col); if (protoC[key]) return protoC[key];
@@ -70,7 +70,7 @@
     for (let i = 0; i < n; i++) { const u = P.u[i * 2], v = P.u[i * 2 + 1], x = Math.min(cv.width - 1, Math.max(0, Math.floor((u - Math.floor(u)) * cv.width))), y = Math.min(cv.height - 1, Math.max(0, Math.floor((map.flipY ? 1 - (v - Math.floor(v)) : (v - Math.floor(v))) * cv.height))), o = (y * cv.width + x) * 4, r = px[o], g = px[o + 1], b = px[o + 2], mx = Math.max(r, g, b), mn = Math.min(r, g, b), k = (r >> 3) << 10 | (g >> 3) << 5 | b >> 3; key.push(k); if (mx - mn > 60 && mx > 90) cnt[k] = (cnt[k] || 0) + 1; }
     let best = -1, bc = 0; for (const k in cnt) if (cnt[k] > bc) { bc = cnt[k]; best = +k; } const paint = key.map(k => k === best ? 1 : 0), base = new THREE.Color().setRGB(((best >> 10) << 3) / 255, ((best >> 5 & 31) << 3) / 255, ((best & 31) << 3) / 255, THREE.SRGBColorSpace);
     const bb = geo.boundingBox, wm = new THREE.MeshLambertMaterial({ map });
-    return { geo, paint, base, mat: new THREE.MeshPhongMaterial({ map, shininess: 70, specular: 0x666666 }), matV: new THREE.MeshPhongMaterial({ map, vertexColors: true, shininess: 70, specular: 0x666666 }), wheels: wheels.map(w => ({ x: w.p.z * s, r: w.r * s, z: -w.p.x * s, geo: w.geo, sc: s, st: w.p.z > 0, mat: wm, car: 1 })), head: [bb.max.x, (bb.min.y + bb.max.y) * 0.42, (bb.max.z - bb.min.z) * 0.3] };
+    return { geo, paint, base, mat: new THREE.MeshStandardMaterial({ map, roughness: 0.36, metalness: 0.3 }), matV: new THREE.MeshStandardMaterial({ map, vertexColors: true, roughness: 0.36, metalness: 0.3 }), wheels: wheels.map(w => ({ x: w.p.z * s, r: w.r * s, z: -w.p.x * s, geo: w.geo, sc: s, st: w.p.z > 0, mat: wm, car: 1 })), head: [bb.max.x, (bb.min.y + bb.max.y) * 0.42, (bb.max.z - bb.min.z) * 0.3] };
   }
   /* ---------- people ---------- */
   const SKIN = [0xc68a5e, 0xb07848, 0x9a6a44, 0xd49a6c], HAIRC = [0x16110f, 0x1e1512, 0x2a1a12, 0x8e8c88];
@@ -121,7 +121,7 @@
   }
   const ANIM = { idle: 'Idle_Loop', walk: 'Walk_Loop', run: 'K_Run', fall: 'K_FallA', getup: 'K_GetUp', jump: 'Jump_Loop', dance: 'Dance_Loop', push: 'Push_Loop', hit: 'Hit_Chest', taunt: 'K_Taunt', ride: 'Idle_Loop', wave: 'Idle_Loop', talk: 'Idle_Loop' };
   function play(R, name, speed) {
-    const cn = ANIM[name] || ANIM.idle; if (R.cur !== cn) { const a = R.acts[cn] || (R.acts[cn] = R.mixer.clipAction(clips[cn])), once = name === 'fall' || name === 'getup' || name === 'hit'; a.reset(); a.setLoop(once ? THREE.LoopOnce : THREE.LoopRepeat, Infinity); a.clampWhenFinished = true; a.fadeIn(0.14).play(); if (R.curA) R.curA.fadeOut(0.14); R.curA = a; R.cur = cn; } R.curA.timeScale = speed || 1; R.pose = name;
+    const cn = ANIM[name] || ANIM.idle; if (R.cur !== cn) { const a = R.acts[cn] || (R.acts[cn] = R.mixer.clipAction(clips[cn])), once = name === 'fall' || name === 'getup' || name === 'hit'; a.reset(); a.setLoop(once ? THREE.LoopOnce : THREE.LoopRepeat, Infinity); a.clampWhenFinished = true; if (!once) a.time = (R.curA && !R.curOnce && (name === 'walk' || name === 'run') ? (R.curA.time / (R.curA.getClip().duration || 1)) % 1 : (R.hk || 0)) * a.getClip().duration; a.fadeIn(R.curA ? 0.22 : 0).play(); if (R.curA) R.curA.fadeOut(0.22); R.curOnce = once; R.curA = a; R.cur = cn; } R.curA.timeScale = speed || 1; R.pose = name;
   }
   // turn a bone about an axis given in the figure's own frame (x across, y up, z forwards)
   function twist(R, bn, ax, ang) { const b = R.bones[bn]; if (!b) return; R.g.getWorldQuaternion(q1); tv.copy(ax).applyQuaternion(q1); q2.setFromAxisAngle(tv, ang); b.getWorldQuaternion(q3); q3.premultiply(q2); b.parent.getWorldQuaternion(q1); b.quaternion.copy(q1.invert().multiply(q3)); }
@@ -164,8 +164,15 @@
   function posePost(R, t) {
     const p = R.pose;
     if (p === 'ride' && !R.seated) { for (const s of ['L', 'R']) { twist(R, 'DEF-thigh' + s, AX, -1.35); twist(R, 'DEF-shin' + s, AX, 1.45); twist(R, 'DEF-upper_arm' + s, AX, -1.0); twist(R, 'DEF-forearm' + s, AX, -0.35); } twist(R, 'DEF-spine001', AX, 0.12); }
+    else if (p === 'idle' && R.life) { const u = t * (0.8 + R.hk * 0.5) + R.hk * 50, md = R.life === 2 ? ((u / 9 + R.hk * 7) | 0) % 4 : 0, e = Math.min(1, (u % 9) / 0.6, (9 - u % 9) / 0.6);
+      twist(R, 'DEF-spine001', AZ, Math.sin(u * 0.6) * 0.04); twist(R, 'DEF-spine003', AY, Math.sin(u * 0.43) * 0.08);
+      if (md === 1) { twist(R, 'DEF-upper_armR', AX, -0.55 * e); twist(R, 'DEF-forearmR', AX, -1.75 * e); twist(R, 'DEF-head', AX, 0.38 * e); } // looking at a phone
+      else if (md === 2) { twist(R, 'DEF-upper_armL', AZ, 0.5 * e * R.side); twist(R, 'DEF-forearmL', AX, -1.3 * e); twist(R, 'DEF-head', AY, (0.3 + Math.sin(u * 1.3) * 0.25) * e); } // hand up, chatting
+      else if (md === 3) { twist(R, 'DEF-upper_armR', AX, -0.3 * e); twist(R, 'DEF-forearmR', AX, (-1.9 + Math.sin(u * 5) * 0.08) * e); twist(R, 'DEF-head', AX, -0.12 * e); } // scratching the chin
+      else if (!R.lookW) twist(R, 'DEF-head', AY, Math.sin(u * 0.37) * 0.38 + Math.sin(u * 0.93) * 0.12); }
     else if (p === 'wave') { twist(R, 'DEF-upper_armR', AZ, -2.2 * R.side); twist(R, 'DEF-forearmR', AZ, (-0.5 + Math.sin(t * 9) * 0.45) * R.side); }
-    else if (p === 'talk') { twist(R, 'DEF-upper_armR', AX, -0.7); twist(R, 'DEF-forearmR', AX, -1.0 + Math.sin(t * 6) * 0.25); twist(R, 'DEF-head', AY, Math.sin(t * 2.3) * 0.15); }
+    else if (p === 'talk') { twist(R, 'DEF-upper_armR', AX, -0.7); twist(R, 'DEF-forearmR', AX, -1.0 + Math.sin(t * 6 + R.hk * 9) * 0.25); twist(R, 'DEF-upper_armL', AX, -0.25 - Math.sin(t * 3.1 + R.hk * 5) * 0.15); twist(R, 'DEF-forearmL', AX, -0.7); if (!R.lookW) twist(R, 'DEF-head', AY, Math.sin(t * 2.3) * 0.15); }
+    if (R.lookW > 0.02 && (p === 'idle' || p === 'talk' || p === 'wave')) { twist(R, 'DEF-spine003', AY, R.lookA * 0.3 * R.lookW); twist(R, 'DEF-head', AY, R.lookA * 0.6 * R.lookW); }
   }
   /* ---------- simple far figures, animals, stalls ---------- */
   let farM = null, blobM = null, pool = { M: [], F: [] }, vehs = [], animals = {}, stalls = {}, smoke = [], glows = null, plateT = [];
@@ -180,7 +187,7 @@
     V = view; scene = V.scene; SIM = window.KKSim; mkFar();
     blobM = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: V.tex(64, 64, (g, w) => { const r = g.createRadialGradient(w / 2, w / 2, 2, w / 2, w / 2, w / 2); r.addColorStop(0, 'rgba(0,0,0,.55)'); r.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = r; g.fillRect(0, 0, w, w); }), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -8 }), 70); blobM.frustumCulled = false; blobM.renderOrder = 4; scene.add(blobM);
     glows = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), V.mats.glow, 16); glows.frustumCulled = false; glows.count = 0; glows.renderOrder = 6; scene.add(glows);
-    const sm = new THREE.SpriteMaterial({ map: V.mats.glow.map, color: 0x444444, transparent: true, opacity: 0.5, depthWrite: false }); for (let i = 0; i < 14; i++) { const s = new THREE.Sprite(sm.clone()); s.visible = false; scene.add(s); smoke.push({ s, t: 0 }); }
+    const sm = new THREE.SpriteMaterial({ map: V.mats.glow.map, color: 0x444444, transparent: true, opacity: 0.5, depthWrite: false }); for (let i = 0; i < 26; i++) { const s = new THREE.Sprite(sm.clone()); s.visible = false; scene.add(s); smoke.push({ s, t: 0 }); }
     for (let i = 0; i < 8; i++) plateT.push(plate(i));
   };
   function plate(i) { const c = document.createElement('canvas'); c.width = 128; c.height = 40; const g = c.getContext('2d'); g.fillStyle = i % 3 === 2 ? '#f4d21a' : '#f4f4f0'; g.fillRect(0, 0, 128, 40); g.strokeStyle = '#111'; g.lineWidth = 3; g.strokeRect(2, 2, 124, 36); g.fillStyle = '#111'; g.font = '800 22px Nunito, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('KK ' + String(11 + i * 7).padStart(2, '0') + ' ' + 'LBKNPMJR'[i] + ' ' + (1203 + i * 977) % 9000, 64, 22); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return new THREE.MeshBasicMaterial({ map: t }); }
@@ -192,9 +199,10 @@
     const wheels = pr.wheels.map(w => { const piv = new THREE.Group(); piv.position.set(w.x, w.r, w.z); const m = new THREE.Mesh(w.geo, w.mat); if (w.car) { m.scale.setScalar(w.sc); m.rotation.y = Math.PI / 2; } const spin = new THREE.Group(); spin.add(m); piv.add(spin); tilt.add(piv); return { piv, spin, st: w.st, r: w.r }; });
     if (v.k !== 10) { const pl = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.15), plateT[(i + v.col) % 8]); pl.position.set(-pr.len / 2 - 0.02, pr.car ? 0.62 : v.k === 9 ? 0.8 : 0.5, 0); pl.rotation.y = -Math.PI / 2; tilt.add(pl); if (pr.car || v.k === 9 || v.k === 8) { const p2 = pl.clone(); p2.position.x = pr.len / 2 + 0.02; p2.position.y = pr.car ? 0.42 : 0.5; p2.rotation.y = Math.PI / 2; tilt.add(p2); } }
     if (v.k === 7 && pr.car) { const bar = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.12, 0.9), new THREE.MeshBasicMaterial({ color: 0xff3030 })); bar.position.set(-0.1, pr.car.geo.boundingBox.max.y + 0.05, 0); tilt.add(bar); g.userData.bar = bar; }
-    scene.add(g); return vehs[i] = { g, tilt, body, wheels, vk: v.k, vc: v.col, gn: gen, pr, spin: 0, la: v.a, lean: 0, steer: 0 };
+    let tail = null; if (v.k !== 10) { tail = new THREE.Mesh(new THREE.PlaneGeometry(pr.car || v.k === 9 || v.k === 8 ? 1.3 : 0.22, 0.1), tailM || (tailM = new THREE.MeshBasicMaterial({ color: 0xff2a1a }))); tail.position.set(-pr.len / 2 - 0.03, pr.car ? 0.78 : v.k === 9 ? 1.1 : 0.66, 0); tail.rotation.y = -Math.PI / 2; tail.visible = false; tilt.add(tail); }
+    scene.add(g); return vehs[i] = { g, tilt, body, wheels, tail, vk: v.k, vc: v.col, gn: gen, pr, spin: 0, la: v.a, lean: 0, steer: 0 };
   }
-  let puffI = 0; function puff(x, y, z, dark) { const p = smoke[puffI++ % smoke.length]; p.s.position.set(x, y, z); p.t = 1; p.s.visible = true; p.s.material.color.set(dark ? 0x333333 : 0xbbbbbb); }
+  let puffI = 0, tailM = null; function puff(x, y, z, dark, dust) { const p = smoke[puffI++ % smoke.length]; p.s.position.set(x, y, z); p.t = 1; p.s.visible = true; p.s.material.color.set(dust ? 0xc8b08a : dark ? 0x333333 : 0xbbbbbb); }
   /* ---------- the frame ---------- */
   /* Smoothing between the game's 60 steps a second. After every step the app calls A.snap, which keeps where each player,
      vehicle and townsperson was one step ago and where it is now; drawing blends the two by how far the frame sits between
@@ -211,7 +219,7 @@
   const cand = [], candPool = [], last = {}, want = new Map(), KS = { p: [], n: [], v: [] }, e1 = new THREE.Euler(0, 0, 0, 'YXZ'), sv = new THREE.Vector3(), CAPS = [4, 6, 10], RNG = [30, 45, 80]; let time = 0, shopLook = null, nc = 0, fpx = 0, fpz = 0, fdt = 0.016;
   const ks = (k, i) => KS[k][i] || (KS[k][i] = k + i);
   // one entry per figure wanted this frame; the entries are reused from frame to frame
-  function C(key, x, y, h, a, anim, look, speed) { let c = candPool[nc]; if (!c) c = candPool[nc] = { key: '', x: 0, z: 0, y: 0, a: 0, anim: '', look: null, speed: 1, d: 0, pri: 0, lean: 0, rig: false }; nc++; c.key = key; c.x = x / PU; c.z = -y / PU; c.y = h; c.a = a; c.anim = anim; c.look = look; c.speed = speed; c.d = Math.hypot(c.x - fpx, c.z - fpz); c.pri = key.charCodeAt(0) === 112 ? -1000 : 0; c.lean = 0; c.rig = false; c.veh = null; cand.push(c); return c; }
+  function C(key, x, y, h, a, anim, look, speed) { let c = candPool[nc]; if (!c) c = candPool[nc] = { key: '', x: 0, z: 0, y: 0, a: 0, anim: '', look: null, speed: 1, d: 0, pri: 0, lean: 0, rig: false }; nc++; c.key = key; c.x = x / PU; c.z = -y / PU; c.y = h; c.a = a; c.anim = anim; c.look = look; c.speed = speed; c.d = Math.hypot(c.x - fpx, c.z - fpz); c.pri = key.charCodeAt(0) === 112 ? -1000 : 0; c.lean = 0; c.rig = false; c.veh = null; c.gs = 0; cand.push(c); return c; }
   function moved(key, x, y) { const l = last[key]; let s = 0; if (l) { s = Math.hypot(x - l[0], y - l[1]) / PU / Math.max(fdt, 0.008); if (s > 30) s = 0; l[2] += (s - l[2]) * 0.3; l[0] = x; l[1] = y; return l[2]; } last[key] = [x, y, 0]; return 0; }
   const byPri = (a, b) => a.pri + a.d - b.pri - b.d; let nb = 0;
   function blob(x, z, s) { if (nb < 70) { m4.makeScale(s, 1, s).setPosition(x, 0.09, z); blobM.setMatrixAt(nb++, m4); } }
@@ -225,7 +233,14 @@
       if (!o || o.vk !== v.k || o.vc !== v.col || o.gn !== gen) { if (madeV && d > 12) { if (o) o.g.visible = false; continue; } madeV++; } // at most one new vehicle model a frame
       const M = vehMesh(i, v), K = SIM.VK[v.k], sp = v.sp / 68.27; M.g.visible = true; M.g.position.set(x, 0, z); const ang = ip.a * Math.PI / 2048; M.g.rotation.y = ang; M.ix = ip.x; M.iy = ip.y; M.ia = ip.a;
       if (M.ls !== S.t) { M.ls = S.t; let da = v.a - M.la; if (da > 2048) da -= 4096; if (da < -2048) da += 4096; M.la = v.a; M.turn = Math.max(-1, Math.min(1, da / 30)); } const turn = M.turn || 0, k60 = Math.min(1, dt * 60); M.steer += (turn - M.steer) * Math.min(1, 0.2 * k60); M.spin -= sp * dt; if (K.two) { M.lean += (Math.max(-0.5, Math.min(0.5, -turn * Math.min(1, Math.abs(sp) / 8) * 0.7)) - M.lean) * Math.min(1, 0.15 * k60); M.tilt.rotation.x = M.lean; }
-      else M.tilt.rotation.x = (-turn * Math.min(1, Math.abs(sp) / 12) * 0.05); M.tilt.rotation.z = v.hp < 45 ? Math.sin(now * 30 + i) * 0.006 : 0;
+      { const sdt = Math.min(dt, 0.033), acc = (sp - (M.lsp == null ? sp : M.lsp)) / Math.max(dt, 0.004); M.lsp = sp; M.acc = (M.acc || 0) + (acc - (M.acc || 0)) * Math.min(1, dt * 8);
+        // the body squats under power, dips under braking and rolls out of a turn, on springs
+        const tp = Math.max(-0.07, Math.min(0.06, M.acc * (K.two ? 0.006 : 0.011))), trl = K.two ? 0 : Math.max(-0.09, Math.min(0.09, -turn * Math.min(1, Math.abs(sp) / 10) * 0.09));
+        M.pv = (M.pv || 0) + ((tp - (M.pit || 0)) * 110 - (M.pv || 0) * 11) * sdt; M.pit = (M.pit || 0) + M.pv * sdt; M.rv = (M.rv || 0) + ((trl - (M.rol || 0)) * 90 - (M.rv || 0) * 10) * sdt; M.rol = (M.rol || 0) + M.rv * sdt;
+        if (!K.two) M.tilt.rotation.x = M.rol; M.tilt.rotation.z = M.pit + (v.hp < 45 ? Math.sin(now * 30 + i) * 0.006 : 0); M.tilt.position.y = Math.sin(M.spin * 1.7 + i) * 0.012 * Math.min(1, Math.abs(sp) / 8) + Math.sin(now * 23 + i * 3) * (v.dr >= 0 && Math.abs(sp) < 1 ? 0.004 : 0);
+        // dust off the back wheel when pulling away hard, braking hard or sliding round a corner
+        if (d < 70 && Math.abs(sp) > 2 && (Math.abs(M.acc) > 9 || Math.abs(turn) > 0.55 && Math.abs(sp) > 9) && ((now * 12 + i) | 0) !== (((now - dt) * 12 + i) | 0)) puff(x - Math.cos(ang) * M.pr.len * 0.42, 0.25, z + Math.sin(ang) * M.pr.len * 0.42, false, 1);
+        if (M.tail) M.tail.visible = M.acc < -4 && Math.abs(sp) > 0.5; }
       for (const w of M.wheels) { w.spin.rotation.z = M.spin / w.r; if (w.st) w.piv.rotation.y = M.steer * 0.5; }
       if (M.g.userData.bar) M.g.userData.bar.material.color.set(v.ai === 2 && ((now * 4) | 0) & 1 ? 0x3060ff : 0xff3030);
       blob(x, z, M.pr.len * (K.two ? 0.9 : 1.25)); if (v.hp < 55 && d < 120 && ((now * (v.hp < 25 ? 14 : 6) + i) | 0) !== (((now - dt) * (v.hp < 25 ? 14 : 6) + i) | 0)) puff(x + Math.cos(ang) * M.pr.len * 0.4, 0.9, z - Math.sin(ang) * M.pr.len * 0.4, v.hp < 25);
@@ -236,7 +251,7 @@
     // who needs a figure this frame
     cand.length = 0; nc = 0;
     for (let i = 0; i < S.P.length; i++) { const p = S.P[i]; if (p.v >= 0) { const M = vehs[p.v]; if (M && M.pr.open && M.pr.seat && M.ls === S.t) { const a = M.ia * Math.PI / 2048, sx = M.pr.seat[0], cr = C(ks('p', i), M.ix + Math.cos(a) * sx * PU, M.iy + Math.sin(a) * sx * PU, M.pr.seat[1] - 0.93, M.ia, 'ride', lookFor('p', i), 1); cr.lean = M.lean; cr.veh = M; } continue; }
-      const ip = A.at('P', i, p), ix = ip.x, iy = ip.y, iz = ip.z, ia = ip.a, s = moved(ks('p', i), ix, iy), an = p.st === 1 ? 'fall' : p.z > 20 ? 'jump' : s > 4.6 ? 'run' : s > 0.4 ? 'walk' : A.talking === i ? 'talk' : 'idle'; C(ks('p', i), ix, iy, iz / PU, ia, an, lookFor('p', i), an === 'walk' ? s / 1.5 : an === 'run' ? s / 5.5 : 1); }
+      const ip = A.at('P', i, p), ix = ip.x, iy = ip.y, iz = ip.z, ia = ip.a, s = moved(ks('p', i), ix, iy), an = p.st === 1 ? 'fall' : p.z > 20 ? 'jump' : s > 4.6 ? 'run' : s > 0.4 ? 'walk' : A.talking === i ? 'talk' : 'idle'; C(ks('p', i), ix, iy, iz / PU, ia, an, lookFor('p', i), an === 'walk' ? s / 1.5 : an === 'run' ? s / 5.5 : 1).gs = s; }
     for (let i = 0; i < S.V.length; i++) { const v = S.V[i], M = vehs[i]; if (!v.on || v.dr !== 2 || !M || !M.g.visible || !M.pr.open || !M.pr.seat) continue; const a = M.ia * Math.PI / 2048, sx = M.pr.seat[0], cr = C(ks('v', i), M.ix + Math.cos(a) * sx * PU, M.iy + Math.sin(a) * sx * PU, M.pr.seat[1] - 0.93, M.ia, 'ride', lookFor('n', i * 37 + v.col * 5 + 8), 1); cr.lean = M.lean; cr.veh = M; }
     for (let i = 0; i < S.N.length; i++) {
       const n = S.N[i]; if (!n.on || n.st === 6) { if (animals[i]) animals[i].visible = false; if (stalls[i]) stalls[i].visible = false; continue; }
@@ -245,7 +260,7 @@
       if (n.k === 1) { let m = stalls[i]; if (!m || m.userData.k !== n.id) { if (m) scene.remove(m); m = stalls[i] = new THREE.Mesh(stallGeo(n.id), vmat); m.castShadow = true; m.userData.k = n.id; scene.add(m); } const a = na * Math.PI / 2048; m.visible = true; m.position.set(x + Math.cos(a) * 1.1, n.st === 5 ? 0.45 : 0, z - Math.sin(a) * 1.1); m.rotation.set(n.st === 5 ? 1.25 : 0, a + Math.PI / 2, 0, 'YXZ'); blob(m.position.x, m.position.z, 2.6); }
       const key = ks('n', i), s = moved(key, nx, ny), look = n.k === 2 ? lookFor('c', n.id) : n.k === 6 ? lookFor('m', n.id) : lookFor('n', n.id), sp = A.speaking && A.speaking[key] > now;
       const an = n.st === 1 ? 'fall' : n.st === 3 ? 'fall' : n.st === 2 ? 'run' : n.st === 5 ? 'taunt' : n.wave || (n.k === 7 && n.st === 4) ? 'wave' : s > 3.4 ? 'run' : s > 0.3 ? 'walk' : sp ? 'talk' : 'idle';
-      C(key, nx, ny, n.st === 3 ? 1.1 : 0, na, an, look, an === 'walk' ? s / 1.5 : an === 'run' ? Math.max(0.7, s / 5.5) : 1);
+      C(key, nx, ny, n.st === 3 ? 1.1 : 0, na, an, look, an === 'walk' ? s / 1.5 : an === 'run' ? Math.max(0.7, s / 5.5) : 1).gs = s;
     }
     if (POI) { shopLook = shopLook || lookFor('m', 5); C('s0', POI.bimal[0], POI.bimal[1], 0, POI.bimal[2], A.speaking && A.speaking.s0 > now ? 'talk' : 'idle', shopLook, 1); }
     cand.sort(byPri);
@@ -253,11 +268,27 @@
     const cap = bodies.M && bodies.F ? CAPS[q] : 0, rng = RNG[q]; let nSk = 0, nf = 0, made = 0; want.clear();
     for (let i = 0; i < cand.length && nSk < cap; i++) { const c = cand[i]; if (c.d < rng) { want.set(c.key, c); nSk++; } }
     for (let si = 0; si < 2; si++) { const s = si ? 'F' : 'M', pl = pool[s]; for (let i = 0; i < pl.length; i++) { const R = pl[i], c = R.key ? want.get(R.key) : null; if (c && c.look.s === s) c.rig = true; else R.key = null; } }
-    for (let i = 0; i < cand.length; i++) { const c = cand[i]; if (c.rig || want.get(c.key) !== c) continue; const s = c.look.s, pl = pool[s]; let R = null; for (let k = 0; k < pl.length; k++) if (!pl[k].key) { R = pl[k]; break; } if (!R) { if (pl.length >= 8 || made) { want.delete(c.key); continue; } R = makeRig(s); pl.push(R); made = 1; } R.key = c.key; c.rig = true; R.cur = null; R.mixer.stopAllAction(); R.curA = null; }
+    for (let i = 0; i < cand.length; i++) { const c = cand[i]; if (c.rig || want.get(c.key) !== c) continue; const s = c.look.s, pl = pool[s]; let R = null; for (let k = 0; k < pl.length; k++) if (!pl[k].key) { R = pl[k]; break; } if (!R) { if (pl.length >= 8 || made) { want.delete(c.key); continue; } R = makeRig(s); pl.push(R); made = 1; } R.key = c.key; c.rig = true; R.cur = null; R.mixer.stopAllAction(); R.curA = null; R.fresh = true; let hh = 7; for (let k = 0; k < c.key.length; k++) hh = (hh * 31 + c.key.charCodeAt(k)) & 0xffff; R.hk = (hh % 997) / 997; }
     A.stats.skinned = 0;
     for (let si = 0; si < 2; si++) { const pl = pool[si ? 'F' : 'M']; for (let i = 0; i < pl.length; i++) {
       const R = pl[i], c = R.key && want.get(R.key); if (!c) { R.g.visible = false; continue; } R.g.visible = true; A.stats.skinned++; dress(R, c.look); R.side = 1;
-      R.seated = false; if (!(c.anim === 'ride' && c.veh && RIDE[c.veh.vk])) { R.g.matrixAutoUpdate = true; R.g.position.set(c.x, c.y * 1, c.z); R.g.rotation.set(0, c.a * Math.PI / 2048 + Math.PI / 2, c.lean ? -c.lean : 0, 'YXZ'); R.g.scale.setScalar(c.look.h); } play(R, c.anim, c.speed); R.mixer.update(dt); if (c.anim === 'ride' && c.veh && RIDE[c.veh.vk]) R.seated = seatRider(R, c.veh, c.look.h); if (c.anim === 'ride' || c.anim === 'wave' || c.anim === 'talk') posePost(R, now);
+      const riding = c.anim === 'ride' && c.veh && RIDE[c.veh.vk], kc = c.key.charCodeAt(0); let anim = c.anim, spd = c.speed; R.seated = false;
+      if (R.fresh) { R.yaw = c.a * Math.PI / 2048 + Math.PI / 2; R.sp = c.gs; R.roll = 0; R.pit = 0; R.bl = 0; R.getT = 0; R.lookW = 0; R.lookA = 0; R.was = riding ? 1 : 0; R.wx = c.x; R.wy = c.y; R.wz = c.z; R.fresh = false; }
+      R.life = kc === 110 ? 2 : 1; // townspeople fidget; players and the shopkeeper only sway and look about
+      if (!riding) {
+        // heading eased rather than snapped; a slight lean into turns and when speeding up or stopping
+        const ta = c.a * Math.PI / 2048 + Math.PI / 2; let dy = ta - R.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); const kt = 1 - Math.exp(-dt * (anim === 'fall' ? 30 : 11)), st = dy * kt; R.yaw += st; const tr = st / Math.max(dt, 0.004), acc = (c.gs - R.sp) / Math.max(dt, 0.004); R.sp += (c.gs - R.sp) * Math.min(1, dt * 10);
+        R.roll += (Math.max(-0.16, Math.min(0.16, -tr * 0.035 * Math.min(1, c.gs / 3))) - R.roll) * Math.min(1, dt * 7); R.pit += (Math.max(-0.1, Math.min(0.14, acc * 0.012)) + (anim === 'run' ? 0.07 : 0) - R.pit) * Math.min(1, dt * 5);
+        if (anim === 'walk' || anim === 'run') spd = Math.max(0.65, Math.min(1.7, spd * (0.93 + R.hk * 0.14)));
+        if (R.pose === 'fall' && anim !== 'fall' && R.getT <= 0 && !R.gotUp) R.getT = 0.85; if (anim === 'fall') R.gotUp = false; if (R.getT > 0) { R.getT -= dt; anim = 'getup'; spd = 1.25; if (R.getT <= 0) R.gotUp = true; }
+        R.g.matrixAutoUpdate = true; R.g.position.set(c.x, c.y, c.z); R.g.rotation.set(anim === 'fall' || anim === 'getup' ? 0 : R.pit, R.yaw, (anim === 'fall' || anim === 'getup' ? 0 : R.roll) + (c.lean ? -c.lean : 0), 'YXZ'); R.g.scale.setScalar(c.look.h);
+        // turn the head and chest to the player who is close by
+        let lw = 0; if (kc !== 112 && c.d < 7 && c.d > 0.3 && (anim === 'idle' || anim === 'talk' || anim === 'wave')) { let la = Math.atan2(fpx - c.x, fpz - c.z) - R.yaw; la = Math.atan2(Math.sin(la), Math.cos(la)); if (Math.abs(la) < 1.9) { lw = 1; R.lookA += (Math.max(-1.15, Math.min(1.15, la)) - R.lookA) * Math.min(1, dt * 5); } } R.lookW += (lw - R.lookW) * Math.min(1, dt * 4);
+      }
+      play(R, anim, spd); R.mixer.update(dt); if (riding) R.seated = seatRider(R, c.veh, c.look.h); if (anim === 'ride' || anim === 'wave' || anim === 'talk' || anim === 'idle') posePost(R, now);
+      // getting on or off: slide between the two places over a fifth of a second rather than jumping
+      { const E = R.g.matrix.elements; if (!riding) R.g.updateMatrix(); const cx = E[12], cy = E[13], cz = E[14]; if ((riding ? 1 : 0) !== R.was) { R.was = riding ? 1 : 0; if (Math.hypot(cx - R.wx, cz - R.wz) < 4) { R.bl = 0.22; R.bx = R.wx - cx; R.by = R.wy - cy; R.bz = R.wz - cz; } }
+        if (R.bl > 0) { R.bl -= dt; const f = Math.max(0, R.bl / 0.22), e = f * f * (3 - 2 * f); if (riding) { E[12] += R.bx * e; E[13] += R.by * e; E[14] += R.bz * e; R.g.matrixWorld.copy(R.g.matrix); } else { R.g.position.x += R.bx * e; R.g.position.y += R.by * e; R.g.position.z += R.bz * e; } R.wx = cx + R.bx * e; R.wy = cy + R.by * e; R.wz = cz + R.bz * e; } else { R.wx = cx; R.wy = cy; R.wz = cz; } }
       for (let k = 0; k < R.face.length; k++) R.face[k].visible = c.d < 16; R.body.castShadow = q > 1 && c.d < 40; if (c.anim !== 'ride') blob(c.x, c.z, 0.9);
     } }
     for (let i = 0; i < cand.length; i++) { const c = cand[i]; if (c.rig || c.d > 170 || nf >= 40) continue; const L = c.look, ride = c.anim === 'ride', bob = c.anim === 'walk' || c.anim === 'run' ? Math.abs(Math.sin(now * 8 + c.x)) * 0.05 : 0; q1.setFromEuler(e1.set(c.anim === 'fall' ? 1.4 : 0, c.a * Math.PI / 2048 + Math.PI / 2, 0, 'YXZ')); tv.set(c.x, c.y + bob + (c.anim === 'fall' ? 0.25 : 0) + (ride ? 0.12 : 0), c.z); m4.compose(tv, q1, sv.set(L.h, ride ? L.h * 0.8 : L.h, L.h)); farM[0].setMatrixAt(nf, m4); farM[0].setColorAt(nf, tc.set(L.o[0])); farM[1].setMatrixAt(nf, m4); farM[1].setColorAt(nf, tc.set(L.o[5] || L.o[1])); farM[2].setMatrixAt(nf, m4); farM[2].setColorAt(nf, tc.set(L.skin)); nf++; if (!ride) blob(c.x, c.z, 0.9); }
