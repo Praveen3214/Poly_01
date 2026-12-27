@@ -315,7 +315,7 @@
   function warp(x, y) { const S = A.S, p = S.P[0]; if (p.v >= 0) { const v = S.V[p.v]; v.x = x; v.y = y; v.sp = 0; } else { p.x = x; p.y = y; } S.h = 0; }
   /* ---------- two phones ---------- */
   const MDNOTE = { 1: 'Ride around the same Kanpur together. No jobs, no score.', 2: 'Scooters from Bimal Pan Palace through gold gates along the main roads. First to the last gate wins.', 3: 'One is the chor, one the sipahi. Four rounds of a minute; you swap each time.', 4: 'Three minutes. Whoever carries more passengers wins.' };
-  const N_ = D.Online({ app: 'kanpur-kalesh-v1', proto: 4, game: 'Kanpur Kalesh', invite: 'Come and ride around Kanpur with me!', makeStart: () => ({ md: A.onMode }),
+  const N_ = D.Online({ app: 'kanpur-kalesh-v1', proto: 5, game: 'Kanpur Kalesh', invite: 'Come and ride around Kanpur with me!', makeStart: () => ({ md: A.onMode }),
     onPeer(side) { $('#onReady').hidden = false; $('#onReady').disabled = false; $('#onPick').hidden = false; document.querySelectorAll('#onModes .chip').forEach(c => { c.disabled = side !== 0; }); $('#pickNote').textContent = side === 0 ? 'Pick the game' : 'Your friend picks the game'; pickMode(A.onMode, false); if (side === 0) N_.send({ t: 'md', md: A.onMode }); lobby(); },
     onMsg(m) { if (m && m.t === 'md' && N_.side === 1 && [1, 2, 3, 4].includes(m.md)) pickMode(m.md, false); if (m && m.t === 'ready' && A.scr === 'over' && !N_.readyMe) { $('#ovWait').textContent = them() + ' wants another go.'; $('#ovWait').hidden = false; } lobby(); },
     onGone(t) { if (A.mode === 'online') { A.mode = ''; newSoloDemo(); } show('online'); N_.screen(); $('#onReady').hidden = true; $('#onPick').hidden = true; N_.status(t, 1); },

@@ -91,7 +91,7 @@
   const STORY = 10;
   function mkV(S, k, x, y, a, ai) { for (let i = 0; i < NV; i++) if (!S.V[i].on) { S.V[i] = { on: 1, k, x, y, a: a & 4095, va: a & 4095, sp: 0, dr: -1, ai: ai | 0, hp: 100, col: rnd(S, 8), e: -1, d: 0, i: 0, tx: x, ty: y, keep: 0, rt: null, ri: 0, hn: 0, dft: 0, st: 0, arr: 0, off: 0, rc: 2, ra: 0, rx: x, ry: y, own: 0, rq: 0, cd: 0 }; return i; } return -1; }
   function mkN(S, k, x, y, a, slot) { for (let i = slot == null ? NAMED : slot; i < NN; i++) if (!S.N[i].on) { S.N[i] = { on: 1, k, x, y, a: a & 4095, st: 0, tm: 0, vx: 0, vy: 0, e: -1, d: 0, i: 0, tx: x, ty: y, sd: 1, keep: 0, id: rnd(S, 4096), cd: 0, ox: x, oy: y, by: -1 }; return i; } return -1; }
-  function mkP(x, y, a) { return { x, y, a, z: 0, vz: 0, st: 0, tm: 0, vx: 0, vy: 0, v: -1, g: -1, pi: 0, bm: 3, bst: 600, rs: 0, sm: 0, dp: 0, dc: 0, dt: 0, f: null, sc: 0, cp: 0, wl: 0, pin: 0, pk: 0, pt: 0, of: 0, hk: 0, ht: 0, bk: 0, hn: 0, cc: 0, lv: -1 }; }
+  function mkP(x, y, a) { return { x, y, a, z: 0, vz: 0, st: 0, tm: 0, vx: 0, vy: 0, v: -1, g: -1, pi: 0, bm: 3, bst: 600, rs: 0, sm: 0, dp: 0, dc: 0, dt: 0, f: null, sc: 0, cp: 0, wl: 0, pin: 0, wc: 0, wx: 0, wy: 0, wd: 0, ws: 0, pk: 0, pt: 0, of: 0, hk: 0, ht: 0, bk: 0, hn: 0, cc: 0, lv: -1 }; }
   function newGame(o) {
     o = o || {}; places(); const S = { t: 0, rs: (o.seed | 0) || 7, mode: o.mode | 0, solo: o.solo ? 1 : 0, easy: o.easy ? 1 : 0, P: [], V: [], N: [], ev: [], fx: [], h: 0, seen: 0, hid: 0, job: null, res: null, smp: 0, got: [], m: null, pf: null, end: 0, den: o.solo ? clamp(o.den == null ? 1 : o.den | 0, 0, 2) : 1, calm: 0, ngt: 0, up: [0, 0], rb: 0 };
     for (let i = 0; i < NV; i++) S.V.push({ on: 0 }); for (let i = 0; i < NN; i++) S.N.push({ on: 0 });
@@ -231,6 +231,7 @@
     }
     if (v.dr < 0) { v.sp -= clamp(v.sp, -4, 4); v.va = v.a; if (!v.sp) return; }
     const dx = tr(v.sp * cos(v.va) / 65536), dy = tr(v.sp * sin(v.va) / 65536), ox = v.x, oy = v.y; if (v.cd) v.cd--;
+    if (v.dr >= 0 && wallWatch(S, v)) return;
     if (slide(v, dx, dy, tr(K.r * M * 0.7))) {
       const sa = abs(v.sp), mx = v.x - ox, my = v.y - oy, sg = v.sp < 0 ? -1 : 1, d = mx || my ? adiff(atan2i(my * sg, mx * sg), v.a) : 2048, off = abs(d);
       const n = W.near(v.x, v.y, 1); let dd = 2048; if (n) { dd = adiff(atan2i(n.dy, n.dx), v.a); if (dd > 1024) dd -= 2048; else if (dd < -1024) dd += 2048; }
@@ -243,6 +244,15 @@
         if (off > 380 && sa > SP(7) && !v.cd) { jolt(S, vi, 6); v.cd = 40; v.hp = Math.max(0, v.hp - tr(sa / 140)); ev(S, 'crash', v.x, v.y, vi, tr(sa / 136)); }
       } else { if (sa > SP(4)) jolt(S, vi, 20); if (sa > SP(4) && !v.cd) { v.cd = 40; v.hp = Math.max(0, v.hp - tr(sa / 60)); ev(S, 'crash', v.x, v.y, vi, tr(sa / 68)); } v.sp = -tr(v.sp / 4); v.va = v.a; }
     }
+  }
+  // moving on the speedometer but not on the ground (pinned in a corner, the wall nudge and the engine cancelling out): after three seconds the rider is put back on the road
+  function wallWatch(S, v) {
+    const p = S.P[v.dr]; if (!p) return false; const c = p.wc | 0;
+    if (!c) { p.wx = v.x; p.wy = v.y; p.wd = 0; }
+    p.wd = (p.wd | 0) + abs(tr(v.sp / 16)); p.wc = c + 1; if (p.wc < 90) return false;
+    const ddx = v.x - p.wx, ddy = v.y - p.wy, far = p.wd; p.wc = 0;
+    if (far > 3 * M && (ddx * ddx + ddy * ddy) * 36 < far * far) { if ((p.ws | 0) >= 1) { p.ws = 0; const bx = v.x, by = v.y; toRoad(S, v.dr); if (cos(v.a) * (bx - v.x) + sin(v.a) * (by - v.y) > 0) v.a = v.va = (v.a + 2048) & 4095; return true; } p.ws = 1; } else p.ws = 0;
+    return false;
   }
   function jolt(S, vi, amt) { const j = S.job; if (j && j.fr != null && j.go && S.P[0].v === vi && S.t - (j.jt | 0) > 45) { j.jt = S.t; j.fr = Math.max(0, j.fr - amt); ev(S, 'spill', S.V[vi].x, S.V[vi].y, j.fr, amt); } }
   function red(t, nd, e) { return ((t >> 9) + nd + (e & 1)) & 1; }
